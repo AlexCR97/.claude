@@ -294,7 +294,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     connecting = verbs.add_parser(
         "connection",
-        help="list, check or run a command with a connection profile's credentials",
+        help="list, check or run a command with a connection's variables",
     )
     connection_actions = connecting.add_subparsers(dest="action", required=True)
     listing = connection_actions.add_parser(

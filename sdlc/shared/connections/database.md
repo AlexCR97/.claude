@@ -2,20 +2,20 @@
 
 Instructions for a connection of kind `database`: a SQL or NoSQL database reached with its command line client (`psql`, `mysql`, `sqlcmd`, `mongosh`, `redis-cli`). Everything in [`generic.md`](generic.md) applies; this adds what is particular to databases. The policy is [`../connections.md`](../connections.md).
 
-## The profile
+## The connection
 
-A `database` profile holds the credential in one of two shapes. You read only the key names, with `connection check`, never a value:
+A `database` connection holds the credential in one of two shapes, in the secrets file. You read only the key names, with `connection check`, never a value:
 
-| Shape                         | Keys                                                                                  | Use                                                                                                                                                        |
-| ----------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Connection string (preferred) | `CONNECTION_STRING`, or `DATABASE_URL` for a SQL database, or `MONGODB_URI` for MongoDB | The norm: use the name the project or the tool already uses. Many projects' `.env` files hold exactly this, so a profile can point at one with `CONNECTION_ENV_FILE`. |
-| Parts                         | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`                              | For a tool that takes the parts separately, and to keep the password out of the command's arguments (see below).                                           |
+| Shape                         | Secret keys                                                                             | Use                                                                                                                                                                  |
+| ----------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Connection string (preferred) | `CONNECTION_STRING`, or `DATABASE_URL` for a SQL database, or `MONGODB_URI` for MongoDB | The norm: use the name the project or the tool already uses. Many projects' `.env` files hold exactly this, so the descriptor can point at one with `env_file`.        |
+| Parts                         | `DB_USER`, `DB_PASSWORD`; and `DB_HOST`, `DB_PORT`, `DB_NAME` in `[public]` or here     | For a tool that takes the parts separately, and to keep the password out of the command's arguments (see below). The host, port and name are not secret, so the descriptor may hold them where you can read them. |
 
-The parts are prefixed `DB_` because `USER` and `USERNAME` are already environment variables on Unix and Windows, and a profile key of that name would replace the real one inside the command; do not use them, or a bare `PASSWORD`, as keys.
+The parts are prefixed `DB_` because `USER` and `USERNAME` are already environment variables on Unix and Windows, and a key of that name would replace the real one inside the command; do not use them, or a bare `PASSWORD`, as keys. A connection string holds the password, so it is always a secret. The instructions in the descriptor should name the engine, the client to use, and the database or collections that matter.
 
 ## String or parts
 
-A connection string reaches the tool as an argument, so while the tool runs it is visible in this machine's process list, though never in your context. Where the tool reads its own variables, the credential never becomes an argument: `psql` reads `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSWORD`, and a profile may hold those names directly. Use the string as the norm, and choose the tool's own variables when the process list matters.
+A connection string reaches the tool as an argument, so while the tool runs it is visible in this machine's process list, though never in your context. Where the tool reads its own variables, the credential never becomes an argument: `psql` reads `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSWORD`, and the connection may hold those names directly. Use the string as the norm, and choose the tool's own variables when the process list matters.
 
 ## Calling
 
@@ -40,4 +40,4 @@ python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" connection run <profile> -- sh -c 
 
 ## When it fails
 
-An authentication error means the credential lacks the right: report it and ask, never try another profile or a guessed password. A timeout means the system or the query is slow (the runner stops a command after 120 seconds, or `SDLC_CLI_TIMEOUT`): narrow the query before you retry. A connection refused or an unknown host is the system's, or the profile's host or port; report it.
+An authentication error means the credential lacks the right: report it and ask, never try another profile or a guessed password. A timeout means the system or the query is slow (the runner stops a command after 120 seconds, or `SDLC_CLI_TIMEOUT`): narrow the query before you retry. A connection refused or an unknown host is the system's, or the connection's host or port; report it.

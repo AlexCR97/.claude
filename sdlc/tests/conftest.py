@@ -69,12 +69,47 @@ def write_config(sdlc_home: Path):
 
 @pytest.fixture
 def write_profile(sdlc_home: Path):
-    """Write a connection profile, a flat `.env` file, into the connections home of the scratch SDLC home."""
+    """
+    Write a connection into the connections home of the scratch SDLC home: its
+    descriptor `<name>.md` (TOML front matter, then the instructions) and, when
+    `secrets` is given, its `<name>.env`. `front` replaces the generated front
+    matter, and `descriptor=False` writes the `.env` alone.
+    """
 
-    def write(name: str, text: str) -> Path:
-        path = sdlc_home / ".connections" / f"{name}.env"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+    def write(
+        name: str,
+        secrets: str | None = None,
+        *,
+        kind: str | None = "rest",
+        production: bool | None = None,
+        env_file: Path | str | None = None,
+        spec: str | None = None,
+        public: dict[str, str] | None = None,
+        body: str = "",
+        front: str | None = None,
+        descriptor: bool = True,
+    ) -> Path:
+        home = sdlc_home / ".connections"
+        home.mkdir(parents=True, exist_ok=True)
+        path = home / f"{name}.md"
+        if descriptor:
+            if front is None:
+                lines = []
+                if kind is not None:
+                    lines.append(f"kind = {json.dumps(kind)}")
+                if production is not None:
+                    lines.append(f"production = {json.dumps(production)}")
+                if env_file is not None:
+                    lines.append(f"env_file = {json.dumps(str(env_file))}")
+                if spec is not None:
+                    lines.append(f"spec = {json.dumps(spec)}")
+                if public:
+                    lines.append("[public]")
+                    lines.extend(f"{k} = {json.dumps(v)}" for k, v in public.items())
+                front = "\n".join(lines)
+            path.write_text(f"+++\n{front}\n+++\n{body}", encoding="utf-8")
+        if secrets is not None:
+            (home / f"{name}.env").write_text(secrets, encoding="utf-8")
         return path
 
     return write

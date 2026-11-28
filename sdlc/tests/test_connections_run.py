@@ -15,7 +15,7 @@ def test_the_child_receives_the_values_and_the_caller_never_sees_them(
     run_cli, write_profile, tmp_path
 ):
     seen = tmp_path / "seen.txt"
-    write_profile("qa", "CONNECTION_KIND=rest\nTOKEN=s3cret-value\n")
+    write_profile("qa", "TOKEN=s3cret-value\n")
     code = (
         "import os, sys\n"
         "value = os.environ['TOKEN']\n"
@@ -35,25 +35,62 @@ def test_the_child_receives_the_values_and_the_caller_never_sees_them(
     assert envelope["stderr"].strip() == "***"
 
 
-def test_the_reserved_connection_keys_are_not_passed_to_the_child(
+def test_public_values_reach_the_child_and_stay_readable_in_the_output(
     run_cli, write_profile
 ):
-    write_profile("qa", "CONNECTION_KIND=rest\nTOKEN=s3cret-value\n")
+    write_profile(
+        "qa",
+        "TOKEN=s3cret-value\n",
+        public={"BASE_URL": "https://api.example.com/v1", "SCOPE": "openid profile"},
+    )
+    code = (
+        "import os\n"
+        "print(os.environ['BASE_URL'])\n"
+        "print(os.environ['SCOPE'])\n"
+        "print(os.environ['TOKEN'])\n"
+    )
+
+    result = run_child(run_cli, "qa", code)
+
+    assert result.code == 0, result.err
+    assert result.json["stdout"].splitlines() == [
+        "https://api.example.com/v1",
+        "openid profile",
+        "***",
+    ]
+
+
+def test_a_connection_with_no_secrets_file_still_runs(run_cli, write_profile):
+    write_profile("qa", public={"BASE_URL": "https://api.example.com/v1"})
+
+    result = run_child(run_cli, "qa", "import os; print(os.environ['BASE_URL'])")
+
+    assert result.code == 0, result.err
+    assert result.json["stdout"].strip() == "https://api.example.com/v1"
+
+
+def test_the_descriptor_fields_are_not_variables_of_the_child(run_cli, write_profile):
+    write_profile(
+        "qa",
+        "TOKEN=s3cret-value\n",
+        spec="https://docs.example.com/openapi.json",
+        public={"BASE_URL": "https://api.example.com/v1"},
+    )
 
     result = run_child(
         run_cli,
         "qa",
-        "import os; print(os.environ.get('CONNECTION_KIND', 'absent'))",
+        "import os; print(sorted(k for k in ('KIND', 'SPEC', 'PRODUCTION', 'ENV_FILE') if k in os.environ))",
     )
 
     assert result.code == 0, result.err
-    assert result.json["stdout"].strip() == "absent"
+    assert result.json["stdout"].strip() == "[]"
 
 
 def test_a_failing_child_still_exits_zero_and_reports_its_own_code(
     run_cli, write_profile
 ):
-    write_profile("qa", "CONNECTION_KIND=rest\nTOKEN=s3cret-value\n")
+    write_profile("qa", "TOKEN=s3cret-value\n")
 
     result = run_child(
         run_cli,
@@ -74,11 +111,8 @@ def test_values_reached_through_expansion_and_an_env_file_are_masked(
     project_env.write_text("API_KEY=file-key-9999\n", encoding="utf-8")
     write_profile(
         "qa",
-        "CONNECTION_KIND=rest\n"
-        f"CONNECTION_ENV_FILE={project_env}\n"
-        "BASE=base-value-1\n"
-        "URL=https://${BASE}/v1\n"
-        "TOKEN=tok-${SCRATCH_SECRET}\n",
+        "BASE=base-value-1\nURL=https://${BASE}/v1\nTOKEN=tok-${SCRATCH_SECRET}\n",
+        env_file=project_env,
     )
     code = (
         "import os\n"
@@ -97,7 +131,7 @@ def test_values_reached_through_expansion_and_an_env_file_are_masked(
 def test_a_value_shorter_than_four_characters_reaches_the_child_but_is_not_masked(
     run_cli, write_profile
 ):
-    write_profile("qa", "CONNECTION_KIND=rest\nPIN=12\n")
+    write_profile("qa", "PIN=12\n")
 
     result = run_child(run_cli, "qa", "import os; print(os.environ['PIN'])")
 
@@ -108,7 +142,7 @@ def test_a_profile_with_problems_is_refused_and_the_child_does_not_run(
     run_cli, write_profile, tmp_path
 ):
     ran = tmp_path / "ran.txt"
-    write_profile("qa", "CONNECTION_KIND=rest\nTOKEN=tok-${MISSING_VARIABLE}\n")
+    write_profile("qa", "TOKEN=tok-${MISSING_VARIABLE}\n")
 
     result = run_child(run_cli, "qa", "open(__import__('sys').argv[1], 'w')", str(ran))
 
@@ -132,7 +166,7 @@ def test_a_production_profile_is_refused_until_it_is_approved(
     run_cli, write_profile, tmp_path
 ):
     ran = tmp_path / "ran.txt"
-    write_profile("edx-prod", "CONNECTION_KIND=rest\nTOKEN=s3cret-value\n")
+    write_profile("edx-prod", "TOKEN=s3cret-value\n")
 
     refused = run_cli("connection", "run", "edx-prod", "--", *touch_command(ran))
 
@@ -154,7 +188,7 @@ def test_an_unrecognised_profile_name_is_treated_as_production(
     run_cli, write_profile, tmp_path
 ):
     ran = tmp_path / "ran.txt"
-    write_profile("acme", "CONNECTION_KIND=rest\nTOKEN=s3cret-value\n")
+    write_profile("acme", "TOKEN=s3cret-value\n")
 
     result = run_cli("connection", "run", "acme", "--", *touch_command(ran))
 
@@ -166,7 +200,7 @@ def test_a_non_production_profile_runs_without_approval(
     run_cli, write_profile, tmp_path
 ):
     ran = tmp_path / "ran.txt"
-    write_profile("qa", "CONNECTION_KIND=rest\nTOKEN=s3cret-value\n")
+    write_profile("qa", "TOKEN=s3cret-value\n")
 
     result = run_cli("connection", "run", "qa", "--", *touch_command(ran))
 
@@ -186,7 +220,7 @@ def test_a_linked_production_environment_refuses_whatever_the_name_says(
             "connections": [{"profile": "qa-db", "environment": "live"}],
         },
     )
-    write_profile("qa-db", "CONNECTION_KIND=rest\nTOKEN=s3cret-value\n")
+    write_profile("qa-db", "TOKEN=s3cret-value\n")
 
     result = run_cli(
         "connection",
@@ -208,7 +242,7 @@ def test_a_sensitive_profile_is_refused_until_it_is_approved(
 ):
     ran = tmp_path / "ran.txt"
     write_config("acme/billing-app/product.json", {"sensitive": ["edx-int"]})
-    write_profile("edx-int", "CONNECTION_KIND=rest\nTOKEN=s3cret-value\n")
+    write_profile("edx-int", "TOKEN=s3cret-value\n")
     context = ("--context", "acme/billing-app")
 
     refused = run_cli(
@@ -238,7 +272,7 @@ def test_a_sensitive_pattern_in_the_command_line_is_refused(
 ):
     ran = tmp_path / "ran.txt"
     write_config("sdlc.json", {"sensitive": ["ledger-db.example.com"]})
-    write_profile("qa", "CONNECTION_KIND=rest\nTOKEN=s3cret-value\n")
+    write_profile("qa", "TOKEN=s3cret-value\n")
 
     result = run_cli(
         "connection",
@@ -258,9 +292,7 @@ def test_a_dry_run_runs_nothing_and_reports_names_never_values(
     run_cli, write_profile, tmp_path
 ):
     ran = tmp_path / "ran.txt"
-    write_profile(
-        "qa", "CONNECTION_KIND=rest\nTOKEN=s3cret-value\nAPI_KEY=key-value-1\n"
-    )
+    write_profile("qa", "TOKEN=s3cret-value\nAPI_KEY=key-value-1\n")
 
     result = run_cli(
         "connection",
@@ -287,7 +319,7 @@ def test_a_dry_run_reports_a_refusal_instead_of_exiting_4(
     run_cli, write_profile, tmp_path
 ):
     ran = tmp_path / "ran.txt"
-    write_profile("edx-prod", "CONNECTION_KIND=rest\nTOKEN=s3cret-value\n")
+    write_profile("edx-prod", "TOKEN=s3cret-value\n")
 
     result = run_cli(
         "connection", "run", "--dry-run", "edx-prod", "--", *touch_command(ran)
@@ -304,8 +336,8 @@ def test_a_connection_string_key_reaches_the_child_and_is_masked(
 ):
     write_profile(
         "qa",
-        "CONNECTION_KIND=database\n"
         "CONNECTION_STRING=postgres://app:s3cret-pw@db.example.com/orders\n",
+        kind="database",
     )
 
     result = run_child(
@@ -317,24 +349,41 @@ def test_a_connection_string_key_reaches_the_child_and_is_masked(
     assert "s3cret-pw" not in result.out + result.err
 
 
-def test_only_the_three_reserved_keys_are_withheld_from_the_child(
+def test_a_dry_run_names_the_public_variables_beside_the_secret_ones(
     run_cli, write_profile, tmp_path
 ):
-    project_env = tmp_path / "project.env"
-    project_env.write_text("API_KEY=file-key-9999\n", encoding="utf-8")
+    ran = tmp_path / "ran.txt"
     write_profile(
-        "qa",
-        "CONNECTION_KIND=rest\n"
-        "CONNECTION_PRODUCTION=false\n"
-        f"CONNECTION_ENV_FILE={project_env}\n"
-        "CONNECTION_STRING=postgres://app:s3cret-pw@db.example.com/orders\n",
+        "qa", "TOKEN=s3cret-value\n", public={"BASE_URL": "https://api.example.com"}
     )
 
-    result = run_child(
-        run_cli,
-        "qa",
-        "import os; print(sorted(k for k in os.environ if k.startswith('CONNECTION_')))",
-    )
+    result = run_cli("connection", "run", "--dry-run", "qa", "--", *touch_command(ran))
 
     assert result.code == 0, result.err
-    assert result.json["stdout"].strip() == "['CONNECTION_STRING']"
+    assert result.json["variables"] == ["BASE_URL", "TOKEN"]
+
+
+def test_a_legacy_reserved_key_in_the_secrets_file_is_refused(
+    run_cli, write_profile, tmp_path
+):
+    ran = tmp_path / "ran.txt"
+    write_profile("qa", "CONNECTION_KIND=rest\nTOKEN=s3cret-value\n")
+
+    result = run_cli("connection", "run", "qa", "--", *touch_command(ran))
+
+    assert result.code == 1
+    assert "connection check" in result.err
+    assert not ran.exists()
+
+
+def test_a_public_key_that_looks_like_a_secret_is_refused_because_it_would_not_be_masked(
+    run_cli, write_profile, tmp_path
+):
+    ran = tmp_path / "ran.txt"
+    write_profile("qa", public={"API_KEY": "key-value-1"})
+
+    result = run_cli("connection", "run", "qa", "--", *touch_command(ran))
+
+    assert result.code == 1
+    assert "connection check" in result.err
+    assert not ran.exists()

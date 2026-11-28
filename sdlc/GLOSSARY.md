@@ -280,9 +280,17 @@ _Avoid_: Gate, checkpoint (that names recording a session)
 ### Reaching external systems
 
 **Connection**:
-A named, credentialed way to reach one external system, such as a database or an API, in one environment. Its credentials live in a connection profile and never in a ticket or a config file; a namespace or product may list its connections by profile name under `connections`. Not a ticket source.
+A named, credentialed way to reach one external system, such as a database or an API, in one environment. It is a descriptor the model reads and a secrets file it never opens, and no credential lives in a ticket or a config file; a namespace or product may list its connections by profile name under `connections`. Not a ticket source.
 _Avoid_: Data source, integration, endpoint, Source (that names the system a ticket lives in)
 
 **Connection profile**:
-The flat `.env` file named after a connection, in the connections home (`.connections` under the SDLC home, or the directory `SDLC_CONNECTIONS_HOME` names). It holds the connection's credentials and its three reserved keys (`CONNECTION_KIND`, `CONNECTION_PRODUCTION`, `CONNECTION_ENV_FILE`), and only the `connection` verb reads it: the model sees profile and key names, never a value.
-_Avoid_: Credentials file, secrets file, config
+The name of a connection, and of its files in the connections home (`.connections` under the SDLC home, or the directory `SDLC_CONNECTIONS_HOME` names): `<profile>.md` and, when it has secrets, `<profile>.env`.
+_Avoid_: Credentials file, config
+
+**Descriptor**:
+A connection's `<profile>.md`: TOML front matter (`kind`, `production`, `env_file`, `spec` and a `[public]` table of non-secret values) and then the instructions for using it, in at most 50 lines. It defines the connection, and the model reads and edits it.
+_Avoid_: Profile file, manifest
+
+**Secrets file**:
+A connection's `<profile>.env`: flat `KEY=VALUE` lines of credentials, read only by the `connection` verb, which injects them into a command and masks them in its output. The model sees its key names, never a value.
+_Avoid_: Credentials file, env file (that names a project's own `.env`, which `env_file` may point at)

@@ -198,11 +198,11 @@ def test_list_applies_the_registry_when_given_a_context(
     run_cli, write_config, write_profile
 ):
     write_config("acme/billing-app/product.json", PRODUCT_WITH_REGISTRY)
-    write_profile("qa-db", "CONNECTION_KIND=rest\n")
-    write_profile("plain", "CONNECTION_KIND=rest\n")
-    write_profile("flagged", "CONNECTION_KIND=rest\nCONNECTION_PRODUCTION=true\n")
-    write_profile("linked-qa", "CONNECTION_KIND=rest\nCONNECTION_PRODUCTION=true\n")
-    write_profile("unlisted", "CONNECTION_KIND=rest\n")
+    write_profile("qa-db")
+    write_profile("plain")
+    write_profile("flagged", production=True)
+    write_profile("linked-qa", production=True)
+    write_profile("unlisted")
 
     entries = listed(run_cli, "--context", "acme/billing-app")
 
@@ -212,7 +212,7 @@ def test_list_applies_the_registry_when_given_a_context(
     } == {
         "qa-db": (True, "environment"),
         "plain": (True, "registry"),
-        "flagged": (True, "profile"),
+        "flagged": (True, "descriptor"),
         "linked-qa": (False, "environment"),
         "unlisted": (True, "default"),
         "ghost": (True, "default"),
@@ -228,7 +228,7 @@ def test_list_ignores_the_registry_without_a_context(
     run_cli, write_config, write_profile
 ):
     write_config("acme/billing-app/product.json", PRODUCT_WITH_REGISTRY)
-    write_profile("qa-db", "CONNECTION_KIND=rest\n")
+    write_profile("qa-db")
 
     entries = listed(run_cli)
 
