@@ -33,7 +33,12 @@ def sdlc_home(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def run_cli(sdlc_home: Path):
-    def run(*argv: str, cwd: Path | None = None, home: Path | None = None) -> Result:
+    def run(
+        *argv: str,
+        cwd: Path | None = None,
+        home: Path | None = None,
+        env: dict[str, str] | None = None,
+    ) -> Result:
         completed = subprocess.run(
             [sys.executable, str(SDLC), *argv],
             check=False,
@@ -41,7 +46,7 @@ def run_cli(sdlc_home: Path):
             capture_output=True,
             text=True,
             encoding="utf-8",
-            env={**os.environ, "SDLC_HOME": str(home or sdlc_home)},
+            env={**os.environ, "SDLC_HOME": str(home or sdlc_home), **(env or {})},
         )
         return Result(completed.returncode, completed.stdout, completed.stderr)
 
@@ -57,6 +62,54 @@ def write_config(sdlc_home: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
         text = content if isinstance(content, str) else json.dumps(content)
         path.write_text(text, encoding="utf-8")
+        return path
+
+    return write
+
+
+@pytest.fixture
+def write_profile(sdlc_home: Path):
+    """
+    Write a connection into the connections home of the scratch SDLC home: its
+    descriptor `<name>.md` (TOML front matter, then the instructions) and, when
+    `secrets` is given, its `<name>.env`. `front` replaces the generated front
+    matter, and `descriptor=False` writes the `.env` alone.
+    """
+
+    def write(
+        name: str,
+        secrets: str | None = None,
+        *,
+        kind: str | None = "rest",
+        production: bool | None = None,
+        env_file: Path | str | None = None,
+        spec: str | None = None,
+        public: dict[str, str] | None = None,
+        body: str = "",
+        front: str | None = None,
+        descriptor: bool = True,
+    ) -> Path:
+        home = sdlc_home / ".connections"
+        home.mkdir(parents=True, exist_ok=True)
+        path = home / f"{name}.md"
+        if descriptor:
+            if front is None:
+                lines = []
+                if kind is not None:
+                    lines.append(f"kind = {json.dumps(kind)}")
+                if production is not None:
+                    lines.append(f"production = {json.dumps(production)}")
+                if env_file is not None:
+                    lines.append(f"env_file = {json.dumps(str(env_file))}")
+                if spec is not None:
+                    lines.append(f"spec = {json.dumps(spec)}")
+                if public:
+                    lines.append("[public]")
+                    lines.extend(f"{k} = {json.dumps(v)}" for k, v in public.items())
+                front = "\n".join(lines)
+            path.write_text(f"+++\n{front}\n+++\n{body}", encoding="utf-8")
+        if secrets is not None:
+            (home / f"{name}.env").write_text(secrets, encoding="utf-8")
         return path
 
     return write
