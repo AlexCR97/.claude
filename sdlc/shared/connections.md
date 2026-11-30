@@ -79,16 +79,16 @@ Query results are printed. They are saved under a ticket's `artifacts/` only whe
 
 ## The always-loaded rule
 
-A rule loads without any skill running, so the policy reaches a session that never invokes `/sdlc:query`. `/sdlc:connect` writes `~/.claude/rules/connections.md` from the block between the markers below, copied verbatim with `{SDLC_PY}` replaced by the absolute path of this plugin's `shared/sdlc.py`; it is regenerated, never edited by hand. It holds this machine's plugin path, so it is local to the machine, and a plugin update that moves the path is fixed by running `/sdlc:connect check`.
+A rule loads without any skill running, so the policy reaches a session that never invokes `/sdlc:query`. `/sdlc:connect` writes `~/.claude/rules/connections.md` from the block between the markers below, copied verbatim; it is regenerated, never edited by hand. The block holds no path of one machine, so the same file works on every machine and may be committed. It runs the verb from this plugin's marketplace clone, `$HOME/.claude/plugins/marketplaces/alexcr97/sdlc/`, which a plugin update refreshes in place and which `$HOME` reaches in both bash and PowerShell. The path assumes the marketplace is named `alexcr97`.
 
 <!-- connections-rule:start -->
 # Connections
 
 Reach an external database, API or queue only through a connection, never with a credential of your own. Connections live outside any project, in the SDLC home's `.connections` folder: `<name>.md` says what the connection is and how to use it, and `<name>.env` holds its secrets.
 
-- List them: `python "{SDLC_PY}" connection list` (add `--context <namespace>/<product>` inside a product). It prints each one's kind, production mark, spec link and public values, never a secret.
+- List them: `python "$HOME/.claude/plugins/marketplaces/alexcr97/sdlc/shared/sdlc.py" connection list` (add `--context <namespace>/<product>` inside a product). It prints each one's kind, production mark, spec link and public values, never a secret.
 - Before using one, read its `<name>.md`: the instructions to follow, and the spec link to read for how the API works.
-- Run one command with a connection's variables: `python "{SDLC_PY}" connection run <name> -- <command>`. The variables reach the command's environment only, so run a script that reads `os.environ`, or wrap the command in a shell (`sh -c '...'`). The output comes back masked.
+- Run one command with a connection's variables: `python "$HOME/.claude/plugins/marketplaces/alexcr97/sdlc/shared/sdlc.py" connection run <name> -- <command>`. The variables reach the command's environment only, so run a script that reads `os.environ`, or wrap the command in a shell (`sh -c '...'`). The output comes back masked.
 - Read-only calls on a non-production connection run unprompted. Every write asks first, showing the exact command, and a yes covers that command only.
 - A production connection is reached only when the user's current message names it, and stays read-only unless that message asks for the write; then pass `--approved`. An unrecognised name counts as production.
 - Never ask for, read or print a secret. Never open a `.env` file; `connection check` reports key names only.
