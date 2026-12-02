@@ -73,14 +73,15 @@ def test_the_descriptor_fields_are_not_variables_of_the_child(run_cli, write_pro
     write_profile(
         "qa",
         "TOKEN=s3cret-value\n",
-        spec="https://docs.example.com/openapi.json",
+        specs=["https://docs.example.com/openapi.json"],
+        keywords=["billing"],
         public={"BASE_URL": "https://api.example.com/v1"},
     )
 
     result = run_child(
         run_cli,
         "qa",
-        "import os; print(sorted(k for k in ('KIND', 'SPEC', 'PRODUCTION', 'ENV_FILE') if k in os.environ))",
+        "import os; print(sorted(k for k in ('KIND', 'SPECS', 'KEYWORDS', 'PRODUCTION', 'ENV_FILE') if k in os.environ))",
     )
 
     assert result.code == 0, result.err
@@ -363,16 +364,30 @@ def test_a_dry_run_names_the_public_variables_beside_the_secret_ones(
     assert result.json["variables"] == ["BASE_URL", "TOKEN"]
 
 
-def test_a_legacy_reserved_key_in_the_secrets_file_is_refused(
-    run_cli, write_profile, tmp_path
-):
+def test_a_directory_without_a_descriptor_is_refused(run_cli, write_profile, tmp_path):
     ran = tmp_path / "ran.txt"
-    write_profile("qa", "CONNECTION_KIND=rest\nTOKEN=s3cret-value\n")
+    write_profile("qa", "TOKEN=s3cret-value\n", descriptor=False)
 
     result = run_cli("connection", "run", "qa", "--", *touch_command(ran))
 
     assert result.code == 1
     assert "connection check" in result.err
+    assert not ran.exists()
+
+
+def test_a_loose_secrets_file_in_the_home_is_not_a_connection(
+    run_cli, sdlc_home, tmp_path
+):
+    ran = tmp_path / "ran.txt"
+    home = sdlc_home / ".connections"
+    home.mkdir(parents=True)
+    (home / "qa.md").write_text('+++\nkind = "rest"\n+++\n', encoding="utf-8")
+    (home / "qa.env").write_text("TOKEN=s3cret-value\n", encoding="utf-8")
+
+    result = run_cli("connection", "run", "qa", "--", *touch_command(ran))
+
+    assert result.code == 1
+    assert "no connection 'qa'" in result.err
     assert not ran.exists()
 
 

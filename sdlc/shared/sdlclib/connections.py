@@ -1,20 +1,22 @@
 """
-Connections: a descriptor and optional secrets, side by side in the connections home.
+Connections: one directory per connection profile in the connections home.
 
-`<profile>.md` is the descriptor and defines the connection. It holds what the
-model may read: TOML front matter (`kind`, `production`, `env_file`, `spec` and a
-`[public]` table of non-secret values) and then the instructions as markdown.
-`<profile>.env` holds the credentials, flat `KEY=VALUE` lines, and only `run`
-ever reads it. Nothing here prints a secret: reports carry key names, and the
-public values, which are not secret by definition.
+`connection.json` is the descriptor and defines the connection: `kind`,
+`production`, `env_file`, `specs`, `keywords` and a `public` object of
+non-secret values. `instructions.md`, optional, is prose the model reads to use
+the system. `.env`, optional, holds the credentials as flat `KEY=VALUE` lines,
+and only `run` ever reads it. Any other file in the directory is the
+developer's, such as a downloaded spec. Nothing here prints a secret: reports
+carry key names, and the public values, which are not secret by definition.
 
-The model edits the descriptor with its file tools, so `check` is what keeps it
-safe: the line cap, a public key that looks like a secret, a key in both layers.
+The model edits the descriptor and the instructions with its file tools, so
+`check` is what keeps them safe: the line cap, a public key that looks like a
+secret, a key in both layers.
 """
 
+import json
 import os
 import re
-import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -23,8 +25,10 @@ from . import config as configuration
 from . import effect, layout, paths, process
 from .errors import SdlcError
 
-FENCE = "+++"
-MAX_LINES = 50
+DESCRIPTOR_FILE = "connection.json"
+INSTRUCTIONS_FILE = "instructions.md"
+SECRETS_FILE = ".env"
+MAX_INSTRUCTION_LINES = 200
 
 # A shorter value would mangle ordinary output wherever it happens to appear,
 # so it is never masked and `check` warns about it instead.
@@ -32,14 +36,9 @@ MASK_MIN_LENGTH = 4
 
 REFERENCE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
-DESCRIPTOR_KEYS = frozenset({"kind", "production", "env_file", "spec", "public"})
-
-# The keys a secrets file held before the descriptor existed, and what replaces each.
-LEGACY_KEYS = {
-    "CONNECTION_KIND": "kind",
-    "CONNECTION_PRODUCTION": "production",
-    "CONNECTION_ENV_FILE": "env_file",
-}
+DESCRIPTOR_KEYS = frozenset(
+    {"kind", "production", "env_file", "specs", "keywords", "public"}
+)
 
 # A public value is shown and never masked, so a name that says credential is refused.
 SECRET_WORDS = frozenset({"SECRET", "PASSWORD", "TOKEN", "KEY"})
@@ -116,52 +115,39 @@ class Descriptor:
     kind: str | None = None
     production: bool | None = None
     env_file: str | None = None
-    spec: str | None = None
+    specs: list[str] = field(default_factory=list)
+    keywords: list[str] = field(default_factory=list)
     public: dict[str, str] = field(default_factory=dict)
     problems: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
 
-def read_descriptor(file: Path) -> Descriptor:
-    """The front matter of `<profile>.md`, with every problem found and none raised."""
+def read_descriptor(directory: Path) -> Descriptor:
+    """The `connection.json` of a connection directory, with every problem found and none raised."""
     descriptor = Descriptor()
-    lines = file.read_text(encoding="utf-8-sig").splitlines()
-    if len(lines) > MAX_LINES:
-        descriptor.problems.append(
-            f"{file.name} has {len(lines)} lines, over the {MAX_LINES}-line cap"
-        )
-    if not lines or lines[0].strip() != FENCE:
-        descriptor.problems.append(
-            f"{file.name} does not start with a {FENCE} line opening its TOML front matter"
-        )
-        return descriptor
-    end = next((i for i in range(1, len(lines)) if lines[i].strip() == FENCE), None)
-    if end is None:
-        descriptor.problems.append(
-            f"the front matter of {file.name} is never closed with a {FENCE} line"
-        )
-        return descriptor
+    name = f"{directory.name}/{DESCRIPTOR_FILE}"
     try:
-        data = tomllib.loads("\n".join(lines[1:end]))
-    except tomllib.TOMLDecodeError as error:
-        descriptor.problems.append(
-            f"the front matter of {file.name} is not valid TOML ({error})"
-        )
+        data = json.loads((directory / DESCRIPTOR_FILE).read_text(encoding="utf-8-sig"))
+    except json.JSONDecodeError as error:
+        descriptor.problems.append(f"{name} is not valid JSON ({error})")
         return descriptor
-    check_descriptor(data, descriptor, file)
+    if not isinstance(data, dict):
+        descriptor.problems.append(f"{name} must hold a JSON object")
+        return descriptor
+    check_descriptor(data, descriptor, directory)
     return descriptor
 
 
-def check_descriptor(data: dict, descriptor: Descriptor, file: Path) -> None:
+def check_descriptor(data: dict, descriptor: Descriptor, directory: Path) -> None:
     problems = descriptor.problems
     for key in data:
         if key not in DESCRIPTOR_KEYS:
             allowed = ", ".join(sorted(DESCRIPTOR_KEYS))
-            problems.append(f"'{key}' is not a front matter key ({allowed})")
+            problems.append(f"'{key}' is not a {DESCRIPTOR_FILE} key ({allowed})")
 
     kind = data.get("kind")
     if "kind" not in data:
-        problems.append(f"kind is missing from the front matter of {file.name}")
+        problems.append(f"kind is missing from {directory.name}/{DESCRIPTOR_FILE}")
     elif not isinstance(kind, str) or not kind.strip():
         problems.append("kind must be a non-empty string")
     else:
@@ -175,18 +161,20 @@ def check_descriptor(data: dict, descriptor: Descriptor, file: Path) -> None:
             descriptor.production = True
             problems.append("production must be true or false")
 
-    for key in ("env_file", "spec"):
-        if key in data and (not isinstance(data[key], str) or not data[key].strip()):
-            problems.append(f"{key} must be a non-empty string")
-    if isinstance(data.get("env_file"), str):
-        descriptor.env_file = data["env_file"]
-    if isinstance(data.get("spec"), str) and data["spec"].strip():
-        descriptor.spec = data["spec"]
-        check_spec(descriptor)
+    env_file = data.get("env_file")
+    if "env_file" in data and (not isinstance(env_file, str) or not env_file.strip()):
+        problems.append("env_file must be a non-empty string")
+    elif isinstance(env_file, str):
+        descriptor.env_file = env_file
+
+    descriptor.specs = string_list(data, "specs", problems)
+    for spec in descriptor.specs:
+        check_spec(spec, directory, descriptor)
+    descriptor.keywords = string_list(data, "keywords", problems)
 
     public = data.get("public", {})
     if not isinstance(public, dict):
-        problems.append('public must be a table of NAME = "value" lines')
+        problems.append('public must be an object of "NAME": "value" pairs')
         return
     for name, value in public.items():
         if not isinstance(value, str):
@@ -213,17 +201,28 @@ def shown(public: Mapping[str, str]) -> dict[str, str]:
     }
 
 
-def check_spec(descriptor: Descriptor) -> None:
-    spec = descriptor.spec or ""
+def string_list(data: dict, key: str, problems: list[str]) -> list[str]:
+    value = data.get(key, [])
+    if not isinstance(value, list) or not all(
+        isinstance(item, str) and item.strip() for item in value
+    ):
+        problems.append(f"{key} must be a list of non-empty strings")
+        return []
+    return value
+
+
+def check_spec(spec: str, directory: Path, descriptor: Descriptor) -> None:
+    """An `https://` URL, or a path: absolute, `~`, or relative to the connection directory."""
     if spec.startswith("https://"):
         return
-    if spec.startswith("~") or Path(spec).is_absolute():
-        if not Path(spec).expanduser().exists():
-            descriptor.warnings.append(f"spec {spec} does not exist on this machine")
+    if "://" in spec:
+        descriptor.problems.append(
+            f"spec {spec} must be an https:// URL or a path to a file"
+        )
         return
-    descriptor.problems.append(
-        "spec must be an https:// URL or an absolute or ~ path to a file"
-    )
+    path = Path(spec).expanduser()
+    if not (directory / path).exists():
+        descriptor.warnings.append(f"spec {spec} does not exist on this machine")
 
 
 @dataclass
@@ -237,9 +236,7 @@ class Connection:
 
 def load_connection(profile: str) -> Connection:
     """The descriptor, the secrets and every problem across them. Reads the secrets file."""
-    home = paths.connections_home()
-    descriptor_file = home / f"{profile}.md"
-    secrets_file = home / f"{profile}.env"
+    directory = paths.connections_home() / profile
     connection = Connection(profile)
     problems = connection.problems
 
@@ -248,31 +245,34 @@ def load_connection(profile: str) -> Connection:
             f"'{profile}' is not a valid profile name "
             "(lowercase letters, digits, '.', '_' and '-')"
         )
-    if descriptor_file.is_file():
-        connection.descriptor = read_descriptor(descriptor_file)
+    if (directory / DESCRIPTOR_FILE).is_file():
+        connection.descriptor = read_descriptor(directory)
         problems.extend(connection.descriptor.problems)
         connection.warnings.extend(connection.descriptor.warnings)
     else:
         problems.append(
-            f"{profile}.md is missing: a connection is defined by a {profile}.md "
-            f'whose front matter holds `kind = "..."`'
+            f"{profile}/{DESCRIPTOR_FILE} is missing: a connection is defined by a "
+            f'{DESCRIPTOR_FILE} that holds a "kind"'
         )
 
+    instructions = directory / INSTRUCTIONS_FILE
+    if instructions.is_file():
+        count = len(instructions.read_text(encoding="utf-8-sig").splitlines())
+        if count > MAX_INSTRUCTION_LINES:
+            problems.append(
+                f"{profile}/{INSTRUCTIONS_FILE} has {count} lines, "
+                f"over the {MAX_INSTRUCTION_LINES}-line cap"
+            )
+
+    secrets_file = directory / SECRETS_FILE
     if secrets_file.is_file():
         parsed = parse_env(secrets_file.read_text(encoding="utf-8"))
         problems.extend(parsed.problems)
-        for key, replacement in LEGACY_KEYS.items():
-            if key in parsed.values:
-                del parsed.values[key]
-                problems.append(
-                    f"{key} is a legacy key: remove it from {profile}.env and set "
-                    f"`{replacement}` in the front matter of {profile}.md"
-                )
         connection.secrets.update(parsed.values)
 
     descriptor = connection.descriptor
     if descriptor and descriptor.env_file:
-        target = home / Path(descriptor.env_file).expanduser()
+        target = directory / Path(descriptor.env_file).expanduser()
         if not target.is_file():
             problems.append(
                 f"env_file names {descriptor.env_file}, which is not a file"
@@ -288,7 +288,7 @@ def load_connection(profile: str) -> Connection:
     if descriptor:
         for key in connection.secrets:
             if key in descriptor.public:
-                problems.append(f"{key} is in both the [public] table and the secrets")
+                problems.append(f"{key} is in both the public values and the secrets")
     connection.warnings.extend(
         f"{key} is shorter than {MASK_MIN_LENGTH} characters, so it will not be masked"
         for key, value in connection.secrets.items()
@@ -297,20 +297,29 @@ def load_connection(profile: str) -> Connection:
     return connection
 
 
-def descriptor_stems() -> list[str]:
-    home = paths.connections_home()
-    return sorted(file.stem for file in home.glob("*.md")) if home.is_dir() else []
-
-
-def connection_stems() -> list[str]:
-    """Every name that has a descriptor or a secrets file, so an orphan `.env` is reported."""
+def connection_directories() -> list[str]:
+    """
+    Every directory of the connections home, so one without a descriptor or with a
+    bad name is reported. Loose files are not connections, and a dot directory
+    (`.git`) is the developer's own.
+    """
     home = paths.connections_home()
     if not home.is_dir():
         return []
     return sorted(
-        {file.stem for file in home.glob("*.md")}
-        | {file.stem for file in home.glob("*.env")}
+        entry.name
+        for entry in home.iterdir()
+        if entry.is_dir() and not entry.name.startswith(".")
     )
+
+
+def defined_profiles() -> list[str]:
+    home = paths.connections_home()
+    return [
+        name
+        for name in connection_directories()
+        if layout.is_profile_name(name) and (home / name / DESCRIPTOR_FILE).is_file()
+    ]
 
 
 def classify_by_name(profile: str) -> bool | None:
@@ -398,11 +407,11 @@ def list_connections(context_text: str | None) -> Mapping[str, object]:
     """Every connection with what the model may read of it. Never opens a secrets file."""
     registry, environments = registered_connections(context_text)
     home = paths.connections_home()
-    stems = [stem for stem in descriptor_stems() if layout.is_profile_name(stem)]
+    defined = defined_profiles()
     entries = []
-    for profile in sorted({*stems, *registry}):
-        has_file = profile in stems
-        descriptor = read_descriptor(home / f"{profile}.md") if has_file else None
+    for profile in sorted({*defined, *registry}):
+        directory = home / profile
+        descriptor = read_descriptor(directory) if profile in defined else None
         entry = registry.get(profile)
         production, source = production_mark(
             profile, descriptor.production if descriptor else None, entry, environments
@@ -415,8 +424,11 @@ def list_connections(context_text: str | None) -> Mapping[str, object]:
                 "production_source": source,
                 "environment": entry.get("environment") if entry else None,
                 "registered": entry is not None,
-                "file": has_file,
-                "spec": descriptor.spec if descriptor else None,
+                "defined": descriptor is not None,
+                "directory": str(directory) if descriptor else None,
+                "instructions": (directory / INSTRUCTIONS_FILE).is_file(),
+                "specs": descriptor.specs if descriptor else [],
+                "keywords": descriptor.keywords if descriptor else [],
                 "public": shown(descriptor.public) if descriptor else {},
             }
         )
@@ -425,7 +437,7 @@ def list_connections(context_text: str | None) -> Mapping[str, object]:
 
 def check_connections() -> dict[str, object]:
     reports = []
-    for profile in connection_stems():
+    for profile in connection_directories():
         connection = load_connection(profile)
         reports.append(
             {
@@ -459,10 +471,7 @@ def run_command(
     home = paths.connections_home()
     if not layout.is_profile_name(profile):
         raise SdlcError(f"'{profile}' is not a valid profile name")
-    if (
-        not (home / f"{profile}.md").is_file()
-        and not (home / f"{profile}.env").is_file()
-    ):
+    if not (home / profile).is_dir():
         raise SdlcError(f"no connection '{profile}' in {home}")
     if not command:
         raise SdlcError("connection run takes a command after `--`")

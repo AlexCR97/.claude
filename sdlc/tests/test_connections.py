@@ -1,4 +1,4 @@
-"""The `connection` verb: connections in the connections home, listed and checked through the command line."""
+"""The `connection` verb: connection directories in the connections home, listed and checked through the command line."""
 
 import zipfile
 from pathlib import Path
@@ -31,23 +31,61 @@ def test_list_is_empty_when_there_is_no_connections_home(run_cli):
     assert result.json["connections"] == []
 
 
-def test_list_shows_the_spec_and_the_public_values(run_cli, write_profile):
+def test_list_shows_the_specs_the_keywords_and_the_public_values(
+    run_cli, write_profile
+):
     write_profile(
         "qa",
         "CLIENT_SECRET=abc123456\n",
-        spec="https://docs.example.com/openapi.json",
+        specs=["https://docs.example.com/openapi.json", "auth.yaml"],
+        keywords=["billing", "invoices"],
         public={"BASE_URL": "https://api.example.com/v1", "SCOPE": "openid profile"},
     )
 
     result = run_cli("connection", "list")
 
     [entry] = result.json["connections"]
-    assert entry["spec"] == "https://docs.example.com/openapi.json"
+    assert entry["specs"] == ["https://docs.example.com/openapi.json", "auth.yaml"]
+    assert entry["keywords"] == ["billing", "invoices"]
     assert entry["public"] == {
         "BASE_URL": "https://api.example.com/v1",
         "SCOPE": "openid profile",
     }
     assert "abc123456" not in result.out + result.err
+
+
+def test_list_shows_the_directory_and_whether_there_are_instructions(
+    run_cli, write_profile
+):
+    with_notes = write_profile("qa", instructions="Lists answer {count, data[]}.\n")
+    write_profile("dev")
+
+    result = run_cli("connection", "list")
+
+    entries = {entry["profile"]: entry for entry in result.json["connections"]}
+    assert entries["qa"]["directory"] == str(with_notes)
+    assert entries["qa"]["defined"] is True
+    assert entries["qa"]["instructions"] is True
+    assert entries["dev"]["instructions"] is False
+    assert entries["dev"]["specs"] == []
+    assert entries["dev"]["keywords"] == []
+
+
+def test_loose_files_and_dot_directories_in_the_home_are_not_connections(
+    run_cli, write_profile, sdlc_home
+):
+    home = sdlc_home / ".connections"
+    write_profile("qa")
+    (home / "old.md").write_text('+++\nkind = "rest"\n+++\n', encoding="utf-8")
+    (home / "old.env").write_text("TOKEN=abc123456\n", encoding="utf-8")
+    (home / ".git").mkdir()
+
+    listed = run_cli("connection", "list")
+    checked = run_cli("connection", "check")
+
+    assert [entry["profile"] for entry in listed.json["connections"]] == ["qa"]
+    assert checked.code == 0, checked.err
+    assert [report["profile"] for report in checked.json["profiles"]] == ["qa"]
 
 
 def test_list_does_not_read_the_secrets_file(run_cli, write_profile):
@@ -118,8 +156,8 @@ def test_check_names_a_missing_kind(run_cli, write_profile):
     assert any("kind" in problem for problem in problems_of(result))
 
 
-def test_check_names_a_front_matter_key_it_does_not_know(run_cli, write_profile):
-    write_profile("qa", front='kind = "rest"\ncolour = "red"')
+def test_check_names_a_descriptor_key_it_does_not_know(run_cli, write_profile):
+    write_profile("qa", extra={"colour": "red"})
 
     result = run_cli("connection", "check")
 
@@ -128,27 +166,25 @@ def test_check_names_a_front_matter_key_it_does_not_know(run_cli, write_profile)
     assert "colour" in problem
 
 
-def test_check_names_front_matter_that_is_not_valid_toml(run_cli, write_profile):
-    write_profile("qa", "TOKEN=abc123456\n", front='kind = "rest\nthis is not toml')
+def test_check_names_a_descriptor_that_is_not_valid_json(run_cli, write_profile):
+    write_profile("qa", "TOKEN=abc123456\n", raw='{"kind": "rest",')
 
     result = run_cli("connection", "check")
 
     assert result.code == 1
     [problem] = problems_of(result)
-    assert "TOML" in problem
+    assert "JSON" in problem
     assert "abc123456" not in result.out + result.err
 
 
-def test_check_names_a_descriptor_with_no_front_matter(run_cli, sdlc_home):
-    home = sdlc_home / ".connections"
-    home.mkdir(parents=True)
-    (home / "qa.md").write_text("just notes, no front matter\n", encoding="utf-8")
+def test_check_names_a_descriptor_that_is_not_an_object(run_cli, write_profile):
+    write_profile("qa", raw='["rest"]')
 
     result = run_cli("connection", "check")
 
     assert result.code == 1
     [problem] = problems_of(result)
-    assert "+++" in problem
+    assert "object" in problem
 
 
 def test_check_names_a_reference_to_an_undefined_variable_without_any_value(
@@ -213,11 +249,12 @@ def test_check_lists_the_keys_of_the_referenced_env_file(
 ):
     project_env = tmp_path / "project.env"
     project_env.write_text("API_KEY=key-value-1\nTOKEN=from-file\n", encoding="utf-8")
-    nested = sdlc_home / ".connections" / "refs"
-    nested.mkdir(parents=True)
-    (nested / "relative.env").write_text("DB_PASSWORD=pw-value-1\n", encoding="utf-8")
     write_profile("absolute", "TOKEN=own-token\n", env_file=project_env)
-    write_profile("relative", env_file="refs/relative.env")
+    relative = write_profile("relative", env_file="refs/relative.env")
+    (relative / "refs").mkdir()
+    (relative / "refs" / "relative.env").write_text(
+        "DB_PASSWORD=pw-value-1\n", encoding="utf-8"
+    )
 
     result = run_cli("connection", "check")
 
@@ -302,7 +339,7 @@ def test_the_descriptor_flag_beats_the_name(
 def test_an_unreadable_production_flag_is_production_and_check_names_it(
     run_cli, write_profile
 ):
-    write_profile("qa", front='kind = "rest"\nproduction = "maybe"')
+    write_profile("qa", production="maybe")
 
     listed = run_cli("connection", "list")
     checked = run_cli("connection", "check")
@@ -315,25 +352,50 @@ def test_an_unreadable_production_flag_is_production_and_check_names_it(
     assert "true or false" in problem
 
 
-def test_check_names_a_descriptor_over_the_line_cap(run_cli, write_profile):
-    write_profile("qa", body="a note\n" * 50)
+def test_check_names_instructions_over_the_line_cap(run_cli, write_profile):
+    write_profile("qa", instructions="a note\n" * 201)
 
     result = run_cli("connection", "check")
 
     assert result.code == 1
     [problem] = problems_of(result)
-    assert "50" in problem
-    assert "lines" in problem
+    assert "instructions.md" in problem
+    assert "200" in problem
 
 
-def test_a_descriptor_of_exactly_fifty_lines_is_within_the_cap(run_cli, write_profile):
-    # three lines of fence and kind, then 47 of notes
-    write_profile("qa", body="a note\n" * 47)
+def test_instructions_of_exactly_two_hundred_lines_are_within_the_cap(
+    run_cli, write_profile
+):
+    write_profile("qa", instructions="a note\n" * 200)
 
     result = run_cli("connection", "check")
 
     assert result.code == 0, result.err
     assert problems_of(result) == []
+
+
+@pytest.mark.parametrize(
+    ("keywords", "valid"),
+    [
+        (["billing", "orders api"], True),
+        ([], True),
+        ("billing", False),
+        (["billing", ""], False),
+        (["billing", 3], False),
+    ],
+)
+def test_check_accepts_keywords_only_as_a_list_of_non_empty_strings(
+    run_cli, write_profile, keywords, valid
+):
+    write_profile("qa", keywords=keywords)
+
+    result = run_cli("connection", "check")
+
+    if valid:
+        assert problems_of(result) == []
+    else:
+        [problem] = problems_of(result)
+        assert "keywords" in problem
 
 
 @pytest.mark.parametrize(
@@ -392,46 +454,21 @@ def test_check_names_a_key_held_in_both_layers(run_cli, write_profile):
     assert "secret.example.com" not in result.out + result.err
 
 
-@pytest.mark.parametrize(
-    ("legacy", "replacement"),
-    [
-        ("CONNECTION_KIND=rest", "kind"),
-        ("CONNECTION_PRODUCTION=true", "production"),
-        ("CONNECTION_ENV_FILE=project.env", "env_file"),
-    ],
-)
-def test_check_names_a_legacy_reserved_key_and_what_replaces_it(
-    run_cli, write_profile, legacy, replacement
-):
-    write_profile("qa", f"{legacy}\nTOKEN=abc123456\n")
+def test_check_names_a_directory_that_has_no_descriptor(run_cli, write_profile):
+    write_profile("old", "TOKEN=abc123456\n", instructions="notes\n", descriptor=False)
 
     result = run_cli("connection", "check")
 
     assert result.code == 1
-    [problem] = problems_of(result)
-    assert legacy.split("=")[0] in problem
-    assert replacement in problem
-    assert "qa.md" in problem
-
-
-def test_check_names_a_secrets_file_that_has_no_descriptor(run_cli, write_profile):
-    write_profile("old", "CONNECTION_KIND=rest\nTOKEN=abc123456\n", descriptor=False)
-
-    result = run_cli("connection", "check")
-
-    assert result.code == 1
-    problems = problems_of(result, "old")
-    assert any("old.md" in problem for problem in problems)
-    assert any("CONNECTION_KIND" in problem for problem in problems)
+    [problem] = problems_of(result, "old")
+    assert "old/connection.json" in problem
     assert "abc123456" not in result.out + result.err
 
 
-def test_check_names_a_descriptor_whose_file_name_is_not_a_profile_name(
-    run_cli, sdlc_home
+def test_check_names_a_directory_whose_name_is_not_a_profile_name(
+    run_cli, write_profile
 ):
-    home = sdlc_home / ".connections"
-    home.mkdir(parents=True)
-    (home / "Not Valid.md").write_text('+++\nkind = "rest"\n+++\n', encoding="utf-8")
+    write_profile("Not Valid")
 
     result = run_cli("connection", "check")
 
@@ -439,58 +476,60 @@ def test_check_names_a_descriptor_whose_file_name_is_not_a_profile_name(
     assert "profile name" in problems_of(result, "Not Valid")[0]
 
 
-@pytest.mark.parametrize(
-    "spec", ["https://docs.example.com/openapi.json", "~/specs/api.yaml"]
-)
-def test_check_accepts_an_https_url_and_a_home_path_as_a_spec(
-    run_cli, write_profile, spec
-):
-    write_profile("qa", spec=spec)
-
-    result = run_cli("connection", "check")
-
-    assert problems_of(result) == []
-
-
-def test_check_warns_about_a_local_spec_that_does_not_exist_here(
-    run_cli, write_profile, tmp_path
-):
-    write_profile("qa", spec=str(tmp_path / "missing" / "openapi.json"))
+def test_check_accepts_specs_as_urls_and_paths(run_cli, write_profile, tmp_path):
+    absolute = tmp_path / "openapi.json"
+    absolute.write_text("{}", encoding="utf-8")
+    directory = write_profile(
+        "qa",
+        specs=[
+            "https://docs.example.com/openapi.json",
+            str(absolute),
+            "auth-openapi.json",
+        ],
+    )
+    (directory / "auth-openapi.json").write_text("{}", encoding="utf-8")
 
     result = run_cli("connection", "check")
 
     assert result.code == 0, result.err
     report = result.json["profiles"][0]
     assert report["problems"] == []
-    [warning] = report["warnings"]
-    assert "spec" in warning
+    assert report["warnings"] == []
 
 
-def test_check_accepts_a_local_spec_that_exists(run_cli, write_profile, tmp_path):
-    spec = tmp_path / "openapi.json"
-    spec.write_text("{}", encoding="utf-8")
-    write_profile("qa", spec=str(spec))
+@pytest.mark.parametrize("missing", ["~/no-such-dir-sdlc/api.yaml", "specs/api.yaml"])
+def test_check_warns_about_a_local_spec_that_does_not_exist_here(
+    run_cli, write_profile, tmp_path, missing
+):
+    write_profile("qa", specs=[str(tmp_path / "missing" / "openapi.json"), missing])
 
     result = run_cli("connection", "check")
 
     assert result.code == 0, result.err
-    assert result.json["profiles"][0]["warnings"] == []
+    report = result.json["profiles"][0]
+    assert report["problems"] == []
+    assert len(report["warnings"]) == 2
+    assert all("spec" in warning for warning in report["warnings"])
 
 
 @pytest.mark.parametrize(
-    "spec", ["http://docs.example.com/openapi.json", "specs/api.yaml"]
+    "specs",
+    [
+        ["http://docs.example.com/openapi.json"],
+        "https://docs.example.com/openapi.json",
+        [""],
+    ],
 )
-def test_check_names_a_spec_that_is_neither_https_nor_an_absolute_path(
-    run_cli, write_profile, spec
+def test_check_names_specs_that_are_not_https_urls_or_paths(
+    run_cli, write_profile, specs
 ):
-    write_profile("qa", spec=spec)
+    write_profile("qa", specs=specs)
 
     result = run_cli("connection", "check")
 
     assert result.code == 1
     [problem] = problems_of(result)
     assert "spec" in problem
-    assert "https" in problem
 
 
 def test_the_connections_home_never_reaches_an_export_or_a_namespace_listing(
@@ -504,7 +543,7 @@ def test_the_connections_home_never_reaches_an_export_or_a_namespace_listing(
     (make_ticket("acme", "billing-app", "github", "1234") / "ticket.json").write_text(
         "{}", encoding="utf-8"
     )
-    write_profile("qa", "TOKEN=export-leak-canary\n", body="a note\n")
+    write_profile("qa", "TOKEN=export-leak-canary\n", instructions="a note\n")
 
     exported = run_cli("archive", "export", cwd=tmp_path)
     listed = run_cli("archive", "export", ".connections", cwd=tmp_path)
