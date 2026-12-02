@@ -292,7 +292,7 @@ A connection's `connection.json`: a JSON object of `kind`, `production`, `env_fi
 _Avoid_: Profile file, manifest
 
 **Connection instructions**:
-A connection's optional `instructions.md`: plain markdown, at most 200 lines, that tells the model how to reach and use the system. Earlier sessions add to it what they learned.
+A connection's optional `instructions.md`: markdown for the model, at most 200 lines, holding only what is critical to using the system efficiently, what the next session would otherwise fail or waste calls finding out. Sessions add a finding to it only when it passes that test.
 _Avoid_: Notes, readme
 
 **Secrets file**:

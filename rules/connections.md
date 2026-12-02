@@ -1,7 +1,7 @@
 <!-- connections-rule:start -->
 # Connections
 
-Reach an external database, API or queue only through a connection, never with a credential of your own. Connections live outside any project, one directory each in the SDLC home's `.connections` folder: `<name>/connection.json` defines the connection, `<name>/instructions.md` says how to use it, and `<name>/.env` holds its secrets.
+Reach an external database, API or queue only through a connection, never with a credential of your own. Connections live outside any project, one directory each in the SDLC home's `.connections` folder: `<name>/connection.json` defines the connection, `<name>/instructions.md` holds what is critical to using it, and `<name>/.env` holds its secrets.
 
 - List them: `python "$HOME/.claude/plugins/marketplaces/alexcr97/sdlc/shared/sdlc.py" connection list` (add `--context <namespace>/<product>` inside a product). It prints each one's kind, production mark, keywords, spec links and public values, never a secret.
 - Pick the connection whose name, kind or keywords fit what the conversation is about; when more than one fits, ask which.

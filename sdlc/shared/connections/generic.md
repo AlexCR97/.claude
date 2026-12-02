@@ -5,7 +5,7 @@ Instructions for a connection of kind `generic`, and the base for every other ki
 ## Calling
 
 1. **Find the connection.** `connection list` (with `--context` inside a product). Use the connection the user named, or the one whose `keywords`, kind or name fit the system the conversation is about; with several that fit, ask which. Check its `kind` and its `production` mark before anything else.
-2. **Read what is known about it**, in its `directory` that `connection list` prints: `instructions.md`, when `instructions` is true, is what earlier sessions learned about this system, and its `specs`, when it has any, are where to read how the API works. `connection check` lists the secret key names and the public values; use those names in the command, never a secret.
+2. **Read what is known about it**, in its `directory` that `connection list` prints: `instructions.md`, when `instructions` is true, holds what earlier sessions found critical to using this system, and its `specs`, when it has any, are where to read how the API works. `connection check` lists the secret key names and the public values; use those names in the command, never a secret.
 3. **Compose the command.** The runner starts it without a shell, and the variables exist only in its environment. The way that needs no quoting and puts no credential in the process list is a short script that reads them, written under the session's scratchpad or temp directory and deleted when you are done:
 
    ```

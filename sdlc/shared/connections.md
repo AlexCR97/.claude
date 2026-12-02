@@ -10,13 +10,13 @@ A **connection** is a named, credentialed way to reach one external system in on
 ~/.sdlc/.connections/
 └── billing-qa/
     ├── connection.json   the descriptor: required
-    ├── instructions.md   how to use the system: optional
+    ├── instructions.md   what is critical to using it: optional
     ├── .env              the secrets: optional
     └── openapi.json      anything else the connection needs, such as a downloaded spec
 ```
 
 - **`connection.json`** is the **descriptor**. It defines the connection and holds the values the model may read. The model reads and edits it with its file tools.
-- **`instructions.md`** holds the **instructions**, optional: plain markdown that helps the model reach and use the system (the auth flow, the base path, the endpoints used, the response shape, which spec covers what). It stays within **200 lines**, so it can use headings, lists and examples to stay readable for the developer too. Never a secret.
+- **`instructions.md`** holds the **instructions**, optional: markdown for the model, holding only what is critical to using the system efficiently, as [What goes in the instructions](#what-goes-in-the-instructions) says. At most **200 lines**. Never a secret.
 - **`.env`** is the **secrets file**, optional: flat `KEY=VALUE` lines of credentials. Only `connection run` opens it. A value is one line, a literal or `${VAR}`, which takes an earlier key of the same file first and then the process environment.
 - **Any other file** in the directory is the developer's, and the verb ignores it. A spec downloaded from behind a login belongs here.
 
@@ -47,6 +47,17 @@ The directory name is the profile name: lowercase letters, digits, `.`, `_` and 
 - **A public value is shown.** `connection check` reports a `public` key whose name says credential (`SECRET`, `PASSWORD`, `TOKEN`, `KEY`; `TOKEN_URL` is allowed) and the value of such a key is withheld from every report. A connection string with a password inside, a client id or a username belongs in the secrets file.
 
 A **registry** is optional: a namespace or product lists its connections by profile name under `connections` in its `namespace.json` or `product.json`, the inner level replacing the outer. An entry is `{"profile": "qa-db"}`, with an optional `"production": true` and, in a product file only, an optional `"environment"` naming one of that product's environments. It never holds a credential.
+
+### What goes in the instructions
+
+Every session reads `instructions.md` before it uses the connection, so every line costs each one after it. A line belongs there only if, without it, the next session would fail or waste calls finding it out again:
+
+- an auth quirk: the form the credentials take, a scope, a token to fetch first;
+- a required header or parameter, or a path, ID or name that is not obvious;
+- a limit or a trap: paging, a rate limit, a slow or unsafe call, a field that does not mean what its name says;
+- which spec answers what, when there are several.
+
+Leave out what the descriptor, `connection list`, a kind doc or a spec already says, any description of the system, and any data or result. Fewer lines are better. A line that proved wrong is corrected or removed, never kept beside its correction. The 200 lines are a ceiling, not a target.
 
 ## The verb
 
@@ -96,7 +107,7 @@ A rule loads without any skill running, so the policy reaches a session that nev
 <!-- connections-rule:start -->
 # Connections
 
-Reach an external database, API or queue only through a connection, never with a credential of your own. Connections live outside any project, one directory each in the SDLC home's `.connections` folder: `<name>/connection.json` defines the connection, `<name>/instructions.md` says how to use it, and `<name>/.env` holds its secrets.
+Reach an external database, API or queue only through a connection, never with a credential of your own. Connections live outside any project, one directory each in the SDLC home's `.connections` folder: `<name>/connection.json` defines the connection, `<name>/instructions.md` holds what is critical to using it, and `<name>/.env` holds its secrets.
 
 - List them: `python "$HOME/.claude/plugins/marketplaces/alexcr97/sdlc/shared/sdlc.py" connection list` (add `--context <namespace>/<product>` inside a product). It prints each one's kind, production mark, keywords, spec links and public values, never a secret.
 - Pick the connection whose name, kind or keywords fit what the conversation is about; when more than one fits, ask which.

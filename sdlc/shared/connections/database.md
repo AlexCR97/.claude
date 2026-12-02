@@ -11,7 +11,7 @@ A `database` connection holds the credential in one of two shapes, in the secret
 | Connection string (preferred) | `CONNECTION_STRING`, or `DATABASE_URL` for a SQL database, or `MONGODB_URI` for MongoDB | The norm: use the name the project or the tool already uses. Many projects' `.env` files hold exactly this, so the descriptor can point at one with `env_file`.                                                   |
 | Parts                         | `DB_USER`, `DB_PASSWORD`; and `DB_HOST`, `DB_PORT`, `DB_NAME` in `public` or here       | For a tool that takes the parts separately, and to keep the password out of the command's arguments (see below). The host, port and name are not secret, so the descriptor may hold them where you can read them. |
 
-The parts are prefixed `DB_` because `USER` and `USERNAME` are already environment variables on Unix and Windows, and a key of that name would replace the real one inside the command; do not use them, or a bare `PASSWORD`, as keys. A connection string holds the password, so it is always a secret. The connection's `instructions.md` should name the engine, the client to use, and the database or collections that matter.
+The parts are prefixed `DB_` because `USER` and `USERNAME` are already environment variables on Unix and Windows, and a key of that name would replace the real one inside the command; do not use them, or a bare `PASSWORD`, as keys. A connection string holds the password, so it is always a secret. The connection's `instructions.md` names the engine and the client only when the kind, the name and the public values do not make them obvious, and the databases or collections that matter only when nothing else names them.
 
 ## String or parts
 
