@@ -298,3 +298,11 @@ _Avoid_: Notes, readme
 **Secrets file**:
 A connection's `.env`: flat `KEY=VALUE` lines of credentials, read only by the `connection` verb, which injects them into a command and masks them in its output. The model sees its key names, never a value.
 _Avoid_: Credentials file, env file (that names a project's own `.env`, which `env_file` may point at)
+
+**Inferred connection**:
+A connection a session picks for a question without the user naming it, by matching its name, kind or keywords against the user's messages, the connections used that session and the session's ticket, never against a file or tool output. It is used only after the user confirms it, and a ship run never infers one.
+_Avoid_: Guessed connection, default connection
+
+**Read approval**:
+The user's leave to read through a production connection or against a `sensitive` target: their message naming it, or their yes to a question that names it. It lasts the rest of the session while that message or yes is still in the conversation, and it never covers a write.
+_Avoid_: Approval (alone), consent
