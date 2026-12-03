@@ -27,6 +27,6 @@ Instructions for a connection of kind `generic`, and the base for every other ki
 
 ## When it fails
 
-- **Exit 4:** a refusal. Its `reason` says production, a `sensitive` target, or both. Ask the user, and pass `--approved` only on their yes, which for production means their message names the connection.
+- **Exit 4:** a refusal. Its `reason` says production, a `sensitive` target, or both. Pass `--approved` only under the target's read approval: the user's message naming it, or their yes to a question naming it, still visible in the conversation. Without one, ask.
 - **Exit 1:** the connection is missing, has problems (`connection check` says which), or the command could not be started. Fix the descriptor, the instructions or the command; never work around it by opening a `.env` file.
 - **A non-zero `exit_code`:** the system or the command failed. Read the masked `stderr` and adjust the command, not the credentials.

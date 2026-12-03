@@ -73,7 +73,7 @@ The token request is a `POST`, and it is not a write: it mints a short-lived tok
 
 - **It goes only to `$TOKEN_URL`**, as a form with `grant_type=client_credentials` and the `SCOPE` when there is one.
 - **The token never leaves the script.** Keep it in a variable and use it in the same run; never print it, write it to a file or hand it to a later command. It is not a value of the connection, so masking will not catch it. Fetch a new one for the next run.
-- **The connection's own gate still applies.** A production connection is reached only when the user's message names it, and `--approved` is passed only then.
+- **The connection's own gate still applies.** A production connection is reached only under its read approval, and `--approved` is passed only then.
 
 APIs differ in how they want the client credentials; once a session finds which form an API takes, that is a critical finding for the connection's `instructions.md`, unless its spec already says. The two forms are the form body, `client_id` and `client_secret` beside `grant_type` and `scope` (Authentik, Keycloak and most identity providers accept it), and basic authentication with the pair, which some providers require. Try the one the spec names; a `401` from the token endpoint means the other form, or the wrong credentials, and a `404` means the `TOKEN_URL` path is wrong.
 
