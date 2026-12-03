@@ -4,8 +4,8 @@ Instructions for a connection of kind `generic`, and the base for every other ki
 
 ## Calling
 
-1. **Find the connection.** `connection list` (with `--context` inside a product). Use the connection the user named; with none named and several that fit, ask which. Check its `kind` and its `production` mark before anything else.
-2. **Read its descriptor**, `<profile>.md` in the connections home (`connection list` prints the `home`): the instructions in its body are what earlier sessions learned about this system, and `spec`, when it has one, is where to read how the API works. `connection check` lists the secret key names and the public values; use those names in the command, never a secret.
+1. **Find the connection.** `connection list` (with `--context` inside a product). Use the connection the user named, or the one whose `keywords`, kind or name fit the system the conversation is about; with several that fit, ask which. Check its `kind` and its `production` mark before anything else.
+2. **Read what is known about it**, in its `directory` that `connection list` prints: `instructions.md`, when `instructions` is true, holds what earlier sessions found critical to using this system, and its `specs`, when it has any, are where to read how the API works. `connection check` lists the secret key names and the public values; use those names in the command, never a secret.
 3. **Compose the command.** The runner starts it without a shell, and the variables exist only in its environment. The way that needs no quoting and puts no credential in the process list is a short script that reads them, written under the session's scratchpad or temp directory and deleted when you are done:
 
    ```
@@ -28,5 +28,5 @@ Instructions for a connection of kind `generic`, and the base for every other ki
 ## When it fails
 
 - **Exit 4:** a refusal. Its `reason` says production, a `sensitive` target, or both. Ask the user, and pass `--approved` only on their yes, which for production means their message names the connection.
-- **Exit 1:** the connection is missing, has problems (`connection check` says which), or the command could not be started. Fix the descriptor or the command; never work around it by opening a `.env` file.
+- **Exit 1:** the connection is missing, has problems (`connection check` says which), or the command could not be started. Fix the descriptor, the instructions or the command; never work around it by opening a `.env` file.
 - **A non-zero `exit_code`:** the system or the command failed. Read the masked `stderr` and adjust the command, not the credentials.

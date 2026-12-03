@@ -219,9 +219,10 @@ def test_list_applies_the_registry_when_given_a_context(
     }
     assert entries["qa-db"]["environment"] == "live"
     assert entries["ghost"]["registered"] is True
-    assert entries["ghost"]["file"] is False
+    assert entries["ghost"]["defined"] is False
+    assert entries["ghost"]["directory"] is None
     assert entries["unlisted"]["registered"] is False
-    assert entries["unlisted"]["file"] is True
+    assert entries["unlisted"]["defined"] is True
 
 
 def test_list_ignores_the_registry_without_a_context(

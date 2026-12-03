@@ -4,14 +4,14 @@ Instructions for a connection of kind `rest`: an HTTP API reached with a base UR
 
 ## The connection
 
-The descriptor's `[public]` table holds the non-secret values: `BASE_URL`, the API root (`https://...`, no trailing slash), `TOKEN_URL` and `SCOPE` where the scheme needs them. Its `spec` is the API's OpenAPI file or documentation: read it for endpoints and shapes before guessing. The secrets file holds the credentials, and `connection check` lists their names, which say which scheme to use:
+The descriptor's `public` object holds the non-secret values: `BASE_URL`, the API root (`https://...`, no trailing slash), `TOKEN_URL` and `SCOPE` where the scheme needs them. Its `specs` are the API's OpenAPI files or documentation: read them for endpoints and shapes before guessing. The secrets file holds the credentials, and `connection check` lists their names, which say which scheme to use:
 
-| Scheme                      | Secret keys                                | Public keys               | How it is sent                                                                  |
-| --------------------------- | ------------------------------------------ | ------------------------- | ------------------------------------------------------------------------------- |
-| Access token (bearer)       | `ACCESS_TOKEN`                             | `BASE_URL`                | `Authorization: Bearer $ACCESS_TOKEN`                                           |
-| API key                     | `API_KEY`                                  | `BASE_URL`                | The header or query parameter the API names, from `$API_KEY`                    |
-| Client credentials (OAuth2) | `CLIENT_ID`, `CLIENT_SECRET`               | `BASE_URL`, `TOKEN_URL`, `SCOPE` | Fetch a token first (see below), then send it as a bearer                |
-| Basic                       | `BASIC_USER`, `BASIC_PASSWORD`             | `BASE_URL`                | `Authorization: Basic` from the pair, kept off the URL                          |
+| Scheme                      | Secret keys                    | Public keys                      | How it is sent                                               |
+| --------------------------- | ------------------------------ | -------------------------------- | ------------------------------------------------------------ |
+| Access token (bearer)       | `ACCESS_TOKEN`                 | `BASE_URL`                       | `Authorization: Bearer $ACCESS_TOKEN`                        |
+| API key                     | `API_KEY`                      | `BASE_URL`                       | The header or query parameter the API names, from `$API_KEY` |
+| Client credentials (OAuth2) | `CLIENT_ID`, `CLIENT_SECRET`   | `BASE_URL`, `TOKEN_URL`, `SCOPE` | Fetch a token first (see below), then send it as a bearer    |
+| Basic                       | `BASIC_USER`, `BASIC_PASSWORD` | `BASE_URL`                       | `Authorization: Basic` from the pair, kept off the URL       |
 
 A connection whose keys fit none of these (a refresh token, a client certificate, signed requests) uses a scheme this file does not cover: ask the user how to authenticate and do not guess. The names avoid `USER` and `USERNAME`, which are already environment variables on Unix and Windows; a key of that name would replace the real one inside the command.
 
@@ -75,7 +75,7 @@ The token request is a `POST`, and it is not a write: it mints a short-lived tok
 - **The token never leaves the script.** Keep it in a variable and use it in the same run; never print it, write it to a file or hand it to a later command. It is not a value of the connection, so masking will not catch it. Fetch a new one for the next run.
 - **The connection's own gate still applies.** A production connection is reached only when the user's message names it, and `--approved` is passed only then.
 
-APIs differ in how they want the client credentials, and the instructions in the descriptor should say which. The two forms are the form body, `client_id` and `client_secret` beside `grant_type` and `scope` (Authentik, Keycloak and most identity providers accept it), and basic authentication with the pair, which some providers require. Try the one the spec names; a `401` from the token endpoint means the other form, or the wrong credentials, and a `404` means the `TOKEN_URL` path is wrong.
+APIs differ in how they want the client credentials; once a session finds which form an API takes, that is a critical finding for the connection's `instructions.md`, unless its spec already says. The two forms are the form body, `client_id` and `client_secret` beside `grant_type` and `scope` (Authentik, Keycloak and most identity providers accept it), and basic authentication with the pair, which some providers require. Try the one the spec names; a `401` from the token endpoint means the other form, or the wrong credentials, and a `404` means the `TOKEN_URL` path is wrong.
 
 ```python
 data = urllib.parse.urlencode({
@@ -92,4 +92,4 @@ token = json.loads(body)["access_token"]
 
 ## When it fails
 
-A `401` or `403` means the credential lacks the right, not that you should look for another one: report it and ask. A `404` on the token endpoint is a wrong `TOKEN_URL` and on a resource a wrong path: compare with the `spec`. A `429` means slow down. A `5xx` is the system's; retry once at most and report it. A redirect (`301`, `302`, `307`, `308`) is data: report the `Location`.
+A `401` or `403` means the credential lacks the right, not that you should look for another one: report it and ask. A `404` on the token endpoint is a wrong `TOKEN_URL` and on a resource a wrong path: compare with the `specs`. A `429` means slow down. A `5xx` is the system's; retry once at most and report it. A redirect (`301`, `302`, `307`, `308`) is data: report the `Location`.

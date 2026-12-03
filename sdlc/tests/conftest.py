@@ -70,10 +70,11 @@ def write_config(sdlc_home: Path):
 @pytest.fixture
 def write_profile(sdlc_home: Path):
     """
-    Write a connection into the connections home of the scratch SDLC home: its
-    descriptor `<name>.md` (TOML front matter, then the instructions) and, when
-    `secrets` is given, its `<name>.env`. `front` replaces the generated front
-    matter, and `descriptor=False` writes the `.env` alone.
+    Write a connection directory into the connections home of the scratch SDLC
+    home: its `connection.json`, its `instructions.md` when `instructions` is
+    given, and its `.env` when `secrets` is given. `raw` replaces the generated
+    `connection.json` text, `extra` adds keys to it, and `descriptor=False`
+    leaves it out. Returns the connection directory.
     """
 
     def write(
@@ -81,36 +82,41 @@ def write_profile(sdlc_home: Path):
         secrets: str | None = None,
         *,
         kind: str | None = "rest",
-        production: bool | None = None,
+        production: object = None,
         env_file: Path | str | None = None,
-        spec: str | None = None,
+        specs: list[str] | None = None,
+        keywords: list[str] | None = None,
         public: dict[str, str] | None = None,
-        body: str = "",
-        front: str | None = None,
+        extra: dict | None = None,
+        instructions: str | None = None,
+        raw: str | None = None,
         descriptor: bool = True,
     ) -> Path:
-        home = sdlc_home / ".connections"
-        home.mkdir(parents=True, exist_ok=True)
-        path = home / f"{name}.md"
+        directory = sdlc_home / ".connections" / name
+        directory.mkdir(parents=True, exist_ok=True)
         if descriptor:
-            if front is None:
-                lines = []
+            if raw is None:
+                content: dict = {}
                 if kind is not None:
-                    lines.append(f"kind = {json.dumps(kind)}")
+                    content["kind"] = kind
                 if production is not None:
-                    lines.append(f"production = {json.dumps(production)}")
+                    content["production"] = production
                 if env_file is not None:
-                    lines.append(f"env_file = {json.dumps(str(env_file))}")
-                if spec is not None:
-                    lines.append(f"spec = {json.dumps(spec)}")
+                    content["env_file"] = str(env_file)
+                if specs is not None:
+                    content["specs"] = specs
+                if keywords is not None:
+                    content["keywords"] = keywords
                 if public:
-                    lines.append("[public]")
-                    lines.extend(f"{k} = {json.dumps(v)}" for k, v in public.items())
-                front = "\n".join(lines)
-            path.write_text(f"+++\n{front}\n+++\n{body}", encoding="utf-8")
+                    content["public"] = public
+                content.update(extra or {})
+                raw = json.dumps(content, indent=2)
+            (directory / "connection.json").write_text(raw, encoding="utf-8")
+        if instructions is not None:
+            (directory / "instructions.md").write_text(instructions, encoding="utf-8")
         if secrets is not None:
-            (home / f"{name}.env").write_text(secrets, encoding="utf-8")
-        return path
+            (directory / ".env").write_text(secrets, encoding="utf-8")
+        return directory
 
     return write
 
