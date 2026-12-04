@@ -281,6 +281,20 @@ Where a ship run stops: a ready pull request, or a named environment the work is
 An action a ship run never takes without an explicit yes, because it cannot be undone or it reaches production: merging into a protected branch, deploying to a production environment, changing the upstream ticket's state, or writing through a connection or reaching a production one.
 _Avoid_: Gate, checkpoint (that names recording a session)
 
+### Proving the work
+
+**Proof**:
+A claim's verdict (proved, disproved or inconclusive) with the tier, method and evidence that settled it, observed this run in the most realistic setting the session could reach. Written by `/sdlc:prove`; its format is `shared/proofs.md`.
+_Avoid_: Verification, attestation, test result, Probe (that names a script that learns a fact)
+
+**Claim**:
+One statement about behaviour that a check can settle: an acceptance criterion, a behaviour a pull request says it adds, or a statement the user gives. A proof settles each claim on its own.
+_Avoid_: Assertion, requirement
+
+**Tier**:
+How close a proof's evidence came to what a real user or consumer experiences, from T5 (triggered through the real entry point and observed where the real consumer reads) down to T0 (research). Every verdict names the tier it reached.
+_Avoid_: Level, confidence
+
 ### Reaching external systems
 
 **Connection**:
