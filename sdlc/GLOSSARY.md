@@ -291,6 +291,10 @@ _Avoid_: Assertion, requirement
 How close a proof's evidence came to what a real user or consumer experiences, from T5 (triggered through the real entry point and observed where the real consumer reads) down to T0 (research). Every verdict names the tier it reached.
 _Avoid_: Level, confidence
 
+**Proof identity**:
+The credential a proof acts with in one environment, the same kind of credential the real user or consumer holds there: a user login for a web application, a service principal or token for an API or a data store. Dedicated to proving or scoped to that environment, never the developer's own account, and held in a connection's secrets file, which the model never reads.
+_Avoid_: Test user, bot account, service account (when it names this role)
+
 ### Reaching external systems
 
 **Connection**:

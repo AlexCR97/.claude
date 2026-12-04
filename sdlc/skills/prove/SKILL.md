@@ -29,6 +29,7 @@ Prove what `$ARGUMENTS` names: turn it into claims and settle each one with the 
    - **Its connections**: those the registry links to the environment, plus any the user named. Read each one's `instructions.md` and its kind doc, as [`connections.md`](../../shared/connections.md) says. A connection is never inferred under `ship`; elsewhere an inferred one is confirmed first, as `/sdlc:query` does.
    - **The gates**: a read-only call on a non-production connection runs unasked; production needs its read approval, a question that names it as production; every write asks first, showing the exact command ([What may run without asking](../../shared/connections.md#what-may-run-without-asking)). Under `ship`, any write or touch of production is a hard stop: checkpoint, notify and wait, as `/sdlc:ship` Waiting says.
 4. **Choose a check per claim.** For each, the highest tier reachable now, by the method that reaches it:
+   - **T5 through a web UI**: [`methods/browser.md`](methods/browser.md), with a `browser` connection signed in as the proof identity.
    - **T5 and T4 through an API**: [`methods/api.md`](methods/api.md), with a `rest` connection.
    - **T5 and T4 through stored state**: [`methods/data.md`](methods/data.md), with a `database` or `generic` connection.
    - **T3, T2, T1**: [`methods/local-run.md`](methods/local-run.md), in the worktree the plan's Workspace lists or the current repository.
