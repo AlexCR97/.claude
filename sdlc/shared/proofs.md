@@ -64,6 +64,17 @@ The plan is shown once, before the first write, with one block per claim that wr
 - **Cleanup runs even when a claim fails**, and a cleanup that fails is reported with what it left.
 - **Under a [ship run](conventions.md#ship-runs)** a plan that writes is a hard stop: checkpoint, notify, and wait for the yes.
 
+## Production
+
+A proof may run on production, which is often the only place a claim about real traffic, real data or a real integration can be settled. Production keeps every gate of [`connections.md`](connections.md#what-may-run-without-asking) and adds these:
+
+- **Named, never chosen.** A proof runs on production only when the user's message names it, or the user says yes to a question that names the environment as production. A proof never falls back to production because no other environment is set up.
+- **Reads** need the connection's read approval, as for any production read.
+- **Writes** need a proof plan that names the environment as production, approved after the user's own message asked for a proof on production.
+- **Every production write has a cleanup**, or the plan says plainly what stays behind and the user accepts it in the same yes.
+- **No write that reaches real people or moves money.** A plan never includes a step that emails, messages or notifies a real user, charges, pays, refunds or transfers anything, or changes what a real user sees. A claim that can only be proved that way is reported unproven on production, with where it could be proved instead.
+- **Values read from production stay there.** None goes into a command against a non-production connection, and none is saved to a file.
+
 ## The report
 
 The report leads with one row per claim:
