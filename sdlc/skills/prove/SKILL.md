@@ -1,0 +1,58 @@
+---
+name: prove
+description: Proves that a ticket's acceptance criteria, a pull request's behaviour or a stated claim hold in the most realistic setting it can reach, and reports a verdict per claim with the tier of evidence and how it was checked. Use when asked to prove, demonstrate or show that a change works for real, not to re-check earlier statements (fact-check) or to run the build before saying done.
+argument-hint: "[<ticket reference> | <pull request> | \"<claim>\"] [--env <environment>] [--tier <T0-T5>] [ship]"
+---
+
+# Prove
+
+Prove what `$ARGUMENTS` names: turn it into claims and settle each one with the most realistic check this session can reach. Run scripts as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). The tiers, verdicts and report are `${CLAUDE_PLUGIN_ROOT}/shared/proofs.md`; read it first. Terms mean what `${CLAUDE_PLUGIN_ROOT}/GLOSSARY.md` says.
+
+## Inputs
+
+- **The target**, one of:
+  - a ticket reference, resolved with `resolve <reference>` (with `--context {namespace}[/{product}]` when the session has one);
+  - a pull request: a URL, `owner/repo#n` or a number in the current repository, read with `gh pr view`;
+  - a claim in quotes.
+
+  Absent: the ticket this session has been working on, else ask what to prove. A ticket reference followed by quoted claims, as `implement` and a ship run pass a plan's Proof steps, proves only those claims of the ticket.
+- **`--env <environment>`**: the environment of the ticket's product to prove in, matched case-insensitively against `config.environments` in `resolve`, or `local` for this machine only. Absent: the environment chosen in step 3.
+- **`--tier <T0-T5>`**: the lowest tier the user accepts. A claim that cannot reach it is not checked lower: it is reported unproven, with what it would need.
+- **`ship`**: the [ship flag](../../shared/conventions.md#ship-runs), never part of the target. Under it the claim list and the environment are decisions, not questions, and only connections the invocation or the ticket names, or the registry links to the environment, are used ([ADR 0013](../../docs/adr/0013-a-ship-run-proves-after-deploying.md)).
+
+## Steps
+
+1. **Read the target.** A ticket: `sync <reference>` (with `--context`) first, then its mirror under `raw/` or its `raw/ticket.md`, preferring the acceptance criteria field, and its `plan.md` Workspace for where the code is. A pull request: its body, its commits and its diff stat. A claim: the text.
+2. **List the claims** as [Claims](../../shared/proofs.md#claims) says, or take the quoted claims given, and show them in one numbered list. Wait for the user to confirm or correct them; under `ship`, show them and go on, as a decision. A ticket whose criteria are missing or `TODO` has nothing to prove: say so and stop.
+3. **Choose the environment and its connections.** Under `--env local`, skip this step: the proof stays on this machine. Otherwise run `connection list --context {namespace}/{product}` for the ticket's product.
+   - **The environment**: `--env` when given. Otherwise the highest non-production environment in the product's `environments` (the last one listed before production) that has a connection linked to it in the registry. Production is used only when `--env` or the user's message names it, under the gates of [Production](../../shared/proofs.md#production). No environment has a linked connection: the proof stays local, and the report says so and offers `/sdlc:prove-setup` for the environment that would reach T5 (under `ship`, it names it and offers nothing). Under `--tier` above T3, stop first and offer it.
+   - **Its connections**: those the registry links to the environment, plus any the user named. Read each one's `instructions.md` and its kind doc, as [`connections.md`](../../shared/connections.md) says. A connection is never inferred under `ship`; elsewhere an inferred one is confirmed first, as `/sdlc:query` does.
+   - **The gates**: a read-only call on a non-production connection runs unasked; production needs its read approval, a question that names it as production; the writes are approved together in step 5 ([What may run without asking](../../shared/connections.md#what-may-run-without-asking)). Under `ship`, any write or touch of production is a hard stop: checkpoint, notify and wait, as `/sdlc:ship` Waiting says.
+4. **Choose a check per claim.** For each, the highest tier reachable now, by the method that reaches it:
+   - **T5 through a web UI**: [`methods/browser.md`](methods/browser.md), with a `browser` connection signed in as the proof identity.
+   - **T5 and T4 through an API**: [`methods/api.md`](methods/api.md), with a `rest` connection.
+   - **T5 and T4 through stored state**: [`methods/data.md`](methods/data.md), with a `database` or `generic` connection.
+   - **T3, T2, T1**: [`methods/local-run.md`](methods/local-run.md), in the worktree the plan's Workspace lists or the current repository.
+   - **T0**: research, for a claim about documented behaviour only; hand it to a research skill when one is installed.
+   - **Performance**: a benchmark skill when one is installed and fits, chosen by judgement as [Delegates](../../shared/conventions.md#delegates) says; else a measurement script, its limits stated.
+
+   Say per claim which tier is the target and why no higher one is reachable. Under `--tier`, a claim whose best reachable tier is below it is not checked: report it unproven with what it would need, and go on with the rest.
+5. **Approve the writes.** When any check writes, draft the proof plan as [Proof plans](../../shared/proofs.md#proof-plans) says, show it once, and wait for an explicit yes; under `ship` this is a hard stop. A no leaves those claims unproven; the read-only checks still run. With no write, there is no plan.
+6. **Run the checks.** Prefer a script that performs the check and prints what it saw, written under the session's scratchpad; run it only as `${CLAUDE_PLUGIN_ROOT}/shared/artifacts.md` [Running a script](../../shared/artifacts.md#running-a-script) says. Independent checks may run in parallel, except writes and calls to production, which run one at a time. Calls to a live system go through `connection run`, one connection per call, never with a credential of your own. Capture each one's evidence as it comes. About to write what the approved plan does not list: stop, amend the plan and ask again. Run each write's cleanup once its claim is settled, whatever the verdict.
+7. **Re-check every failure** by a second, independent route before calling a claim disproved, as [Verdicts](../../shared/proofs.md#verdicts) says. Disagreeing routes, or an environment that misbehaved, make it inconclusive.
+8. **Report** as [The report](../../shared/proofs.md#the-report) says.
+9. **Record it** as [The record](../../shared/proofs.md#the-record) says: with a ticket, the proof's directory under `artifacts/proofs/`; then say that the next `/sdlc:checkpoint` carries the verdicts into the journal and `/sdlc:pr` into the pull request. When a passing check is a script and the project already has an end-to-end suite, offer once to turn it into a test there; under `ship`, say what would have been offered and offer nothing.
+
+## Report
+
+The verdict table, the shortfall line for each claim below T5, what was left unproven and why, each write made and whether its cleanup ran, and every decision made under `ship`.
+
+## Invariants
+
+- Never reports a claim proved on evidence it did not observe this run: no self-report, no cached output, no "it compiles".
+- Never rounds an inconclusive claim up, and never calls one disproved on a single route.
+- Never edits the code it proves; a failed claim is a finding, reported, not fixed here. It writes only the proof's directory under the ticket's `artifacts/proofs/`, and a test only after the user's yes to that offer.
+- Never saves a production result.
+- Never reads, prints or stores a secret, and reaches a live system only through `connection run`.
+- Never writes through a connection outside an approved proof plan, and never touches production without its read approval.
+- Never writes on production without a plan that names it, approved after the user asked for a proof there, and never in a way that reaches real people or moves money.

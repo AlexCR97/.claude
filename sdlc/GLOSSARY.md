@@ -277,6 +277,28 @@ Where a ship run stops: a ready pull request, or a named environment the work is
 An action a ship run never takes without an explicit yes, because it cannot be undone or it reaches production: merging into a protected branch, deploying to a production environment, changing the upstream ticket's state, or writing through a connection or reaching a production one.
 _Avoid_: Gate, checkpoint (that names recording a session)
 
+### Proving the work
+
+**Proof**:
+A claim's verdict (proved, disproved or inconclusive) with the tier, method and evidence that settled it, observed this run in the most realistic setting the session could reach. Written by `/sdlc:prove`; its format is `shared/proofs.md`.
+_Avoid_: Verification, attestation, test result, Probe (that names a script that learns a fact)
+
+**Claim**:
+One statement about behaviour that a check can settle: an acceptance criterion, a behaviour a pull request says it adds, or a statement the user gives. A proof settles each claim on its own.
+_Avoid_: Assertion, requirement
+
+**Tier**:
+How close a proof's evidence came to what a real user or consumer experiences, from T5 (triggered through the real entry point and observed where the real consumer reads) down to T0 (research). Every verdict names the tier it reached.
+_Avoid_: Level, confidence
+
+**Proof identity**:
+The credential a proof acts with in one environment, the same kind of credential the real user or consumer holds there: a user login for a web application, a service principal or token for an API or a data store. Dedicated to proving or scoped to that environment, never the developer's own account, and held in a connection's secrets file, which the model never reads.
+_Avoid_: Test user, bot account, service account (when it names this role)
+
+**Proof plan**:
+The writes a proof needs, shown before it runs: per claim, the environment, the connection and proof identity, the steps, every write they make and the cleanup that undoes them. One yes covers exactly that plan; anything the run would do beyond it asks again.
+_Avoid_: Test plan, script approval
+
 ### Reaching external systems
 
 **Connection**:
