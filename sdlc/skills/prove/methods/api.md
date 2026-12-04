@@ -6,7 +6,7 @@ The method for proving a claim through an HTTP API in a deployed environment: T5
 
 1. **Use the connection that holds the client's credential**: the proof identity for this environment, never an admin key that sees more than the client does. A proof made with a stronger credential than the consumer holds proves nothing about the consumer.
 2. **Write one script per claim** that makes the calls the client makes, in the client's order, and prints only what settles the claim: the status, the fields the claim names, a count. Run it through `connection run`, as `rest.md` shows.
-3. **Read before you write.** A `GET` that shows the claimed state is a read and runs as [`connections.md`](../../../shared/connections.md#what-may-run-without-asking) allows. A claim that needs a write first (create a record, then read it back) needs the write's approval.
+3. **Read before you write.** A `GET` that shows the claimed state is a read and runs as [`connections.md`](../../../shared/connections.md#what-may-run-without-asking) allows. A claim that needs a write first (create a record, then read it back) puts the write and its cleanup in the proof plan ([`proofs.md`](../../../shared/proofs.md#proof-plans)).
 
 ## Evidence
 
