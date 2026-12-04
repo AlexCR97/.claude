@@ -41,4 +41,4 @@ python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" effect {script} [--context {namesp
 
 The report holds `declared_effect`, `cost`, `reasons` and `run_without_asking`. When it is `true`, run the script. Otherwise `reasons` says why: a `writes` declaration, a header that is absent or that the code contradicts, `cost: heavy`, or a target the effective config lists under `sensitive`. Then show what the script does, what it reads and where its output lands, and wait for the user's approval of that run. The approval covers that run, not the script forever, and a plan step authorizing the work does not authorize running a script the step produces.
 
-Never run anything that writes to an external system, approved or not.
+Never run anything that writes to an external system, approved or not. The one exception is a proof's writes, run through `connection run` under a proof plan the user approved ([`proofs.md`](proofs.md#proof-plans), [ADR 0012](../docs/adr/0012-proof-plans-approve-a-proofs-writes.md)).

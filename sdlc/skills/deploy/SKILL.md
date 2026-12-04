@@ -44,6 +44,10 @@ Decide each run, from the installed skills and what the repository holds, and sa
 - **A merge into a protected branch** that the method requires (a release branch, a promotion pull request into a default branch) is a hard stop too, asked the same way. `guard protected --repo <directory>` lists what is protected. The merge goes through its pull request, by the delegate or the platform, after the yes; sdlc's own git commands never write to a protected branch.
 - **Any other environment** is a confirmation: ask once before the first write outside the machine, showing the environment, what is deployed and the method. A delegate's own first confirmation is that question; do not ask it twice. Under `ship` it is waived ([ADR 0008](../../docs/adr/0008-a-ship-run-may-commit-push-and-open-pull-requests.md)).
 
+## Proving it landed
+
+The evidence that a deployment landed says the new code is running, not that it works. Once it has landed, when the product's registry links connections to this environment (`connection list --context {namespace}/{product}`), offer once to run `/sdlc:prove <reference> --env <environment>`, naming the plan's Proof steps for this environment when it has any. With none linked, say in one line that `/sdlc:prove-setup <environment>` would make it provable. Never prove unasked here; under `ship`, offer nothing: the ship run proves after this skill returns ([ADR 0013](../../docs/adr/0013-a-ship-run-proves-after-deploying.md)).
+
 ## Report
 
 The environment and whether it is production, the method, what was deployed (commit and pull request), the evidence that it landed (a green run, a new image tag, the user's word for a manual step), and any step left to the user. Say every decision as it is made: `checkpoint` builds its entry from this conversation.
