@@ -37,6 +37,11 @@ An entry is about 250 words: what a later session needs to pick the work up, and
 - **{what was decided}** - {why, over what}{; cost if wrong: {what breaks or must be redone}}
 - **{what was assumed}** (assumed) - {its basis}{; cost if wrong: ...}
 
+### Proof
+
+| Claim | Verdict | Tier | Environment | Commit |
+| ----- | ------- | ---- | ----------- | ------ |
+
 ### Open questions
 
 - {the question, and who or what can answer it}
@@ -54,8 +59,9 @@ An entry is about 250 words: what a later session needs to pick the work up, and
 - **Done holds at most five outcomes**, each one line: what changed, never an attempt or what the session merely observed.
 - **A decision is one line**: what was decided in bold, then why. Under the ship flag it ends with its cost if wrong, as [Ship runs](conventions.md#ship-runs) says; elsewhere the cost is optional. What the plan left unspecified and the session assumed is a decision marked `(assumed)`, its basis as the why. A decision copied from the plan's Decisions (`plan.md`) keeps its wording, less its `Affects` clause.
 - **Decisions stated earlier in the session**, such as an `implement` run's report, are carried over: that report is their only record. Every decision reaches the entry, so an entry with many runs past the budget there and nowhere else.
+- **Proof** holds the verdict table of each `/sdlc:prove` run this session made, as [`proofs.md`](proofs.md#the-record) says, with a claim named in a few words and the shortfall lines below it; the full record is under `artifacts/proofs/`. It sits outside the word budget.
 - **Open questions and Blockers are one line each.**
-- **Omit an empty Done, Decisions, Open questions or Blockers section.**
+- **Omit an empty Done, Decisions, Proof, Open questions or Blockers section.**
 - **This shape is for new entries.** An earlier entry, and the comment that posted it, keep the shape they were written in; a reader takes its Inferences section as assumed decisions.
 
 An entry in this shape:
