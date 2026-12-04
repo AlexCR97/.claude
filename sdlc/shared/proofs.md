@@ -86,3 +86,14 @@ The report leads with one row per claim:
 - **Evidence**: what was observed, short enough to read in the row: a value, a status, a count, the name of a screenshot or a captured output. Never a secret, and never personal data from a result.
 
 Below the table, for each claim below T5, one line on why it stopped there and what would reach higher, as in "T3 reached; T5 needs a proof identity in QA". Then anything left unproven and why.
+
+## The record
+
+A proof is reported in chat, and kept where a later reader finds it:
+
+- **With a ticket**, under its `artifacts/proofs/{YYYY-MM-DDTHH-MM-SSZ}/`, the UTC time the proof started, as [`artifacts.md`](artifacts.md) says: each check's script, its captured output and its screenshots, and a `README.md` holding the claims, the environment, the commit proved (`{repository}@{short sha}` per repository), the report table and the shortfall lines. Append-only: a proof run again writes a new directory. A production result is never saved: its row's evidence is described in words, and its scripts are kept without their output.
+- **In the journal**: the next journal entry carries the proof as its `### Proof` section ([`journal.md`](journal.md)), so on a remote ticket the verdicts reach the issue or work item upstream.
+- **In the pull request**: `/sdlc:pr` puts the verdict table under `## Evidence`, one row per claim (claim, verdict, tier, environment, commit), stating results, never restating the acceptance criteria. A local record cannot be linked from a pull request; on a remote ticket the row links the journal comment instead.
+- **Without a ticket**: chat only, the scripts left in the session's scratchpad. With a pull request but no ticket, its `## Evidence` holds everything.
+
+A passing script is worth keeping as a test when the project already has an end-to-end suite: offer once to turn it into one, in the suite's own framework and conventions. Without such a suite, nothing is offered: a suite is a decision of its own.
