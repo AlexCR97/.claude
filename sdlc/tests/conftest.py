@@ -122,6 +122,37 @@ def write_profile(sdlc_home: Path):
 
 
 @pytest.fixture
+def write_environment(sdlc_home: Path):
+    """
+    Write an environment directory into `.environments/` of the scratch SDLC
+    home: its `environment.json` from `descriptor` (a dict, or a string written
+    as is; None leaves it out) and its `instructions.md` when `instructions` is
+    given. Returns the environment directory.
+    """
+
+    def write(
+        name: str,
+        descriptor: dict | str | None,
+        *,
+        instructions: str | None = None,
+    ) -> Path:
+        directory = sdlc_home / ".environments" / name
+        directory.mkdir(parents=True, exist_ok=True)
+        if descriptor is not None:
+            text = (
+                descriptor
+                if isinstance(descriptor, str)
+                else json.dumps(descriptor, indent=2)
+            )
+            (directory / "environment.json").write_text(text, encoding="utf-8")
+        if instructions is not None:
+            (directory / "instructions.md").write_text(instructions, encoding="utf-8")
+        return directory
+
+    return write
+
+
+@pytest.fixture
 def make_ticket(sdlc_home: Path):
     def make(namespace: str, product: str, source: str, ticket_id: str) -> Path:
         directory = sdlc_home / namespace / product / source / ticket_id

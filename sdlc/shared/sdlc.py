@@ -21,6 +21,8 @@ Usage:
     python sdlc.py connection check
     python sdlc.py connection run [--context namespace[/product]] [--approved] [--dry-run]
                                   <profile> -- <command> [<argument> ...]
+    python sdlc.py environment list
+    python sdlc.py environment check
 
 Exit codes:
     0  ok
@@ -45,7 +47,17 @@ for stream in (sys.stdout, sys.stderr):
     if callable(reconfigure):
         reconfigure(encoding="utf-8", errors="replace")
 
-from sdlclib import archive, connections, effect, fetch, guard, importing, resolve, sync
+from sdlclib import (
+    archive,
+    connections,
+    effect,
+    environments,
+    fetch,
+    guard,
+    importing,
+    resolve,
+    sync,
+)
 from sdlclib.errors import EXIT_ERROR, EXIT_OK, EXIT_REFUSED, SdlcError
 
 
@@ -132,6 +144,15 @@ def verb_connection(args: argparse.Namespace) -> int:
         emit(report)
         return EXIT_OK if report["ok"] else EXIT_ERROR
     emit(connections.list_connections(args.context))
+    return EXIT_OK
+
+
+def verb_environment(args: argparse.Namespace) -> int:
+    if args.action == "check":
+        report = environments.check_environments()
+        emit(report)
+        return EXIT_OK if report["ok"] else EXIT_ERROR
+    emit(environments.list_environments())
     return EXIT_OK
 
 
@@ -331,6 +352,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="`--`, then the command; the options above go before the profile",
     )
     connecting.set_defaults(handler=verb_connection)
+
+    environmenting = verbs.add_parser(
+        "environment", help="list or check the environments and what names them"
+    )
+    environment_actions = environmenting.add_subparsers(dest="action", required=True)
+    environment_actions.add_parser(
+        "list", help="list the environments with their connections and products"
+    )
+    environment_actions.add_parser(
+        "check", help="validate every environment and what it and the products name"
+    )
+    environmenting.set_defaults(handler=verb_environment)
     return parser
 
 

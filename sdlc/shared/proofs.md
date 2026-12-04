@@ -18,14 +18,14 @@ The claim list is shown to the user before anything runs, so a wrong or missing 
 
 A **tier** is how close a proof's evidence came to what a real user or consumer experiences. A proof aims for the highest tier it can reach, and every verdict names the tier it reached.
 
-| Tier   | Evidence                                                                                                                                                                                                                    |
-| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tier   | Evidence                                                                                                                                                                                                                                     |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **T5** | Triggered through the system's real entry point, and observed where its real consumer reads the result: a page in a browser, a live API called as its client would, a job started by its own trigger and its output read at the destination. |
-| **T4** | The live system observed from inside: its database, its logs, its traces or its monitoring.                                                                                                                                 |
-| **T3** | Integration or end-to-end tests against real dependencies, run locally: the app launched, containers for its database or queue.                                                                                             |
-| **T2** | Unit tests.                                                                                                                                                                                                                 |
-| **T1** | Static checks: a build, a type check, reading the code.                                                                                                                                                                     |
-| **T0** | Research: documentation or a source that describes the behaviour.                                                                                                                                                           |
+| **T4** | The live system observed from inside: its database, its logs, its traces or its monitoring.                                                                                                                                                  |
+| **T3** | Integration or end-to-end tests against real dependencies, run locally: the app launched, containers for its database or queue.                                                                                                              |
+| **T2** | Unit tests.                                                                                                                                                                                                                                  |
+| **T1** | Static checks: a build, a type check, reading the code.                                                                                                                                                                                      |
+| **T0** | Research: documentation or a source that describes the behaviour.                                                                                                                                                                            |
 
 A browser is only the most common entry point. A backend job's entry point is whatever starts it (a scheduler, a workflow engine, an operator's command), and its consumer reads what it wrote. Reading that destination through the database instead of as the consumer would is T4.
 
@@ -36,11 +36,11 @@ Two kinds of claim follow their own ladders:
 
 ## Verdicts
 
-| Verdict          | Means                                                                                                 |
-| ---------------- | ----------------------------------------------------------------------------------------------------- |
-| **Proved**       | The check observed the claimed behaviour.                                                             |
-| **Disproved**    | The check observed behaviour that contradicts the claim, through two independent routes.              |
-| **Inconclusive** | The routes disagree, or the environment misbehaved (a timeout, an error unrelated to the claim).      |
+| Verdict          | Means                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------ |
+| **Proved**       | The check observed the claimed behaviour.                                                        |
+| **Disproved**    | The check observed behaviour that contradicts the claim, through two independent routes.         |
+| **Inconclusive** | The routes disagree, or the environment misbehaved (a timeout, an error unrelated to the claim). |
 
 - **Suspect the observation first.** When a check fails, the way it looked is the first suspect: a wrong selector, a stale page, a query against the wrong tenant, a cached response. Check once more by a second, independent route (a screenshot and the page's text, the API and the database behind it, the job's output and its log) before calling the claim disproved.
 - **Inconclusive is never rounded up.** A claim whose routes disagree, or whose environment failed, is reported inconclusive with what was seen, never proved.
@@ -94,6 +94,6 @@ A proof is reported in chat, and kept where a later reader finds it:
 - **With a ticket**, under its `artifacts/proofs/{YYYY-MM-DDTHH-MM-SSZ}/`, the UTC time the proof started, as [`artifacts.md`](artifacts.md) says: each check's script, its captured output and its screenshots, and a `README.md` holding the claims, the environment, the commit proved (`{repository}@{short sha}` per repository), the report table and the shortfall lines. Append-only: a proof run again writes a new directory. A production result is never saved: its row's evidence is described in words, and its scripts are kept without their output.
 - **In the journal**: the next journal entry carries the proof as its `### Proof` section ([`journal.md`](journal.md)), so on a remote ticket the verdicts reach the issue or work item upstream.
 - **In the pull request**: `/sdlc:pr` puts the verdict table under `## Evidence`, one row per claim (claim, verdict, tier, environment, commit), stating results, never restating the acceptance criteria. A local record cannot be linked from a pull request; on a remote ticket the row links the journal comment instead.
-- **Without a ticket**: chat only, the scripts left in the session's scratchpad. With a pull request but no ticket, its `## Evidence` holds everything.
+- **Without a ticket**, in an environment: under the environment's `proofs/{YYYY-MM-DDTHH-MM-SSZ}/`, laid out as a ticket's proof directory is, so the next proof there, `/sdlc:prove-setup`'s check among them, can read what this one found ([`environments.md`](environments.md#proofs-without-a-ticket)). A production environment's results are never saved, as above. Proved `local` with no ticket: chat only, the scripts left in the session's scratchpad. With a pull request but no ticket, its `## Evidence` holds the table either way.
 
 A passing script is worth keeping as a test when the project already has an end-to-end suite: offer once to turn it into one, in the suite's own framework and conventions. Without such a suite, nothing is offered: a suite is a decision of its own.

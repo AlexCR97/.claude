@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import config as configuration
-from . import effect, layout, paths, process
+from . import effect, environments, layout, paths, process
 from .errors import SdlcError
 
 DESCRIPTOR_FILE = "connection.json"
@@ -353,19 +353,16 @@ def production_mark(
     profile: str,
     flag: bool | None,
     entry: Mapping[str, object] | None = None,
-    environments: list[dict] | None = None,
+    environment: environments.Environment | None = None,
 ) -> tuple[bool, str]:
     """
-    The mark and what decided it, strongest first: the linked environment's, then
-    the registry entry's and the descriptor's own marks (either saying production
+    The mark and what decided it, strongest first: its environment's, then the
+    registry entry's and the descriptor's own marks (either saying production
     wins), then the name. Anything unrecognised is production.
     """
     entry = entry or {}
-    linked = entry.get("environment")
-    if linked is not None:
-        for environment in environments or []:
-            if environment["name"].casefold() == str(linked).casefold():
-                return environment["production"], "environment"
+    if environment is not None and environment.production is not None:
+        return environment.production, "environment"
     marks: list[tuple[bool, str]] = []
     if "production" in entry:
         marks.append((bool(entry["production"]), "registry"))
@@ -382,14 +379,22 @@ def production_mark(
 
 def registered_connections(
     context_text: str | None,
-) -> tuple[dict[str, dict], list[dict]]:
-    """The context's registry by profile name, and the environments its product lists."""
+    owners: Mapping[str, environments.Environment],
+) -> dict[str, dict]:
+    """
+    The context's registry by profile name: its own entries, then every member of
+    an environment its product names, which needs no entry of its own.
+    """
     context = layout.parse_context(context_text)
     if context is None:
-        return {}, []
+        return {}
     effective = configuration.load().effective(context.namespace, context.product)
     registry = {entry["profile"]: entry for entry in effective.get("connections", [])}
-    return registry, effective.get("environments", [])
+    named = set(effective.get("environments", []))
+    for member, environment in owners.items():
+        if environment.name in named:
+            registry.setdefault(member, {"profile": member})
+    return registry
 
 
 def sensitive_patterns(context_text: str | None) -> list[str]:
@@ -405,7 +410,8 @@ def sensitive_patterns(context_text: str | None) -> list[str]:
 
 def list_connections(context_text: str | None) -> Mapping[str, object]:
     """Every connection with what the model may read of it. Never opens a secrets file."""
-    registry, environments = registered_connections(context_text)
+    owners = environments.memberships()
+    registry = registered_connections(context_text, owners)
     home = paths.connections_home()
     defined = defined_profiles()
     entries = []
@@ -413,8 +419,9 @@ def list_connections(context_text: str | None) -> Mapping[str, object]:
         directory = home / profile
         descriptor = read_descriptor(directory) if profile in defined else None
         entry = registry.get(profile)
+        environment = owners.get(profile)
         production, source = production_mark(
-            profile, descriptor.production if descriptor else None, entry, environments
+            profile, descriptor.production if descriptor else None, entry, environment
         )
         entries.append(
             {
@@ -422,7 +429,7 @@ def list_connections(context_text: str | None) -> Mapping[str, object]:
                 "kind": descriptor.kind if descriptor else None,
                 "production": production,
                 "production_source": source,
-                "environment": entry.get("environment") if entry else None,
+                "environment": environment.name if environment else None,
                 "registered": entry is not None,
                 "defined": descriptor is not None,
                 "directory": str(directory) if descriptor else None,
@@ -482,9 +489,10 @@ def run_command(
             f"connection '{profile}' has problems",
             hint="Run `connection check` to see them.",
         )
-    registry, environments = registered_connections(context_text)
+    owners = environments.memberships()
+    registry = registered_connections(context_text, owners)
     production, source = production_mark(
-        profile, descriptor.production, registry.get(profile), environments
+        profile, descriptor.production, registry.get(profile), owners.get(profile)
     )
     reasons = []
     if production:

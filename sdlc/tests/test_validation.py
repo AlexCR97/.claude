@@ -171,9 +171,7 @@ def test_valid_config_is_accepted(run_cli, write_config):
 )
 def test_environments_belong_to_a_product_alone(run_cli, write_config, relative, level):
     write_config("acme/billing-app/product.json", {})
-    path = write_config(
-        relative, {"environments": [{"name": "dev", "production": False}]}
-    )
+    path = write_config(relative, {"environments": ["acme-dev"]})
 
     result = resolve_anything(run_cli)
 
@@ -185,20 +183,14 @@ def test_environments_belong_to_a_product_alone(run_cli, write_config, relative,
 @pytest.mark.parametrize(
     ("environments", "problem"),
     [
-        ({"dev": False}, "'environments' must be a list"),
-        (["dev"], "'environments' must be a list of objects"),
-        ([{"production": False}], "environment needs a 'name'"),
-        ([{"name": " ", "production": False}], "environment needs a 'name'"),
-        ([{"name": "dev"}], "'dev' needs a boolean 'production'"),
-        ([{"name": "dev", "production": "no"}], "'dev' needs a boolean 'production'"),
+        ({"acme-dev": False}, "'environments' must be a list of environment names"),
         (
-            [{"name": "dev", "production": False, "url": "https://dev"}],
-            "'url' is not an environment key",
+            [{"name": "dev", "production": False}],
+            "'environments' must be a list of environment names",
         ),
-        (
-            [{"name": "QA", "production": False}, {"name": "qa", "production": True}],
-            "'qa' is listed twice",
-        ),
+        ([" "], "' ' is not a valid environment name"),
+        (["Acme Dev"], "'Acme Dev' is not a valid environment name"),
+        (["acme-qa", "acme-qa"], "environment 'acme-qa' is listed twice"),
     ],
 )
 def test_an_invalid_environment_is_an_error_naming_the_file(

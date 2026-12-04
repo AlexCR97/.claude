@@ -6,10 +6,10 @@ Instructions for a connection of kind `browser`: a web application reached the w
 
 The descriptor's `public` object holds `BASE_URL`, the application's root (`https://...`, no trailing slash), and `LOGIN_URL`, the page where sign-in starts, when it is not under `BASE_URL`. The secrets file holds the proof identity, never the developer's own account:
 
-| Shape            | Secret keys                    | Use                                                                                                                                                       |
-| ---------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Username and password | `LOGIN_USER`, `LOGIN_PASSWORD` | A form sign-in with no second factor, which a script can complete.                                                                                         |
-| Stored session   | `STORAGE_STATE`                | The path of a Playwright storage-state file holding a signed-in session, for a sign-in a script cannot complete (SSO, MFA). It expires: when it does, the user signs in again to refresh it. |
+| Shape                 | Secret keys                    | Use                                                                                                                                                                                          |
+| --------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Username and password | `LOGIN_USER`, `LOGIN_PASSWORD` | A form sign-in with no second factor, which a script can complete.                                                                                                                           |
+| Stored session        | `STORAGE_STATE`                | The path of a Playwright storage-state file holding a signed-in session, for a sign-in a script cannot complete (SSO, MFA). It expires: when it does, the user signs in again to refresh it. |
 
 The names avoid `USER` and `USERNAME`, which are already environment variables. The connection's `instructions.md` holds what sign-in needs that the page does not show (the button that starts SSO, a tenant to pick, how long a session lasts) and the selectors that proved stable.
 
@@ -34,7 +34,9 @@ if not base.startswith("https://"):
 with sync_playwright() as p:
     browser = p.chromium.launch()
     state = os.environ.get("STORAGE_STATE")
-    context = browser.new_context(storage_state=state) if state else browser.new_context()
+    context = (
+        browser.new_context(storage_state=state) if state else browser.new_context()
+    )
     page = context.new_page()
     if not state:
         page.goto(os.environ.get("LOGIN_URL", f"{base}/login"))

@@ -271,8 +271,16 @@ One autonomous run of a ticket through the whole cycle, from intake to its end p
 _Avoid_: Autopilot, end-to-end run
 
 **Environment**:
-A place a product's work is deployed and runs live, such as dev, QA or production. A product records its environments once, with each one marked as production or not, and a deployment to a production one is a hard stop.
+A place work is deployed and runs live, such as dev, QA or production: a directory of its own in the environments home (`.environments` under the SDLC home), shared by every product that names it. Its `environment.json` states whether it is production and lists its member connections. A product names the environments it deploys to, in promotion order; a deployment to a production one is a hard stop.
 _Avoid_: Stage (that names where a journal entry stands), deployment target, workspace
+
+**Member**:
+A connection an environment lists in its `connections`: one that reaches a system in that environment. A connection is a member of at most one environment, takes its production mark in every context, and is seen by every product naming it without a registry entry.
+_Avoid_: Linked connection
+
+**Environment instructions**:
+An environment's optional `instructions.md`: markdown for the model about acting there as a real user or consumer: the entry points, where the consumer reads, the proof identities, the test data and its cleanup, and the writes allowed and off limits. Written by `/sdlc:prove-setup`; never a fact about using one system, which is in that connection's instructions, nor a ticket's specifics.
+_Avoid_: Proof notes, runbook
 
 **End point**:
 Where a ship run stops: a ready pull request, or a named environment the work is deployed to.
@@ -306,7 +314,7 @@ _Avoid_: Test plan, script approval
 ### Reaching external systems
 
 **Connection**:
-A named, credentialed way to reach one external system, such as a database or an API, in one environment. It is a directory holding a descriptor and instructions the model reads and a secrets file it never opens, and no credential lives in a ticket or a config file; a namespace or product may list its connections by profile name under `connections`. Not a ticket source.
+A named, credentialed way to reach one external system, such as a database or an API, in one environment, usually as a member of it. It is a directory holding a descriptor and instructions the model reads and a secrets file it never opens, and no credential lives in a ticket or a config file; a namespace or product may list connections outside any environment by profile name under `connections`. Not a ticket source.
 _Avoid_: Data source, integration, endpoint, Source (that names the system a ticket lives in)
 
 **Connection profile**:
@@ -318,7 +326,7 @@ A connection's `connection.json`: a JSON object of `kind`, `production`, `env_fi
 _Avoid_: Profile file, manifest
 
 **Connection instructions**:
-A connection's optional `instructions.md`: markdown for the model, at most 200 lines, holding only what is critical to using the system efficiently, what the next session would otherwise fail or waste calls finding out. Sessions add a finding to it only when it passes that test.
+A connection's optional `instructions.md`: markdown for the model, at most 200 lines, holding only what is critical to using the system efficiently, what the next session would otherwise fail or waste calls finding out, true for any task. A workflow's conventions, such as how a proof acts in an environment, belong to the environment instructions instead. Sessions add a finding to it only when it passes that test.
 _Avoid_: Notes, readme
 
 **Secrets file**:

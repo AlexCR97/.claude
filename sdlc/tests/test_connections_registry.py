@@ -77,73 +77,26 @@ def test_the_machine_level_has_no_registry(run_cli, write_config):
     assert "'connections' is not a sdlc setting" in result.err
 
 
-def test_a_product_registry_may_link_an_environment_it_lists(run_cli, write_config):
-    write_config(
-        "acme/billing-app/product.json",
+@pytest.mark.parametrize(
+    "relative", ["acme/namespace.json", "acme/billing-app/product.json"]
+)
+def test_a_registry_entry_cannot_name_an_environment(run_cli, write_config, relative):
+    write_config("acme/billing-app/product.json", {"environments": ["acme-qa"]})
+    path = write_config(
+        relative,
         {
-            "environments": [{"name": "qa", "production": False}],
-            "connections": [{"profile": "qa-db", "environment": "QA"}],
-        },
-    )
-
-    result = run_cli("resolve", REFERENCE)
-
-    assert result.code == 0, result.err
-    assert result.json["config"]["connections"] == [
-        {"profile": "qa-db", "environment": "QA"}
-    ]
-
-
-@pytest.mark.parametrize("environments", [[], [{"name": "dev", "production": False}]])
-def test_a_link_to_an_environment_the_product_does_not_list_is_an_error(
-    run_cli, write_config, environments
-):
-    path = write_config(
-        "acme/billing-app/product.json",
-        {
-            "environments": environments,
-            "connections": [{"profile": "qa-db", "environment": "qa"}],
-        },
+            "environments": ["acme-qa"],
+            "connections": [{"profile": "qa-db", "environment": "acme-qa"}],
+        }
+        if relative.endswith("product.json")
+        else {"connections": [{"profile": "qa-db", "environment": "acme-qa"}]},
     )
 
     result = run_cli("resolve", REFERENCE)
 
     assert result.code == 1
     assert str(path) in result.err
-    assert (
-        "connection 'qa-db' links environment 'qa', which the product does not list"
-        in result.err
-    )
-
-
-@pytest.mark.parametrize("environment", ["", " ", 1])
-def test_an_environment_link_must_be_a_non_empty_string(
-    run_cli, write_config, environment
-):
-    path = write_config(
-        "acme/billing-app/product.json",
-        {"connections": [{"profile": "qa-db", "environment": environment}]},
-    )
-
-    result = run_cli("resolve", REFERENCE)
-
-    assert result.code == 1
-    assert str(path) in result.err
-    assert "'environment' must be a non-empty string" in result.err
-
-
-def test_an_environment_link_in_a_namespace_file_is_an_error(run_cli, write_config):
-    write_config("acme/billing-app/product.json", {})
-    path = write_config(
-        "acme/namespace.json",
-        {"connections": [{"profile": "qa-db", "environment": "qa"}]},
-    )
-
-    result = run_cli("resolve", REFERENCE)
-
-    assert result.code == 1
-    assert str(path) in result.err
-    assert "environment links belong in a product file" in result.err
+    assert "'environment' is not a connection key (production, profile)" in result.err
 
 
 def test_a_product_registry_replaces_the_namespace_one(run_cli, write_config):
@@ -174,15 +127,10 @@ def test_a_product_without_a_registry_inherits_the_namespace_one(run_cli, write_
 
 
 PRODUCT_WITH_REGISTRY = {
-    "environments": [
-        {"name": "live", "production": True},
-        {"name": "qa", "production": False},
-    ],
     "connections": [
-        {"profile": "qa-db", "environment": "live"},
+        {"profile": "qa-db"},
         {"profile": "plain", "production": True},
         {"profile": "flagged", "production": False},
-        {"profile": "linked-qa", "environment": "qa"},
         {"profile": "ghost"},
     ],
 }
@@ -201,7 +149,6 @@ def test_list_applies_the_registry_when_given_a_context(
     write_profile("qa-db")
     write_profile("plain")
     write_profile("flagged", production=True)
-    write_profile("linked-qa", production=True)
     write_profile("unlisted")
 
     entries = listed(run_cli, "--context", "acme/billing-app")
@@ -210,14 +157,13 @@ def test_list_applies_the_registry_when_given_a_context(
         name: (entry["production"], entry["production_source"])
         for name, entry in entries.items()
     } == {
-        "qa-db": (True, "environment"),
+        "qa-db": (False, "name"),
         "plain": (True, "registry"),
         "flagged": (True, "descriptor"),
-        "linked-qa": (False, "environment"),
         "unlisted": (True, "default"),
         "ghost": (True, "default"),
     }
-    assert entries["qa-db"]["environment"] == "live"
+    assert entries["qa-db"]["registered"] is True
     assert entries["ghost"]["registered"] is True
     assert entries["ghost"]["defined"] is False
     assert entries["ghost"]["directory"] is None
@@ -237,3 +183,50 @@ def test_list_ignores_the_registry_without_a_context(
     assert entries["qa-db"]["production"] is False
     assert entries["qa-db"]["production_source"] == "name"
     assert entries["qa-db"]["registered"] is False
+
+
+def test_a_product_sees_the_members_of_the_environments_it_names(
+    run_cli, write_config, write_profile, write_environment
+):
+    write_environment(
+        "acme-live", {"production": True, "connections": ["acme-api", "acme-db"]}
+    )
+    write_config(
+        "acme/billing-app/product.json",
+        {
+            "environments": ["acme-live"],
+            "connections": [{"profile": "acme-db", "production": False}],
+        },
+    )
+    write_profile("acme-api", production=False)
+    write_profile("acme-db")
+
+    entries = listed(run_cli, "--context", "acme/billing-app")
+
+    for name in ("acme-api", "acme-db"):
+        assert entries[name]["registered"] is True
+        assert entries[name]["environment"] == "acme-live"
+        assert (entries[name]["production"], entries[name]["production_source"]) == (
+            True,
+            "environment",
+        )
+
+
+def test_a_product_not_naming_the_environment_sees_its_members_unregistered(
+    run_cli, write_config, write_profile, write_environment
+):
+    write_environment(
+        "acme-sandbox", {"production": False, "connections": ["acme-prod-api"]}
+    )
+    write_config("acme/ledger/product.json", {})
+    write_profile("acme-prod-api")
+
+    for argv in (("--context", "acme/ledger"), ()):
+        entry = listed(run_cli, *argv)["acme-prod-api"]
+
+        assert entry["registered"] is False
+        assert entry["environment"] == "acme-sandbox"
+        assert (entry["production"], entry["production_source"]) == (
+            False,
+            "environment",
+        )
