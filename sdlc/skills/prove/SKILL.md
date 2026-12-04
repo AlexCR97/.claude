@@ -27,7 +27,7 @@ Prove what `$ARGUMENTS` names: turn it into claims and settle each one with the 
 3. **Choose the environment and its connections.** Run `connection list --context {namespace}/{product}` for the ticket's product.
    - **The environment**: `--env` when given. Otherwise the highest non-production environment in the product's `environments` (the last one listed before production) that has a connection linked to it in the registry. Production is used only when `--env` or the user's message names it. No environment has a linked connection: the proof stays local, and the report says so.
    - **Its connections**: those the registry links to the environment, plus any the user named. Read each one's `instructions.md` and its kind doc, as [`connections.md`](../../shared/connections.md) says. A connection is never inferred under `ship`; elsewhere an inferred one is confirmed first, as `/sdlc:query` does.
-   - **The gates**: a read-only call on a non-production connection runs unasked; production needs its read approval, a question that names it as production; every write asks first, showing the exact command ([What may run without asking](../../shared/connections.md#what-may-run-without-asking)). Under `ship`, any write or touch of production is a hard stop: checkpoint, notify and wait, as `/sdlc:ship` Waiting says.
+   - **The gates**: a read-only call on a non-production connection runs unasked; production needs its read approval, a question that names it as production; the writes are approved together in step 5 ([What may run without asking](../../shared/connections.md#what-may-run-without-asking)). Under `ship`, any write or touch of production is a hard stop: checkpoint, notify and wait, as `/sdlc:ship` Waiting says.
 4. **Choose a check per claim.** For each, the highest tier reachable now, by the method that reaches it:
    - **T5 through a web UI**: [`methods/browser.md`](methods/browser.md), with a `browser` connection signed in as the proof identity.
    - **T5 and T4 through an API**: [`methods/api.md`](methods/api.md), with a `rest` connection.
@@ -37,13 +37,14 @@ Prove what `$ARGUMENTS` names: turn it into claims and settle each one with the 
    - **Performance**: a benchmark skill when one is installed and fits, chosen by judgement as [Delegates](../../shared/conventions.md#delegates) says; else a measurement script, its limits stated.
 
    Say per claim which tier is the target and why no higher one is reachable. Under `--tier`, a claim whose best reachable tier is below it is not checked: report it unproven with what it would need, and go on with the rest.
-5. **Run the checks.** Prefer a script that performs the check and prints what it saw, written under the session's scratchpad; run it only as `${CLAUDE_PLUGIN_ROOT}/shared/artifacts.md` [Running a script](../../shared/artifacts.md#running-a-script) says. Independent checks may run in parallel, except writes and calls to production, which run one at a time. Calls to a live system go through `connection run`, one connection per call, never with a credential of your own. Capture each one's evidence as it comes.
-6. **Re-check every failure** by a second, independent route before calling a claim disproved, as [Verdicts](../../shared/proofs.md#verdicts) says. Disagreeing routes, or an environment that misbehaved, make it inconclusive.
-7. **Report** as [The report](../../shared/proofs.md#the-report) says.
+5. **Approve the writes.** When any check writes, draft the proof plan as [Proof plans](../../shared/proofs.md#proof-plans) says, show it once, and wait for an explicit yes; under `ship` this is a hard stop. A no leaves those claims unproven; the read-only checks still run. With no write, there is no plan.
+6. **Run the checks.** Prefer a script that performs the check and prints what it saw, written under the session's scratchpad; run it only as `${CLAUDE_PLUGIN_ROOT}/shared/artifacts.md` [Running a script](../../shared/artifacts.md#running-a-script) says. Independent checks may run in parallel, except writes and calls to production, which run one at a time. Calls to a live system go through `connection run`, one connection per call, never with a credential of your own. Capture each one's evidence as it comes. About to write what the approved plan does not list: stop, amend the plan and ask again. Run each write's cleanup once its claim is settled, whatever the verdict.
+7. **Re-check every failure** by a second, independent route before calling a claim disproved, as [Verdicts](../../shared/proofs.md#verdicts) says. Disagreeing routes, or an environment that misbehaved, make it inconclusive.
+8. **Report** as [The report](../../shared/proofs.md#the-report) says.
 
 ## Report
 
-The verdict table, the shortfall line for each claim below T5, what was left unproven and why, and every decision made under `ship`.
+The verdict table, the shortfall line for each claim below T5, what was left unproven and why, each write made and whether its cleanup ran, and every decision made under `ship`.
 
 ## Invariants
 
@@ -51,4 +52,4 @@ The verdict table, the shortfall line for each claim below T5, what was left unp
 - Never rounds an inconclusive claim up, and never calls one disproved on a single route.
 - Never edits the code it proves; a failed claim is a finding, reported, not fixed here.
 - Never reads, prints or stores a secret, and reaches a live system only through `connection run`.
-- Never writes through a connection without the yes its gate needs, and never touches production without its read approval.
+- Never writes through a connection outside an approved proof plan, and never touches production without its read approval.

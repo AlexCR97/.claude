@@ -295,6 +295,10 @@ _Avoid_: Level, confidence
 The credential a proof acts with in one environment, the same kind of credential the real user or consumer holds there: a user login for a web application, a service principal or token for an API or a data store. Dedicated to proving or scoped to that environment, never the developer's own account, and held in a connection's secrets file, which the model never reads.
 _Avoid_: Test user, bot account, service account (when it names this role)
 
+**Proof plan**:
+The writes a proof needs, shown before it runs: per claim, the environment, the connection and proof identity, the steps, every write they make and the cleanup that undoes them. One yes covers exactly that plan; anything the run would do beyond it asks again.
+_Avoid_: Test plan, script approval
+
 ### Reaching external systems
 
 **Connection**:

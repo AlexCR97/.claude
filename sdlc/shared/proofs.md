@@ -46,6 +46,24 @@ Two kinds of claim follow their own ladders:
 - **Inconclusive is never rounded up.** A claim whose routes disagree, or whose environment failed, is reported inconclusive with what was seen, never proved.
 - **Prefer a check that can run again.** A short script that performs the check and prints what it saw beats a one-time look: it can be rerun after a fix and its output is the evidence.
 
+## Proof plans
+
+A proof that writes runs only under a **proof plan** the user approved ([ADR 0012](../docs/adr/0012-proof-plans-approve-a-proofs-writes.md)). Reads need none: they follow the connection gates alone.
+
+The plan is shown once, before the first write, with one block per claim that writes:
+
+- **Environment**, and whether it is production.
+- **Connection** and **proof identity**: the profile, and whose credential acts.
+- **Steps**: the calls or the pages, in order, in a few words each.
+- **Writes**: every record created, changed or deleted, and every message, email, notification or webhook a step triggers. A write whose extent the proof cannot know beforehand (a job that deletes whatever is stale) names its bound.
+- **Cleanup**: the steps that undo each write, or what stays behind.
+
+- **One yes covers exactly the plan**, and only for this run. Anything else is a no: the claims that needed the writes are reported unproven.
+- **A deviation stops the run.** About to write what the plan does not list, a different record, an unexpected submit, a write that came from a retry: stop, show the plan amended, and ask again.
+- **Writes go through the proof identity** of the environment, never a stronger credential the connection might also hold.
+- **Cleanup runs even when a claim fails**, and a cleanup that fails is reported with what it left.
+- **Under a [ship run](conventions.md#ship-runs)** a plan that writes is a hard stop: checkpoint, notify, and wait for the yes.
+
 ## The report
 
 The report leads with one row per claim:
