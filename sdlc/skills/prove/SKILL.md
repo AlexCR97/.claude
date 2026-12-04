@@ -15,16 +15,16 @@ Prove what `$ARGUMENTS` names: turn it into claims and settle each one with the 
   - a pull request: a URL, `owner/repo#n` or a number in the current repository, read with `gh pr view`;
   - a claim in quotes.
 
-  Absent: the ticket this session has been working on, else ask what to prove.
-- **`--env <environment>`**: the environment of the ticket's product to prove in, matched case-insensitively against `config.environments` in `resolve`. Absent: the environment chosen in step 3.
+  Absent: the ticket this session has been working on, else ask what to prove. A ticket reference followed by quoted claims, as `implement` and a ship run pass a plan's Proof steps, proves only those claims of the ticket.
+- **`--env <environment>`**: the environment of the ticket's product to prove in, matched case-insensitively against `config.environments` in `resolve`, or `local` for this machine only. Absent: the environment chosen in step 3.
 - **`--tier <T0-T5>`**: the lowest tier the user accepts. A claim that cannot reach it is not checked lower: it is reported unproven, with what it would need.
-- **`ship`**: the [ship flag](../../shared/conventions.md#ship-runs), never part of the target. Under it the claim list and the environment are decisions, not questions, and only connections the invocation or the ticket names are used.
+- **`ship`**: the [ship flag](../../shared/conventions.md#ship-runs), never part of the target. Under it the claim list and the environment are decisions, not questions, and only connections the invocation or the ticket names, or the registry links to the environment, are used ([ADR 0013](../../docs/adr/0013-a-ship-run-proves-after-deploying.md)).
 
 ## Steps
 
 1. **Read the target.** A ticket: `sync <reference>` (with `--context`) first, then its mirror under `raw/` or its `raw/ticket.md`, preferring the acceptance criteria field, and its `plan.md` Workspace for where the code is. A pull request: its body, its commits and its diff stat. A claim: the text.
-2. **List the claims** as [Claims](../../shared/proofs.md#claims) says, and show them in one numbered list. Wait for the user to confirm or correct them; under `ship`, show them and go on, as a decision. A ticket whose criteria are missing or `TODO` has nothing to prove: say so and stop.
-3. **Choose the environment and its connections.** Run `connection list --context {namespace}/{product}` for the ticket's product.
+2. **List the claims** as [Claims](../../shared/proofs.md#claims) says, or take the quoted claims given, and show them in one numbered list. Wait for the user to confirm or correct them; under `ship`, show them and go on, as a decision. A ticket whose criteria are missing or `TODO` has nothing to prove: say so and stop.
+3. **Choose the environment and its connections.** Under `--env local`, skip this step: the proof stays on this machine. Otherwise run `connection list --context {namespace}/{product}` for the ticket's product.
    - **The environment**: `--env` when given. Otherwise the highest non-production environment in the product's `environments` (the last one listed before production) that has a connection linked to it in the registry. Production is used only when `--env` or the user's message names it, under the gates of [Production](../../shared/proofs.md#production). No environment has a linked connection: the proof stays local, and the report says so and offers `/sdlc:prove-setup` for the environment that would reach T5 (under `ship`, it names it and offers nothing). Under `--tier` above T3, stop first and offer it.
    - **Its connections**: those the registry links to the environment, plus any the user named. Read each one's `instructions.md` and its kind doc, as [`connections.md`](../../shared/connections.md) says. A connection is never inferred under `ship`; elsewhere an inferred one is confirmed first, as `/sdlc:query` does.
    - **The gates**: a read-only call on a non-production connection runs unasked; production needs its read approval, a question that names it as production; the writes are approved together in step 5 ([What may run without asking](../../shared/connections.md#what-may-run-without-asking)). Under `ship`, any write or touch of production is a hard stop: checkpoint, notify and wait, as `/sdlc:ship` Waiting says.
