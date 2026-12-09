@@ -53,7 +53,7 @@ The format of `plan.md`, the file in a ticket directory that holds the phased pl
 
 **Scope:** {one sentence}
 
-**Activity:** {one of TDD, Development, Testing, Design, Deployment, Documentation, Human Review}
+**Activity:** {one of TDD, Development, Testing, Design, Deployment, Documentation, Code Review, Human Review}
 
 **Projects touched:** {projects}
 
@@ -97,10 +97,11 @@ The format of `plan.md`, the file in a ticket directory that holds the phased pl
 - **A phase** has one Activity and one scope sentence.
 - **A step** names one target: a path relative to its project's worktree, with `in {repository@branch}` added when the workspace holds more than one worktree of that repository. A step with no file target, such as one that answers a question, names what it produces instead.
 - **A TDD phase** (see [`tdd.md`](./tdd.md)) records the seams the user confirmed in its `**Seams:**` list, and none is planned before that confirmation; under a ship run, the seams the run decided, each also in Decisions. Each of its steps is one slice: its `**Target:**` names two paths, the test then the production code, and its `**Seam:**` names one confirmed seam. A phase over behaviour that is not TDD says why on its `**Not TDD:**` line; configuration, documentation, spikes and infrastructure need none.
+- **A Code Review phase** is planned only under a [ship run](conventions.md#ship-runs), when the companion's code review is installed ([`companions.md`](./companions.md)) and an earlier phase changes code; outside one, when to review is the developer's call. Without the companion, the plan says so and gives the install command once, as `companions.md` says. It has two steps. **Review** runs the companion's code review on the ticket branch against its target, with the mirror and the plan as the spec; its target is the findings, `artifacts/step-{N}.1/review.md`. **Fix** fixes the findings the evidence supports; its target reads `the files step {N}.1's findings name`, the one target not known when the plan is written.
 - **A test-setup phase** is a `Testing` phase placed right before the first TDD phase that needs it, planned where no test project can exercise that code. Its steps create the test project, reference the project under test and register it.
 - **`**Artifacts:**`** holds paths relative to `plan.md` of anything a step produced or rests on, or `-`. Nothing generated is written directly in the ticket directory; it goes under `artifacts/`.
 - **Progress rows link to their phase heading**: the heading's GitHub slug (lowercase, drop everything but letters, digits, spaces and hyphens, spaces to hyphens), as in `#phase-1-build` for `## Phase 1: Build`.
-- **Order of phases**: type-required phases first (see `types.md`), then prerequisites of the work (design, data, backend, shared libraries, frontend), then tests, documentation and deployment. A Human Review phase sits right after the phase it gates.
+- **Order of phases**: type-required phases first (see `types.md`), then prerequisites of the work (design, data, backend, shared libraries, frontend), then tests and documentation, then a Code Review phase, then deployment. A Human Review phase sits right after the phase it gates, except one gating the last phase that changes code, which follows the Code Review phase.
 
 ## Status
 
