@@ -5,7 +5,7 @@ The method for T3 and below: proving a claim on this machine, against the real c
 ## T3: the app or its integration tests, with real dependencies
 
 1. **Launch the app the way the project does.** A project skill that runs it (`.claude/skills/`, a skill named `run-*`) comes first, then the built-in `run` skill, then the project's own command (a package script, `docker compose up`, `dotnet run`, a Make target). Read how before starting it; never install a package or change the environment to get it running.
-2. **Exercise the claim through the app's own entry point**: an HTTP request to the local server, the CLI with real arguments, the page in the browser pane at `localhost`, a job started the way the app starts it.
+2. **Exercise the claim through the app's own entry point**: an HTTP request to the local server, the CLI with real arguments, the page in the browser pane at `localhost`, an asynchronous operation (a job, a worker, a scheduled task) started the way the app starts it.
 3. **Or run the project's integration and end-to-end tests** that cover the claim, when they use real dependencies (a container for the database, the real file system). Name the tests run and their result. A test that fakes the system boundary the claim is about is T2 for that claim.
 4. **Observe the result where its consumer would**: the response body, the rendered page, the rows written, the file produced.
 5. **Stop what you started**: the server, the containers.

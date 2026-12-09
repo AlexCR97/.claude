@@ -19,21 +19,23 @@ An environment is set up for proving when it has member connections that reach t
 ## Steps
 
 1. **Read what exists.** `resolve` for the names in the product's `environments`, `environment list` and `environment check` for the environment's production mark, members, products and instructions, and `connection list --context {namespace}/{product}` and `connection check` for each member's kind, keywords and public values (never a secret). Read the environment's `instructions.md`, and each member's. Say what is already in place and what is missing for T5: the environment itself, the product naming it, a member for each system a proof reaches, and the instructions.
-2. **Grill the setup.** Invoke `mattpocock-skills:grilling` with the Skill tool, handing it this design tree as the subject, the facts from step 1 as known, and the rule that it asks only what the facts leave open:
-   - **The real entry point**: how a user or consumer reaches the system in this environment: a web application's URL, an API's base URL and client, a job's trigger (a scheduler, a workflow engine, an operator's command).
-   - **The real consumer and where it reads**: the page, the API response, or the store the consumer reads a job's output from.
+2. **Grill the setup.** Run the grilling skill [`companions.md`](../../shared/companions.md) names for this interview, with the Skill tool, handing it this design tree as the subject, the facts from step 1 as known, and the rule that it asks only what the facts leave open:
+   - **The real entry point**: how a user or consumer reaches the system in this environment: a web application's URL, an API's base URL and client, an asynchronous operation's trigger (a scheduler, a workflow engine, an operator's command).
+   - **The real consumer and where it reads**: the page, the API response, or the store the consumer reads an asynchronous operation's output from.
    - **The proof identity**: whether one exists, and if not, who creates it and how (an account in the application, a service principal, a scoped token), with only the rights the real consumer holds. It is dedicated to proving or scoped to this environment, never the developer's own account.
    - **Sign-in**: scripted (username and password, client credentials, a token) or interactive (SSO or MFA: the developer signs in once in the browser pane, or saves a Playwright storage state).
    - **Test data and cleanup**: which records a proof may create or change, how they are marked (a prefix, a test tenant), and how each is undone.
    - **Writes that are off limits**: anything that emails, messages or notifies real people, moves money, or touches shared configuration.
    - **Production**: the environment's `production` mark when it exists; for a new one, what `/sdlc:connect` will be asked to state.
 
+   Without the companion, put the same tree to the developer as one numbered list of proposed answers, drawn from the facts of step 1, to confirm or correct.
+
    Settle the answers into one member connection per system the proof reaches (a `browser` for the pages, a `rest` for the API, a `database` or `generic` for the store or the trigger), reusing a connection that already reaches that system in this environment. A fact about using one system that the grilling turned up (how its token is obtained, a header it needs) is not for the environment: offer it to that connection's instructions as `/sdlc:query` offers its findings.
 3. **Preview, then one yes.** Show exactly what will be written:
    - the environment's `instructions.md` lines;
    - for `/sdlc:connect` to set up, each missing environment, product name and connection, with what the grilling settled for it (kind, `keywords`, `specs`, `public` values, secret key names, membership).
 
-   The instructions hold only what the next proof would otherwise fail on or waste calls finding out, as [What goes in the instructions](../../shared/environments.md#what-goes-in-the-instructions) says: the entry points, where the consumer reads, the proof identities and the member each acts through, the test data and its cleanup, the writes allowed and those off limits. Never a ticket's specifics: a job or folder one ticket uses belongs in its plan and proof plan. Wait for an explicit yes to the whole preview; a change needs a new showing.
+   The instructions hold only what the next proof would otherwise fail on or waste calls finding out, as [What goes in the instructions](../../shared/environments.md#what-goes-in-the-instructions) says: the entry points, where the consumer reads, the proof identities and the member each acts through, the test data and its cleanup, the writes allowed and those off limits. Never a ticket's specifics: an asynchronous operation or folder one ticket uses belongs in its plan and proof plan. Wait for an explicit yes to the whole preview; a change needs a new showing.
 4. **Hand creation to `/sdlc:connect`.** It is the only writer of environments and connections, and it is explicit-only. Ask the developer to type:
    - `/sdlc:connect new <environment>` for a missing environment, with the product to name it and its members;
    - `/sdlc:connect new <system>` for each missing connection, as a member of this environment.

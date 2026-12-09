@@ -311,6 +311,10 @@ _Avoid_: Test user, bot account, service account (when it names this role)
 The writes a proof needs, shown before it runs: per claim, the environment, the connection and proof identity, the steps, every write they make and the cleanup that undoes them. One yes covers exactly that plan; anything the run would do beyond it asks again.
 _Avoid_: Test plan, script approval
 
+**Asynchronous operation**:
+Work a system goes on doing after the call that starts it returns, such as a job, a workflow run, a sync or a build. A proof triggers it through its entry point, waits for it in separate short calls, and reads its outcome where its consumer does; a write that started one is read back, never made again, when its outcome is lost.
+_Avoid_: Job, background process (when they name this role)
+
 ### Reaching external systems
 
 **Connection**:

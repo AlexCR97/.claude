@@ -8,11 +8,13 @@ A proof shows that a claim holds in the real world, not only in an isolated or m
 
 A **claim** is one statement about behaviour that a check can settle, such as "an expired invitation is rejected" or "the sync writes only the filtered tenant's file". A proof starts by turning its input into claims:
 
-- **A ticket**: one claim per acceptance criterion, read from the ticket's dedicated field when it has one, else from the criteria in its description. A criterion that bundles several behaviours becomes several claims. A ticket with no criteria takes its claims from the pull requests that deliver it, listed in its `pulls.md`, as below, and the claim list says so; with none either, it has nothing to prove.
+- **A ticket**: one claim per acceptance criterion, read from the ticket's dedicated field when it has one, else from the criteria in its description. A criterion that bundles several behaviours becomes several claims. A ticket with no criteria, or only `TODO`, has nothing agreed to prove: its criteria are agreed with the user first, as below.
 - **A pull request**: one claim per behaviour its body or commits say it adds or changes.
 - **A claim text**: the text itself, split where it states several behaviours.
 
 The claim list is shown to the user before anything runs, so a wrong or missing claim is corrected first. Under a [ship run](conventions.md#ship-runs) it is shown and used as written, as a decision. Each claim gets its own verdict.
+
+**Agreeing missing criteria.** The behaviours of the pull requests that deliver the ticket (its `pulls.md`) and its plan's phases are proposals, never claims: what a pull request says it does is not what the ticket asked for. The user agrees the criteria through the grilling skill [`companions.md`](companions.md) names, or, without it, a numbered list to confirm or correct. The agreed criteria are written to the ticket after a yes, a remote one through `/sdlc:submit`, so the next proof, the plan and the pull request read the same list; the claims are then read from the ticket. A declined write still proves the agreed criteria. A ship run cannot grill: it decides the claims from the ticket and its pull requests, as decisions, and never writes them to the ticket. Either way, claims the ticket does not hold are marked so in the claim list and the record.
 
 ## Tiers
 
@@ -20,14 +22,14 @@ A **tier** is how close a proof's evidence came to what a real user or consumer 
 
 | Tier   | Evidence                                                                                                                                                                                                                                     |
 | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **T5** | Triggered through the system's real entry point, and observed where its real consumer reads the result: a page in a browser, a live API called as its client would, a job started by its own trigger and its output read at the destination. |
+| **T5** | Triggered through the system's real entry point, and observed where its real consumer reads the result: a page in a browser, a live API called as its client would, an asynchronous operation (a job, a workflow run, a sync, a build) started by its own trigger and its output read at the destination. |
 | **T4** | The live system observed from inside: its database, its logs, its traces or its monitoring.                                                                                                                                                  |
 | **T3** | Integration or end-to-end tests against real dependencies, run locally: the app launched, containers for its database or queue.                                                                                                              |
 | **T2** | Unit tests.                                                                                                                                                                                                                                  |
 | **T1** | Static checks: a build, a type check, reading the code.                                                                                                                                                                                      |
 | **T0** | Research: documentation or a source that describes the behaviour.                                                                                                                                                                            |
 
-A browser is only the most common entry point. A backend job's entry point is whatever starts it (a scheduler, a workflow engine, an operator's command), and its consumer reads what it wrote. Reading that destination through the database instead of as the consumer would is T4.
+A browser is only the most common entry point. A backend asynchronous operation's entry point is whatever starts it (a scheduler, a workflow engine, an operator's command), and its consumer reads what it wrote. Reading that destination through the database instead of as the consumer would is T4.
 
 Two kinds of claim follow their own ladders:
 
@@ -42,7 +44,7 @@ Two kinds of claim follow their own ladders:
 | **Disproved**    | The check observed behaviour that contradicts the claim, through two independent routes.         |
 | **Inconclusive** | The routes disagree, or the environment misbehaved (a timeout, an error unrelated to the claim). |
 
-- **Suspect the observation first.** When a check fails, the way it looked is the first suspect: a wrong selector, a stale page, a query against the wrong tenant, a cached response. Check once more by a second, independent route (a screenshot and the page's text, the API and the database behind it, the job's output and its log) before calling the claim disproved.
+- **Suspect the observation first.** When a check fails, the way it looked is the first suspect: a wrong selector, a stale page, a query against the wrong tenant, a cached response. Check once more by a second, independent route (a screenshot and the page's text, the API and the database behind it, an asynchronous operation's output and its log) before calling the claim disproved.
 - **Inconclusive is never rounded up.** A claim whose routes disagree, or whose environment failed, is reported inconclusive with what was seen, never proved.
 - **Prefer a check that can run again.** A short script that performs the check and prints what it saw beats a one-time look: it can be rerun after a fix and its output is the evidence.
 
@@ -55,12 +57,12 @@ The plan is shown once, before the first write, with one block per claim that wr
 - **Environment**, and whether it is production.
 - **Connection** and **proof identity**: the profile, and whose credential acts.
 - **Steps**: the calls or the pages, in order, in a few words each.
-- **Writes**: every record created, changed or deleted, and every message, email, notification or webhook a step triggers. A write whose extent the proof cannot know beforehand (a job that deletes whatever is stale) names its bound.
+- **Writes**: every record created, changed or deleted, and every message, email, notification or webhook a step triggers. A write whose extent the proof cannot know beforehand (an asynchronous operation that deletes whatever is stale) names its bound.
 - **Cleanup**: the steps that undo each write, or what stays behind.
 
 - **One yes covers exactly the plan**, and only for this run. Anything else is a no: the claims that needed the writes are reported unproven.
 - **A deviation stops the run.** About to write what the plan does not list, a different record, an unexpected submit, a write that came from a retry: stop, show the plan amended, and ask again.
-- **A write whose outcome is lost is read back, never made again.** A timeout, a crash or output never seen leaves the write's effect unknown, not undone: find it out by reading the system (the job's executions, the record, the destination). Writing again to learn the outcome is a deviation.
+- **A write whose outcome is lost is read back, never made again.** A timeout, a crash or output never seen leaves the write's effect unknown, not undone: find it out by reading the system (the asynchronous operation's runs, the record, the destination). Writing again to learn the outcome is a deviation.
 - **Writes go through the proof identity** of the environment, never a stronger credential the connection might also hold.
 - **Cleanup runs even when a claim fails**, and a cleanup that fails is reported with what it left.
 - **Under a [ship run](conventions.md#ship-runs)** a plan that writes is a hard stop: checkpoint, notify, and wait for the yes.
@@ -92,7 +94,7 @@ Below the table, for each claim below T5, one line on why it stopped there and w
 
 A proof is reported in chat, and kept where a later reader finds it:
 
-- **With a ticket**, under its `artifacts/proofs/{YYYY-MM-DDTHH-MM-SSZ}/`, the UTC time the proof started, as [`artifacts.md`](artifacts.md) says: each check's script, its captured output and its screenshots, and a `README.md` holding the claims, the environment, the commit proved (`{repository}@{short sha}` per repository) and how it is known: read from the deployed build (an image tag, a release, a version endpoint), or assumed, with what it was assumed from, the report table and the shortfall lines. Append-only: a proof run again writes a new directory. A production result is never saved: its row's evidence is described in words, and its scripts are kept without their output.
+- **With a ticket**, under its `artifacts/proofs/{YYYY-MM-DDTHH-MM-SSZ}/`, the UTC time the proof started, as [`artifacts.md`](artifacts.md) says: each check's script, its captured output and its screenshots, and a `README.md` holding the claims and where they came from (the ticket's criteria; agreed with the user but not on the ticket; or decided by a ship run, not agreed with the developer), the environment, the commit proved (`{repository}@{short sha}` per repository) and how it is known: read from the deployed build (an image tag, a release, a version endpoint), or assumed, with what it was assumed from, the report table and the shortfall lines. Append-only: a proof run again writes a new directory. A production result is never saved: its row's evidence is described in words, and its scripts are kept without their output.
 - **In the journal**: the next journal entry carries the proof as its `### Proof` section ([`journal.md`](journal.md)), so on a remote ticket the verdicts reach the issue or work item upstream.
 - **In the pull request**: `/sdlc:pr` puts the verdict table under `## Evidence`, one row per claim (claim, verdict, tier, environment, commit), stating results, never restating the acceptance criteria. A local record cannot be linked from a pull request; on a remote ticket the row links the journal comment instead.
 - **Without a ticket**, in an environment: under the environment's `proofs/{YYYY-MM-DDTHH-MM-SSZ}/`, laid out as a ticket's proof directory is, so the next proof there, `/sdlc:prove-setup`'s check among them, can read what this one found ([`environments.md`](environments.md#proofs-without-a-ticket)). A production environment's results are never saved, as above. Proved `local` with no ticket: chat only, the scripts left in the session's scratchpad. With a pull request but no ticket, its `## Evidence` holds the table either way.

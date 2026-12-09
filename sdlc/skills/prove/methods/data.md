@@ -1,6 +1,6 @@
 # Stored state
 
-The method for proving a claim by reading what a live system stored: its database, its object or file store, its logs. This is T4, inside the system, unless the store is itself where the real consumer reads the result (a report reading a data lake, a downstream job reading a queue), in which case reading it with the consumer's identity is T5. The kind's rules are [`database.md`](../../../shared/connections/database.md) and [`generic.md`](../../../shared/connections/generic.md), the policy [`connections.md`](../../../shared/connections.md).
+The method for proving a claim by reading what a live system stored: its database, its object or file store, its logs. This is T4, inside the system, unless the store is itself where the real consumer reads the result (a report reading a data lake, a downstream asynchronous operation reading a queue), in which case reading it with the consumer's identity is T5. The kind's rules are [`database.md`](../../../shared/connections/database.md) and [`generic.md`](../../../shared/connections/generic.md), the policy [`connections.md`](../../../shared/connections.md).
 
 ## Reading it
 

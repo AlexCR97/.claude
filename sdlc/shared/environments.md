@@ -42,13 +42,13 @@ Any other key is a problem, and so is a file that is not a JSON object.
 
 `instructions.md` is markdown for the model about acting in the environment as a real user or consumer would, for any skill that does: `/sdlc:prove` above all, and `/sdlc:query` and `/sdlc:deploy` for what is off limits there. A line belongs there only if, without it, the next session would fail or waste calls finding it out again:
 
-- the real entry points: the web application's URL, the API and its client, what triggers a job;
+- the real entry points: the web application's URL, the API and its client, what triggers an asynchronous operation (a job, a workflow run, a sync);
 - where a consumer reads the result: a page, a response, a store;
 - the proof identities: which credential acts for which member, never a secret;
 - the test tenant and test data, how they are marked, and how each kind of write is undone;
 - the writes allowed, and the ones off limits: shared configuration, anything that reaches real people or moves money.
 
-It never holds a fact about using one system, which belongs in that connection's instructions, nor a ticket's specifics (a job one ticket created, a folder one test writes to), which belong in the ticket's plan and proof records. Keep it under 200 lines, as for a connection; fewer are better. A line that proved wrong is corrected or removed.
+It never holds a fact about using one system, which belongs in that connection's instructions, nor a ticket's specifics (an asynchronous operation one ticket created, a folder one test writes to), which belong in the ticket's plan and proof records. Keep it under 200 lines, as for a connection; fewer are better. A line that proved wrong is corrected or removed.
 
 ## Proofs without a ticket
 
