@@ -29,34 +29,36 @@ Every skill but `/sdlc:setup`, `/sdlc:import` and `/sdlc:connect` is model-invok
 
 ```mermaid
 flowchart TD
-    subgraph Plan["Think (companion plugins)"]
-        G["grill-me / grill-with-docs / brainstorming"] --> S["to-spec"]
-        S --> T["to-tickets"]
-    end
+    G["/grill-me or /grill-with-docs ◆"] --> S["/to-spec ◆"]
+    S --> T["/to-tickets ◆"]
     T -->|"GitHub issues"| I
-    S -->|"or one ticket at a time"| SUB["/sdlc:submit (Azure DevOps)"]
+    S -->|"or one ticket at a time"| SUB["/sdlc:submit"]
     SUB --> I
     SETUP["/sdlc:setup (once per binding)"] -.-> I
-    SHIP["/sdlc:ship (every step below in one run; waits only where you must act)"] -.-> I
+    SHIP["/sdlc:ship (intake to a ready pull request in one run; waits only where you must act)"] -.-> I
     I["/sdlc:intake"] --> P["/sdlc:plan"]
     P --> M["/sdlc:implement"]
     M --> D["/sdlc:document (offered after each phase)"]
     D --> CM["/sdlc:commit"]
     CM --> C["/sdlc:checkpoint"]
     C -->|"next phase"| M
-    C --> PR["/sdlc:pr (draft, then ready)"]
-    PR -.->|"to an environment"| DEP["/sdlc:deploy"]
+    C --> PR["/sdlc:pr (draft)"]
+    PR -.->|"when you want one"| CR["/code-review ◆"]
+    CR -.-> PRR
+    PR --> PRR["/sdlc:pr ready"]
+    PRR -.->|"to an environment"| DEP["/sdlc:deploy"]
     C -.->|"new session"| R["/sdlc:resume"]
     R --> M
-    C -.-> H["handoff"]
 ```
 
-1. **Think.** Sharpen the idea with `mattpocock-skills:grill-me`, `mattpocock-skills:grill-with-docs` and/or `superpowers:brainstorming`. Turn the result into a spec with `mattpocock-skills:to-spec`, then into tickets with `mattpocock-skills:to-tickets`.
+◆ A [companion](#companion-mattpocock-skills) skill you type. sdlc runs a few more of the companion's skills itself, where the table under Companion says.
+
+1. **Think.** Settle the idea's decisions with `/grill-me`, or with `/grill-with-docs` to record ADRs and glossary terms as you go. Write the result up with `/to-spec`, then split it into tickets with `/to-tickets`. The decisions now live in the ticket, so `/sdlc:plan` plans from them without asking again.
 2. **File.** `to-tickets` publishes to GitHub itself. For Azure DevOps, or to create or change a single ticket, use `/sdlc:submit`, one ticket at a time.
 3. **Intake, plan, implement.** `/sdlc:intake`, then `/sdlc:plan`, then `/sdlc:implement`. `implement` offers `/sdlc:document` after each phase.
-4. **Deliver.** `/sdlc:commit` commits a phase, `/sdlc:pr` opens its pull request as a draft and `/sdlc:pr ready` marks it ready, and `/sdlc:deploy <environment>` deploys it. Each asks before it writes outside the machine.
+4. **Deliver.** `/sdlc:commit` commits a phase, `/sdlc:pr` opens its pull request as a draft and `/sdlc:pr ready` marks it ready, and `/sdlc:deploy <environment>` deploys it. Each asks before it writes outside the machine. Before marking it ready, run `/code-review` when you want a review: outside a ship run, when to review is your call.
 5. **Or ship it.** `/sdlc:ship <ticket> [pr | <environment>]` runs steps 3 and 4 unattended: intake, a plan whose open choices it decides itself, one ticket branch, and per phase implement, document, commit and checkpoint, then a code review by the companion with one round of fixes committed on their own, a ready pull request naming any findings left, and the deployment to the end point. It waits only at a hard stop or a step only you can take (saving a product's environments, a manual deployment step, a skill only you may type), and at each it checkpoints, sends a push notification and waits for you. Every decision it made is in the journal, and the ones about the code are in the pull request body. A phase still failing after one fix ends the run: that phase stays uncommitted and `Blocked`, the earlier ones are pushed, and the pull request stays a draft naming the failure ([ADR 0008](docs/adr/0008-a-ship-run-may-commit-push-and-open-pull-requests.md)).
-6. **Stop and come back.** `/sdlc:checkpoint` before attention leaves the ticket; `/sdlc:resume` first thing in a fresh session. On a remote ticket, checkpoint also posts the journal entry as a comment on the issue or work item, always, and nothing else goes upstream ([ADR 0009](docs/adr/0009-a-remote-tickets-journal-lives-upstream.md)). `/sdlc:resume` on another machine mirrors those entries back as it syncs, so it starts from the latest. `mattpocock-skills:handoff` compacts a conversation for another agent when a journal entry is not what you need.
+6. **Stop and come back.** `/sdlc:checkpoint` before attention leaves the ticket; `/sdlc:resume` first thing in a fresh session. On a remote ticket, checkpoint also posts the journal entry as a comment on the issue or work item, always, and nothing else goes upstream ([ADR 0009](docs/adr/0009-a-remote-tickets-journal-lives-upstream.md)). `/sdlc:resume` on another machine mirrors those entries back as it syncs, so it starts from the latest.
 7. **Once per binding.** `/sdlc:setup` binds a repository or project to a namespace and product, so `intake` can file what it mirrors.
 
 ## How work enters the cycle
@@ -74,7 +76,25 @@ claude plugin marketplace add AlexCR97/.claude
 claude plugin install sdlc@alexcr97
 ```
 
-The marketplace is `alexcr97` ([.claude-plugin/marketplace.json](../.claude-plugin/marketplace.json)) and the plugin is `sdlc`. The scripts need Python 3.11 or newer, as `python` or `python3`, plus `git`, and `gh` or `az` for the sources you use; both CLIs hold the credentials.
+The marketplace is `alexcr97` ([.claude-plugin/marketplace.json](../.claude-plugin/marketplace.json)) and the plugin is `sdlc`. Install its companion too, as the next section says. The scripts need Python 3.11 or newer, as `python` or `python3`, plus `git`, and `gh` or `az` for the sources you use; both CLIs hold the credentials.
+
+## Companion: mattpocock-skills
+
+Strongly recommended. sdlc is built to work alongside [mattpocock-skills](https://github.com/mattpocock/skills): the cycle starts with its skills, and three sdlc skills run its skills when it is installed. Every sdlc skill still works without it, falling back to its own behaviour, and the first one in a session that would have used it says once what is missing ([ADR 0012](docs/adr/0012-mattpocock-skills-is-a-recommended-companion.md)).
+
+```bash
+claude plugin install mattpocock-skills@claude-plugins-official
+```
+
+| Where                                  | Companion skill                                                | Run by                            | Without it                                      |
+| -------------------------------------- | -------------------------------------------------------------- | --------------------------------- | ----------------------------------------------- |
+| Think, before `/sdlc:intake`           | `/grill-me`, `/grill-with-docs`, `/to-spec`, `/to-tickets`     | You                               | `/sdlc:intake` takes an idea or a spec as it is |
+| `/sdlc:implement`, a bug's first phase | `diagnosing-bugs`                                              | `implement`, under a ship run too | The phase runs as its steps say                 |
+| `/sdlc:document`                       | `domain-modeling`, for new terms and hard-to-reverse decisions | `document`, not under a ship run  | Only the README is updated                      |
+| `/sdlc:ship`, before marking ready     | `code-review`, with one fix round                              | `ship`                            | Skipped, and the run's report says so           |
+| Before `/sdlc:pr ready`, outside ship  | `/code-review`                                                 | You, when you want one            | -                                               |
+
+Where both plugins solve the same problem, sdlc's own skill runs: `pr` writes its own body, `implement` and its TDD note stay sdlc's, and `checkpoint` and `resume` carry a session over. [shared/companions.md](shared/companions.md) is the list the skills read.
 
 ## Develop
 
