@@ -6,11 +6,12 @@ from pathlib import Path
 HOME_ENV_VAR = "SDLC_HOME"
 CONNECTIONS_HOME_ENV_VAR = "SDLC_CONNECTIONS_HOME"
 
-# The leading dot is what keeps the profiles and the environments out of
+# The leading dot is what keeps the profiles, environments and surfaces out of
 # namespace listing and export: `layout.is_name` never accepts a name that
 # starts with one.
 CONNECTIONS_DIR_NAME = ".connections"
 ENVIRONMENTS_DIR_NAME = ".environments"
+SURFACES_DIR_NAME = ".surfaces"
 
 # The fallback namespace and product that receive a ticket nothing else claims.
 DEFAULT_NAME = "default"
@@ -36,6 +37,10 @@ def connections_home() -> Path:
 
 def environments_home() -> Path:
     return sdlc_home() / ENVIRONMENTS_DIR_NAME
+
+
+def surfaces_home() -> Path:
+    return sdlc_home() / SURFACES_DIR_NAME
 
 
 def root_config_path() -> Path:

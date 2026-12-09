@@ -23,6 +23,8 @@ Usage:
                                   <profile> -- <command> [<argument> ...]
     python sdlc.py environment list
     python sdlc.py environment check
+    python sdlc.py surface list
+    python sdlc.py surface check
 
 Exit codes:
     0  ok
@@ -56,6 +58,7 @@ from sdlclib import (
     guard,
     importing,
     resolve,
+    surfaces,
     sync,
 )
 from sdlclib.errors import EXIT_ERROR, EXIT_OK, EXIT_REFUSED, SdlcError
@@ -153,6 +156,15 @@ def verb_environment(args: argparse.Namespace) -> int:
         emit(report)
         return EXIT_OK if report["ok"] else EXIT_ERROR
     emit(environments.list_environments())
+    return EXIT_OK
+
+
+def verb_surface(args: argparse.Namespace) -> int:
+    if args.action == "check":
+        report = surfaces.check_surfaces()
+        emit(report)
+        return EXIT_OK if report["ok"] else EXIT_ERROR
+    emit(surfaces.list_surfaces())
     return EXIT_OK
 
 
@@ -364,6 +376,18 @@ def build_parser() -> argparse.ArgumentParser:
         "check", help="validate every environment and what it and the products name"
     )
     environmenting.set_defaults(handler=verb_environment)
+
+    surfacing = verbs.add_parser(
+        "surface", help="list or check the surfaces and the connections naming them"
+    )
+    surface_actions = surfacing.add_subparsers(dest="action", required=True)
+    surface_actions.add_parser(
+        "list", help="list the surfaces with the connections that reach them"
+    )
+    surface_actions.add_parser(
+        "check", help="validate every surface and warn about one no connection names"
+    )
+    surfacing.set_defaults(handler=verb_surface)
     return parser
 
 

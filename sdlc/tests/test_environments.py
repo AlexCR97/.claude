@@ -23,7 +23,7 @@ def test_list_reports_an_environment_and_the_products_naming_it(
     listing = environments(run_cli)
 
     assert listing["home"] == str(sdlc_home / ".environments")
-    assert listing["environments"] == [
+    assert [entry for entry in listing["environments"] if entry["name"] != "local"] == [
         {
             "name": "acme-dev",
             "production": False,
@@ -39,7 +39,37 @@ def test_list_reports_an_environment_and_the_products_naming_it(
 def test_list_without_an_environments_home_lists_none(run_cli, sdlc_home):
     listing = environments(run_cli)
 
-    assert listing == {"home": str(sdlc_home / ".environments"), "environments": []}
+    assert listing == {
+        "home": str(sdlc_home / ".environments"),
+        "environments": [local_entry(sdlc_home)],
+    }
+
+
+def local_entry(sdlc_home, **overrides):
+    return {
+        "name": "local",
+        "production": False,
+        "connections": [],
+        "keywords": [],
+        "instructions": False,
+        "directory": str(sdlc_home / ".environments" / "local"),
+        "products": [],
+        **overrides,
+    }
+
+
+def test_local_lists_its_members_and_instructions_when_it_has_a_directory(
+    run_cli, write_environment, sdlc_home
+):
+    write_environment(
+        "local", {"connections": ["acme-local-api"]}, instructions="- Run `make up`.\n"
+    )
+
+    listing = environments(run_cli)
+
+    assert listing["environments"] == [
+        local_entry(sdlc_home, connections=["acme-local-api"], instructions=True)
+    ]
 
 
 def checked(run_cli):
@@ -168,4 +198,31 @@ def test_check_reports_a_product_naming_a_missing_environment(
             "ok": True,
             "problems": [],
         },
+    ]
+
+
+@pytest.mark.parametrize(
+    "descriptor",
+    [None, {"connections": []}, {"production": False}],
+    ids=["instructions only", "no production", "not production"],
+)
+def test_check_passes_a_local_directory_that_is_not_production(
+    run_cli, write_environment, descriptor
+):
+    write_environment("local", descriptor, instructions="- Run `make up`.\n")
+
+    result, reports = checked(run_cli)
+
+    assert result.code == 0, result.out
+    assert reports["local"]["problems"] == []
+
+
+def test_check_names_a_local_environment_marked_production(run_cli, write_environment):
+    write_environment("local", {"production": True})
+
+    result, reports = checked(run_cli)
+
+    assert result.code == 1
+    assert reports["local"]["problems"] == [
+        "'local' is reserved for this machine and is never production"
     ]

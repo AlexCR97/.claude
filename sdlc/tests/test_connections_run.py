@@ -408,3 +408,32 @@ def test_a_public_key_that_looks_like_a_secret_is_refused_because_it_would_not_b
     assert result.code == 1
     assert "connection check" in result.err
     assert not ran.exists()
+
+
+@pytest.mark.parametrize(
+    "named", [None, {"surface": "gone"}], ids=["no surface", "unknown surface"]
+)
+@pytest.mark.parametrize("dry_run", [False, True], ids=["run", "dry run"])
+def test_a_connection_without_its_surface_is_refused_naming_connect(
+    run_cli, write_profile, tmp_path, named, dry_run
+):
+    ran = tmp_path / "ran.txt"
+    write_profile("qa", "TOKEN=abc123456\n", kind=None, extra=named)
+    options = ["--dry-run"] if dry_run else []
+
+    result = run_cli(
+        "connection",
+        "run",
+        *options,
+        "qa",
+        "--",
+        PYTHON,
+        "-c",
+        "open(__import__('sys').argv[1], 'w')",
+        str(ran),
+    )
+
+    assert result.code == 1
+    assert "has no surface" in result.err
+    assert "/sdlc:connect" in result.err
+    assert not ran.exists()

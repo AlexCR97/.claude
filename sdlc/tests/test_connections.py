@@ -147,13 +147,40 @@ def test_a_connection_needs_no_secrets_file(run_cli, write_profile):
     assert report["keys"] == []
 
 
-def test_check_names_a_missing_kind(run_cli, write_profile):
+def test_check_names_a_connection_that_names_no_surface(run_cli, write_profile):
     write_profile("qa", "TOKEN=abc123456\n", kind=None)
 
     result = run_cli("connection", "check")
 
     assert result.code == 1
-    assert any("kind" in problem for problem in problems_of(result))
+    assert problems_of(result) == [
+        "surface is missing from qa/connection.json: name the surface it reaches"
+    ]
+
+
+def test_check_names_a_surface_that_does_not_exist(run_cli, write_profile):
+    write_profile("qa", "TOKEN=abc123456\n", kind=None, extra={"surface": "billing"})
+
+    result = run_cli("connection", "check")
+
+    assert result.code == 1
+    assert problems_of(result) == ["surface 'billing' does not exist"]
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [("kind", "rest"), ("specs", ["https://docs.example.com/openapi.json"])],
+)
+def test_check_names_a_surface_key_left_on_a_connection(
+    run_cli, write_profile, key, value
+):
+    write_profile("qa", "TOKEN=abc123456\n", extra={key: value})
+
+    result = run_cli("connection", "check")
+
+    assert result.code == 1
+    [problem] = problems_of(result)
+    assert problem.startswith(f"'{key}' is not a connection.json key")
 
 
 def test_check_names_a_descriptor_key_it_does_not_know(run_cli, write_profile):
@@ -476,62 +503,6 @@ def test_check_names_a_directory_whose_name_is_not_a_profile_name(
     assert "profile name" in problems_of(result, "Not Valid")[0]
 
 
-def test_check_accepts_specs_as_urls_and_paths(run_cli, write_profile, tmp_path):
-    absolute = tmp_path / "openapi.json"
-    absolute.write_text("{}", encoding="utf-8")
-    directory = write_profile(
-        "qa",
-        specs=[
-            "https://docs.example.com/openapi.json",
-            str(absolute),
-            "auth-openapi.json",
-        ],
-    )
-    (directory / "auth-openapi.json").write_text("{}", encoding="utf-8")
-
-    result = run_cli("connection", "check")
-
-    assert result.code == 0, result.err
-    report = result.json["profiles"][0]
-    assert report["problems"] == []
-    assert report["warnings"] == []
-
-
-@pytest.mark.parametrize("missing", ["~/no-such-dir-sdlc/api.yaml", "specs/api.yaml"])
-def test_check_warns_about_a_local_spec_that_does_not_exist_here(
-    run_cli, write_profile, tmp_path, missing
-):
-    write_profile("qa", specs=[str(tmp_path / "missing" / "openapi.json"), missing])
-
-    result = run_cli("connection", "check")
-
-    assert result.code == 0, result.err
-    report = result.json["profiles"][0]
-    assert report["problems"] == []
-    assert len(report["warnings"]) == 2
-    assert all("spec" in warning for warning in report["warnings"])
-
-
-@pytest.mark.parametrize(
-    "specs",
-    [
-        ["http://docs.example.com/openapi.json"],
-        "https://docs.example.com/openapi.json",
-        [""],
-    ],
-)
-def test_check_names_specs_that_are_not_https_urls_or_paths(
-    run_cli, write_profile, specs
-):
-    write_profile("qa", specs=specs)
-
-    result = run_cli("connection", "check")
-
-    assert result.code == 1
-    [problem] = problems_of(result)
-    assert "spec" in problem
-
-
 def test_the_connections_home_never_reaches_an_export_or_a_namespace_listing(
     run_cli, write_profile, write_config, make_ticket, tmp_path: Path
 ):
@@ -567,3 +538,33 @@ def test_check_warns_about_a_short_connection_string_key_too(run_cli, write_prof
     assert result.code == 0, result.err
     [warning] = result.json["profiles"][0]["warnings"]
     assert "CONNECTION_STRING" in warning
+
+
+def test_list_names_the_surface_and_matches_the_keywords_of_all_three_layers(
+    run_cli, write_profile, write_surface, write_environment
+):
+    write_surface("billing-api", {"kind": "rest", "keywords": ["invoices", "billing"]})
+    write_environment(
+        "acme-qa", {"production": False, "connections": ["qa"], "keywords": ["acme qa"]}
+    )
+    write_profile("qa", surface="billing-api", keywords=["billing", "ledger"])
+
+    result = run_cli("connection", "list")
+
+    [entry] = result.json["connections"]
+    assert entry["surface"] == "billing-api"
+    assert entry["kind"] == "rest"
+    assert entry["keywords"] == ["billing", "ledger", "invoices", "acme qa"]
+
+
+def test_list_shows_no_kind_and_only_its_own_keywords_for_a_missing_surface(
+    run_cli, write_profile
+):
+    write_profile("qa", kind=None, extra={"surface": "gone"}, keywords=["billing"])
+
+    result = run_cli("connection", "list")
+
+    [entry] = result.json["connections"]
+    assert entry["surface"] == "gone"
+    assert entry["kind"] is None
+    assert entry["keywords"] == ["billing"]

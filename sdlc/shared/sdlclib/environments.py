@@ -7,6 +7,9 @@ is prose the model reads to act there as a real user or consumer would.
 `proofs/` holds the proofs made there without a ticket. A product names the
 environments it deploys to in its `environments`, so one environment serves
 every product that names it.
+
+`local`, this machine, always exists and is never production; its directory is
+optional and adds members and instructions.
 """
 
 import json
@@ -20,6 +23,7 @@ from . import layout, paths
 DESCRIPTOR_FILE = "environment.json"
 INSTRUCTIONS_FILE = "instructions.md"
 DESCRIPTOR_KEYS = frozenset({"production", "connections", "keywords"})
+LOCAL = "local"
 
 
 @dataclass
@@ -55,8 +59,11 @@ def load_environment(name: str) -> Environment:
             "(lowercase letters, digits, '.', '_' and '-')"
         )
     descriptor = directory / DESCRIPTOR_FILE
+    if name == LOCAL:
+        environment.production = False
     if not descriptor.is_file():
-        problems.append(f"{name}/{DESCRIPTOR_FILE} is missing")
+        if name != LOCAL:
+            problems.append(f"{name}/{DESCRIPTOR_FILE} is missing")
         return environment
     try:
         data = json.loads(descriptor.read_text(encoding="utf-8-sig"))
@@ -73,7 +80,12 @@ def load_environment(name: str) -> Environment:
                 f"'{key}' is not an environment key ({', '.join(sorted(DESCRIPTOR_KEYS))})"
             )
     # Production gates deploys and proofs, so it is stated, never guessed from the name.
-    if isinstance(data.get("production"), bool):
+    if name == LOCAL:
+        if data.get("production", False) is not False:
+            problems.append(
+                f"'{LOCAL}' is reserved for this machine and is never production"
+            )
+    elif isinstance(data.get("production"), bool):
         environment.production = data["production"]
     else:
         problems.append("'production' is required, a boolean")
@@ -121,7 +133,7 @@ def naming_products(config: configuration.Config) -> dict[str, list[str]]:
 def list_environments() -> Mapping[str, object]:
     products = naming_products(configuration.load())
     entries = []
-    for name in environment_directories():
+    for name in sorted({*environment_directories(), LOCAL}):
         if not layout.is_profile_name(name):
             continue
         environment = load_environment(name)
