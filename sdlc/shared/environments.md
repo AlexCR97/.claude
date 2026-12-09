@@ -1,6 +1,6 @@
 # Environments
 
-The format of an environment, the place a product's work is deployed and runs live, and how it ties connections and products together. `/sdlc:connect` sets one up, `/sdlc:deploy` deploys to one, `/sdlc:prove-setup` makes one provable, and the `environment` verb of `sdlc.py` lists and checks them ([ADR 0014](../docs/adr/0014-environments-are-first-class.md)). Terms are in [`GLOSSARY.md`](../GLOSSARY.md).
+The format of an environment, the place a product's work is deployed and runs live, and how it ties connections and products together. `/sdlc:connect` sets one up, `/sdlc:deploy` deploys to one, `/sdlc:prove-setup` makes one provable, and the `environment` verb of `sdlc.py` lists and checks them ([ADR 0015](../docs/adr/0015-environments-are-first-class.md)). Terms are in [`GLOSSARY.md`](../GLOSSARY.md).
 
 ## What an environment is
 

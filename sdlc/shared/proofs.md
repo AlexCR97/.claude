@@ -48,7 +48,7 @@ Two kinds of claim follow their own ladders:
 
 ## Proof plans
 
-A proof that writes runs only under a **proof plan** the user approved ([ADR 0012](../docs/adr/0012-proof-plans-approve-a-proofs-writes.md)). Reads need none: they follow the connection gates alone.
+A proof that writes runs only under a **proof plan** the user approved ([ADR 0013](../docs/adr/0013-proof-plans-approve-a-proofs-writes.md)). Reads need none: they follow the connection gates alone.
 
 The plan is shown once, before the first write, with one block per claim that writes:
 

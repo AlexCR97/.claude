@@ -44,7 +44,7 @@ Decide each run, from the installed skills and what the repository holds, and sa
 
 ## Proving it landed
 
-The evidence that a deployment landed says the new code is running, not that it works. Once it has landed, when the environment has member connections (`environment list`), offer once to run `/sdlc:prove <reference> --env <environment>`, naming the plan's Proof steps for this environment when it has any. With no members, or no `instructions.md`, say in one line that `/sdlc:prove-setup <environment>` would make it provable. Never prove unasked here; under `ship`, offer nothing: the ship run proves after this skill returns ([ADR 0013](../../docs/adr/0013-a-ship-run-proves-after-deploying.md)).
+The evidence that a deployment landed says the new code is running, not that it works. Once it has landed, when the environment has member connections (`environment list`), offer once to run `/sdlc:prove <reference> --env <environment>`, naming the plan's Proof steps for this environment when it has any. With no members, or no `instructions.md`, say in one line that `/sdlc:prove-setup <environment>` would make it provable. Never prove unasked here; under `ship`, offer nothing: the ship run proves after this skill returns ([ADR 0014](../../docs/adr/0014-a-ship-run-proves-after-deploying.md)).
 
 ## Report
 

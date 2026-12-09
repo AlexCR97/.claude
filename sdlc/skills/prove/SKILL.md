@@ -18,7 +18,7 @@ Prove what `$ARGUMENTS` names: turn it into claims and settle each one with the 
   Absent: the ticket this session has been working on, else ask what to prove. A ticket reference followed by quoted claims, as `implement` and a ship run pass a plan's Proof steps, proves only those claims of the ticket.
 - **`--env <environment>`**: the environment to prove in, matched case-insensitively against the names in `config.environments` in `resolve` for a ticket's product, or against `environment list` for a target with no product; or `local` for this machine only. Absent: the environment chosen in step 3.
 - **`--tier <T0-T5>`**: the lowest tier the user accepts. A claim that cannot reach it is not checked lower: it is reported unproven, with what it would need.
-- **`ship`**: the [ship flag](../../shared/conventions.md#ship-runs), never part of the target. Under it the claim list and the environment are decisions, not questions, and only connections the invocation or the ticket names, or the members of the environment, are used ([ADR 0013](../../docs/adr/0013-a-ship-run-proves-after-deploying.md)).
+- **`ship`**: the [ship flag](../../shared/conventions.md#ship-runs), never part of the target. Under it the claim list and the environment are decisions, not questions, and only connections the invocation or the ticket names, or the members of the environment, are used ([ADR 0014](../../docs/adr/0014-a-ship-run-proves-after-deploying.md)).
 
 ## Steps
 
