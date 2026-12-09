@@ -6,9 +6,9 @@ argument-hint: "<ticket reference | spec file | \"text or idea\"> [pr | <environ
 
 # Ship
 
-Run the work `$ARGUMENTS` names through the whole cycle in one go: intake, plan, then per phase implement, document, commit and checkpoint, a pull request, and a deployment when the end point is an environment. Ship is a sequencer: each step is another sdlc skill doing its own work by its own rules, and ship decides only the order, when to stop, and when to wait. Invoking it is the developer's approval for what [ADR 0008](../../docs/adr/0008-a-ship-run-may-commit-push-and-open-pull-requests.md) allows: one commit per phase on the ticket's own branch, pushing that branch, opening its pull request and marking it ready, and deploying to the end point when that environment is not production. Nothing else.
+Run the work `$ARGUMENTS` names through the whole cycle in one go: intake, plan, then per phase implement, document, commit and checkpoint, a code review, a pull request, and a deployment when the end point is an environment. Ship is a sequencer: each step is another sdlc skill doing its own work by its own rules, and ship decides only the order, when to stop, and when to wait. Invoking it is the developer's approval for what [ADR 0008](../../docs/adr/0008-a-ship-run-may-commit-push-and-open-pull-requests.md) allows: one commit per phase on the ticket's own branch, and one more for the review's fixes ([ADR 0012](../../docs/adr/0012-mattpocock-skills-is-a-recommended-companion.md)), pushing that branch, opening its pull request and marking it ready, and deploying to the end point when that environment is not production. Nothing else.
 
-Run scripts as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). The flag, what it waives, decisions, the hard stops, the waits and the questions that stop a skill are [Ship runs](../../shared/conventions.md#ship-runs); branch rules are `${CLAUDE_PLUGIN_ROOT}/shared/guard.md`; terms mean what `${CLAUDE_PLUGIN_ROOT}/GLOSSARY.md` says.
+Run scripts as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). The flag, what it waives, decisions, the hard stops, the waits and the questions that stop a skill are [Ship runs](../../shared/conventions.md#ship-runs); branch rules are `${CLAUDE_PLUGIN_ROOT}/shared/guard.md`; terms mean what `${CLAUDE_PLUGIN_ROOT}/GLOSSARY.md` says. The companion skill the review runs, and what happens without it, are in `${CLAUDE_PLUGIN_ROOT}/shared/companions.md`.
 
 ## Inputs
 
@@ -38,9 +38,13 @@ Invoke each sdlc skill with the Skill tool (`sdlc:intake`, `sdlc:plan` and so on
    4. After the first phase that committed anything: `/sdlc:pr <ref> ship`, which opens the pull request as a draft.
 
    A `Human Review` phase is the developer's: the run ends before it as Failure says, with the review it waits for as the failure, and the step left as it is.
-6. **Mark it ready.** `/sdlc:pr <ref> ready ship`: the body rewritten from the net change, with the run's decisions about the code, and the pull request marked ready. A run that committed nothing (a spike writes only under `artifacts/`) has no pull request: say where its finding is.
-7. **Deploy**, when the end point is an environment: `/sdlc:deploy <environment> <ref> ship`. A production environment, or a merge into a protected branch that the deployment needs, is a hard stop, and a manual step or a user-only delegate is a wait: each waits as Waiting says.
-8. **Checkpoint the end.** `/sdlc:checkpoint <ref> ship`, so the journal holds how the run ended. When `deploy` made decisions and the pull request is still open, run `/sdlc:pr <ref> ship` once more, so its body lists any about the code.
+6. **Review**, when a phase committed anything: run the companion's code review, as `companions.md` names it, on the ticket branch against its target, with the ticket's mirror and `plan.md` as the spec. Without the companion, or when the review cannot run, skip this step, say so, and go on: neither is a failure.
+   1. **One fix round.** Fix the findings the evidence supports, in the ticket's worktrees only: the one piece of code work ship does itself. Then build and test the projects the fixes touched, as `implement` does after a phase. Still failing after one fix is Failure, with the fixes left uncommitted and named in the failure.
+   2. **Commit the fixes** with `/sdlc:commit <ref> ship`, as the session's changes: their own commit per repository, pushed. No fix made: nothing to commit.
+   3. **Record what is left.** Each finding not fixed, and why, is said in chat as a decision, so `checkpoint` carries it into the journal, and is gathered into one note for the next step.
+7. **Mark it ready.** `/sdlc:pr <ref> ready ship`, with the review's remaining findings as its note when there are any: the body rewritten from the net change, with the run's decisions about the code, and the pull request marked ready. A run that committed nothing (a spike writes only under `artifacts/`) has no pull request: say where its finding is.
+8. **Deploy**, when the end point is an environment: `/sdlc:deploy <environment> <ref> ship`. A production environment, or a merge into a protected branch that the deployment needs, is a hard stop, and a manual step or a user-only delegate is a wait: each waits as Waiting says.
+9. **Checkpoint the end.** `/sdlc:checkpoint <ref> ship`, so the journal holds how the run ended. When `deploy` made decisions and the pull request is still open, run `/sdlc:pr <ref> ship` once more, so its body lists any about the code.
 
 ## Failure
 
@@ -56,6 +60,7 @@ A phase still failing after one fix attempt, or a skill that stopped, ends the r
 
 - The ticket, the end point, and where the run ended: reached, or the phase, step and failure or hard stop it ended at.
 - Per phase: its status, and each commit's short SHA and repository.
+- The review: the companion skill run, the findings fixed and the fix commit's short SHA, and those left; or that it was skipped and why.
 - The pull request: URL, and draft or ready.
 - The deployment: the environment, whether it is production, and the evidence it landed; or that it was not reached.
 - Every decision the run made, and that the journal holds them all and the pull request body the ones about the code.
@@ -63,8 +68,8 @@ A phase still failing after one fix attempt, or a skill that stopped, ends the r
 
 ## Invariants
 
-- Ship does no work of its own on code, git or the ticket: every edit, commit, push, pull request, deployment and journal entry comes from the sdlc skill that owns it, run with `ship`.
-- One ticket per run, on one ticket branch per repository, with one commit per phase per repository it changed.
+- Ship does no work of its own on code, git or the ticket: every edit, commit, push, pull request, deployment and journal entry comes from the sdlc skill that owns it, run with `ship`. The review's one fix round is the only exception, and its commit still comes from `/sdlc:commit`.
+- One ticket per run, on one ticket branch per repository, with one commit per phase per repository it changed, and at most one for the review's fixes.
 - Never writes to a protected branch: the guard's refusals hold unchanged under `ship`, and a refusal ends the run.
 - Never changes the upstream ticket's state: no closing, reopening, relabelling, reassigning or editing it. `checkpoint`'s journal comments are all the run posts on it.
 - Nothing merges into a protected branch and nothing reaches a production environment without an explicit yes given at that hard stop.
