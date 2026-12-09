@@ -1,6 +1,6 @@
 # Web UI
 
-The method for proving a claim at T5 through a web application's pages, signed in as the environment's proof identity, through a `browser` connection. The kind's rules, sign-in included, are [`browser.md`](../../../shared/connections/browser.md); the policy is [`connections.md`](../../../shared/connections.md).
+The method for proving a claim at T5 through a web application's pages, signed in as the environment's proof identity, through a connection to a `web` surface. The kind's rules, sign-in included, are [`web.md`](../../../shared/connections/web.md); the policy is [`connections.md`](../../../shared/connections.md).
 
 ## Driving the flow
 

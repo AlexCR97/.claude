@@ -22,14 +22,14 @@ A **tier** is how close a proof's evidence came to what a real user or consumer 
 
 | Tier   | Evidence                                                                                                                                                                                                                                     |
 | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **T5** | Triggered through the system's real entry point, and observed where its real consumer reads the result: a page in a browser, a live API called as its client would, an asynchronous operation (a job, a workflow run, a sync, a build) started by its own trigger and its output read at the destination. |
-| **T4** | The live system observed from inside: its database, its logs, its traces or its monitoring.                                                                                                                                                  |
+| **T5** | Triggered through the claim's entry-point surface as its real user or operator would, and observed on its consumer surface, where its real consumer reads the result: a page in a browser, a live API called as its client would, an asynchronous operation (a job, a workflow run, a sync, a build) started by its own trigger and its output read at the destination. |
+| **T4** | The live system observed from inside, through a surface other than the claim's consumer: its database, its logs, its traces or its monitoring.                                                                                               |
 | **T3** | Integration or end-to-end tests against real dependencies, run locally: the app launched, containers for its database or queue.                                                                                                              |
 | **T2** | Unit tests.                                                                                                                                                                                                                                  |
 | **T1** | Static checks: a build, a type check, reading the code.                                                                                                                                                                                      |
 | **T0** | Research: documentation or a source that describes the behaviour.                                                                                                                                                                            |
 
-A browser is only the most common entry point. A backend asynchronous operation's entry point is whatever starts it (a scheduler, a workflow engine, an operator's command), and its consumer reads what it wrote. Reading that destination through the database instead of as the consumer would is T4.
+Entry point and consumer are roles a surface plays for one claim ([`surfaces.md`](surfaces.md#roles)), and each is reached through the connection to that surface in the proof's environment; one surface may be both. A web application is only the most common entry point. A backend asynchronous operation's entry point is the surface that starts it (a scheduler, a workflow engine, an operator's command), and its consumer surface is where it wrote. Reading that destination through another surface, such as the database instead of as the consumer would, is T4.
 
 Two kinds of claim follow their own ladders:
 
@@ -55,7 +55,7 @@ A proof that writes runs only under a **proof plan** the user approved ([ADR 001
 The plan is shown once, before the first write, with one block per claim that writes:
 
 - **Environment**, and whether it is production.
-- **Connection** and **proof identity**: the profile, and whose credential acts.
+- **Surfaces**, **connections** and **proof identity**: the entry-point and consumer surfaces, the connection that reaches each in this environment, and whose credential acts.
 - **Steps**: the calls or the pages, in order, in a few words each.
 - **Writes**: every record created, changed or deleted, and every message, email, notification or webhook a step triggers. A write whose extent the proof cannot know beforehand (an asynchronous operation that deletes whatever is stale) names its bound.
 - **Cleanup**: the steps that undo each write, or what stays behind.

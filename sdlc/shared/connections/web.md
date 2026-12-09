@@ -1,6 +1,6 @@
-# Browser connection
+# Web connection
 
-Instructions for a connection of kind `browser`: a web application reached the way its users reach it, through pages, signed in as a **proof identity**. Everything in [`generic.md`](generic.md) applies; this adds what is particular to a browser. The policy is [`../connections.md`](../connections.md).
+Instructions for a connection to a surface of kind `web`: a web application reached the way its users reach it, through pages, signed in as a **proof identity**. Everything in [`generic.md`](generic.md) applies; this adds what is particular to a web application. The policy is [`../connections.md`](../connections.md).
 
 ## The connection
 
@@ -11,7 +11,7 @@ The descriptor's `public` object holds `BASE_URL`, the application's root (`http
 | Username and password | `LOGIN_USER`, `LOGIN_PASSWORD` | A form sign-in with no second factor, which a script can complete.                                                                                                                           |
 | Stored session        | `STORAGE_STATE`                | The path of a Playwright storage-state file holding a signed-in session, for a sign-in a script cannot complete (SSO, MFA). It expires: when it does, the user signs in again to refresh it. |
 
-The names avoid `USER` and `USERNAME`, which are already environment variables. The connection's `instructions.md` holds what sign-in needs that the page does not show (the button that starts SSO, a tenant to pick, how long a session lasts) and the selectors that proved stable.
+The names avoid `USER` and `USERNAME`, which are already environment variables. The surface's `instructions.md` holds what sign-in needs that the page does not show (the button that starts SSO, a tenant to pick, how long a session lasts) and the selectors that proved stable; the connection's holds what differs in its environment, such as a tenant only that environment has.
 
 ## Signing in by script
 

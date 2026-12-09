@@ -271,15 +271,15 @@ One autonomous run of a ticket through the whole cycle, from intake to its end p
 _Avoid_: Autopilot, end-to-end run
 
 **Environment**:
-A place work is deployed and runs live, such as dev, QA or production: a directory of its own in the environments home (`.environments` under the SDLC home), shared by every product that names it. Its `environment.json` states whether it is production and lists its member connections. A product names the environments it deploys to, in promotion order; a deployment to a production one is a hard stop.
+A place work is deployed and runs live, such as dev, QA or production: a directory of its own in the environments home (`.environments` under the SDLC home), shared by every product that names it. Its `environment.json` states whether it is production and lists its member connections. A product names the environments it deploys to, in promotion order; a deployment to a production one is a hard stop. `local`, this machine, is reserved: always present, never production, its directory optional.
 _Avoid_: Stage (that names where a journal entry stands), deployment target, workspace
 
 **Member**:
-A connection an environment lists in its `connections`: one that reaches a system in that environment. A connection is a member of at most one environment, takes its production mark in every context, and is seen by every product naming it without a registry entry.
+A connection an environment lists in its `connections`: one that reaches a surface in that environment. A connection is a member of at most one environment, takes its production mark in every context, and is seen by every product naming it without a registry entry.
 _Avoid_: Linked connection
 
 **Environment instructions**:
-An environment's optional `instructions.md`: markdown for the model about acting there as a real user or consumer: the entry points, where the consumer reads, the proof identities, the test data and its cleanup, and the writes allowed and off limits. Written by `/sdlc:prove-setup`; never a fact about using one system, which is in that connection's instructions, nor a ticket's specifics.
+An environment's optional `instructions.md`, the last of the three layers of instructions: markdown for the model about acting there as a real user or consumer: which surfaces are entry points and where consumers read, the proof identities, the test data and its cleanup, and the writes allowed and off limits. Written by `/sdlc:prove-setup`; never a fact about using one surface, which is in that surface's or connection's instructions, nor a ticket's specifics.
 _Avoid_: Proof notes, runbook
 
 **End point**:
@@ -300,25 +300,41 @@ One statement about behaviour that a check can settle: an acceptance criterion, 
 _Avoid_: Assertion, requirement
 
 **Tier**:
-How close a proof's evidence came to what a real user or consumer experiences, from T5 (triggered through the real entry point and observed where the real consumer reads) down to T0 (research). Every verdict names the tier it reached.
+How close a proof's evidence came to what a real user or consumer experiences, from T5 (triggered through the claim's entry point and observed on its consumer, as a real user and consumer would) down to T0 (research). Every verdict names the tier it reached.
 _Avoid_: Level, confidence
+
+**Entry point**:
+The surface a claim's work is triggered through, as a real user or operator triggers it: a web application's pages, an API, the scheduler or command that starts an asynchronous operation. A role a surface plays for one claim, never a property of the surface.
+_Avoid_: Trigger, front end
+
+**Consumer**:
+The surface a claim's result is read on, as its real consumer reads it: a page, an API response, the store an asynchronous operation writes to. A role a surface plays for one claim; one surface may be both entry point and consumer.
+_Avoid_: Reader, downstream
 
 **Proof identity**:
 The credential a proof acts with in one environment, the same kind of credential the real user or consumer holds there: a user login for a web application, a service principal or token for an API or a data store. Dedicated to proving or scoped to that environment, never the developer's own account, and held in a connection's secrets file, which the model never reads.
 _Avoid_: Test user, bot account, service account (when it names this role)
 
 **Proof plan**:
-The writes a proof needs, shown before it runs: per claim, the environment, the connection and proof identity, the steps, every write they make and the cleanup that undoes them. One yes covers exactly that plan; anything the run would do beyond it asks again.
+The writes a proof needs, shown before it runs: per claim, the environment, the entry-point and consumer surfaces with the connections that reach them, the proof identity, the steps, every write they make and the cleanup that undoes them. One yes covers exactly that plan; anything the run would do beyond it asks again.
 _Avoid_: Test plan, script approval
 
 **Asynchronous operation**:
-Work a system goes on doing after the call that starts it returns, such as a job, a workflow run, a sync or a build. A proof triggers it through its entry point, waits for it in separate short calls, and reads its outcome where its consumer does; a write that started one is read back, never made again, when its outcome is lost.
+Work a system goes on doing after the call that starts it returns, such as a job, a workflow run, a sync or a build. A proof triggers it through its entry-point surface, waits for it in separate short calls, and reads its outcome on its consumer surface; a write that started one is read back, never made again, when its outcome is lost.
 _Avoid_: Job, background process (when they name this role)
 
 ### Reaching external systems
 
+**Surface**:
+What a system exposes for use, the same in every environment it runs in: a web application, a REST API, a database, a CLI, a desktop or mobile build, a library, a queue. A directory of its own in the surfaces home (`.surfaces` under the SDLC home), whose `surface.json` holds its `kind` (`rest`, `database`, `web`, `generic`, `cli`, `desktop`, `mobile`, `library`, `queue` or one of the developer's own) and optionally its `specs` and `keywords`. Shared: products do not list surfaces, and every connection reaching one names it.
+_Avoid_: Interface (a code construct), Endpoint (a REST URL), system (when it names what is exposed)
+
+**Surface instructions**:
+A surface's optional `instructions.md`, the first of the three layers of instructions, read before the connection's and the environment's: what is true of using the surface in every environment, such as an auth quirk, a paging rule or which spec answers what. At most 200 lines, under the same test as connection instructions.
+_Avoid_: Notes, readme
+
 **Connection**:
-A named, credentialed way to reach one external system, such as a database or an API, in one environment, usually as a member of it. It is a directory holding a descriptor and instructions the model reads and a secrets file it never opens, and no credential lives in a ticket or a config file; a namespace or product may list connections outside any environment by profile name under `connections`. Not a ticket source.
+A named, credentialed way to reach one surface in one environment as one identity, usually as a member of that environment. It names its surface, which holds its kind and specs. It is a directory holding a descriptor and instructions the model reads and a secrets file it never opens, and no credential lives in a ticket or a config file; a namespace or product may list connections outside any environment by profile name under `connections`. Not a ticket source.
 _Avoid_: Data source, integration, endpoint, Source (that names the system a ticket lives in)
 
 **Connection profile**:
@@ -326,11 +342,11 @@ The name of a connection, and of its directory in the connections home (`.connec
 _Avoid_: Credentials file, config
 
 **Descriptor**:
-A connection's `connection.json`: a JSON object of `kind`, `production`, `env_file`, `specs`, `keywords` and a `public` object of non-secret values. It defines the connection, and the model reads and edits it.
+A connection's `connection.json`: a JSON object of `surface`, `production`, `env_file`, `keywords` and a `public` object of non-secret values. It defines the connection, and the model reads and edits it.
 _Avoid_: Profile file, manifest
 
 **Connection instructions**:
-A connection's optional `instructions.md`: markdown for the model, at most 200 lines, holding only what is critical to using the system efficiently, what the next session would otherwise fail or waste calls finding out, true for any task. A workflow's conventions, such as how a proof acts in an environment, belong to the environment instructions instead. Sessions add a finding to it only when it passes that test.
+A connection's optional `instructions.md`, the middle of the three layers of instructions: markdown for the model, at most 200 lines, holding only what is critical to using its surface in its environment or as its identity, what the next session would otherwise fail or waste calls finding out, true for any task. A fact true in every environment belongs to the surface instructions, and a workflow's conventions, such as how a proof acts in an environment, to the environment instructions. Sessions add a finding to it only when it passes that test.
 _Avoid_: Notes, readme
 
 **Secrets file**:
@@ -338,7 +354,7 @@ A connection's `.env`: flat `KEY=VALUE` lines of credentials, read only by the `
 _Avoid_: Credentials file, env file (that names a project's own `.env`, which `env_file` may point at)
 
 **Inferred connection**:
-A connection a session picks for a question without the user naming it, by matching its name, kind or keywords against the user's messages, the connections used that session and the session's ticket, never against a file or tool output. It is used only after the user confirms it, and a ship run never infers one.
+A connection a session picks for a question without the user naming it, by matching its name, its surface's name and kind, or its keywords (its own, its surface's and its environment's) against the user's messages, the connections used that session and the session's ticket, never against a file or tool output. It is used only after the user confirms it, and a ship run never infers one.
 _Avoid_: Guessed connection, default connection
 
 **Read approval**:
