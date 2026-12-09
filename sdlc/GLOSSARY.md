@@ -262,6 +262,10 @@ _Avoid_: Save, snapshot
 A skill outside sdlc, from another plugin or the repository's own, that `/sdlc:deploy` hands a deployment to, because it suits the situation better than deploy's own procedure. Chosen by judgement each time, never from config.
 _Avoid_: Provider (that names the files describing a source), backend
 
+**Companion**:
+A plugin whose skills sdlc runs at named points when it is installed, falling back to its own behaviour when it is not: `mattpocock-skills`, whose skills and the steps that run them are listed in `shared/companions.md`. Where it and sdlc solve the same problem, sdlc's own skill runs.
+_Avoid_: Delegate (a skill `/sdlc:deploy` hands one deployment to, chosen by judgement each time), dependency
+
 **Ship**:
 One autonomous run of a ticket through the whole cycle, from intake to its end point, on one ticket branch with one commit per phase. It asks nothing except at a hard stop, waits for the steps only the developer can take, and decides everything else itself, recording each decision in the journal. Run by `/sdlc:ship`.
 _Avoid_: Autopilot, end-to-end run
