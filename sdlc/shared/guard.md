@@ -17,7 +17,7 @@ The default branch is what `origin/HEAD` names. Where that is unset, the guard i
 
 On any other branch every operation is allowed, but commit and push only when the developer asks. A skill never decides on its own to commit, push or open a pull request.
 
-A ship run is the one exception ([ADR 0008](../docs/adr/0008-a-ship-run-may-commit-push-and-open-pull-requests.md)): invoking `/sdlc:ship` is the developer's approval for one commit per phase on its own ticket branch and one for the review's fixes ([ADR 0012](../docs/adr/0012-mattpocock-skills-is-a-recommended-companion.md)), for pushing that branch, and for opening its pull request and marking it ready. Under it, `implement` creates the ticket branch and worktree below without offering them. The refusals above hold unchanged, and so do the hard stops of [Ship runs](conventions.md#ship-runs).
+A ship run is the one exception ([ADR 0008](../docs/adr/0008-a-ship-run-may-commit-push-and-open-pull-requests.md)): invoking `/sdlc:ship` is the developer's approval for one commit per phase on its own ticket branch, for pushing that branch, and for opening its pull request and marking it ready. Under it, `implement` creates the ticket branch and worktree below without offering them. The refusals above hold unchanged, and so do the hard stops of [Ship runs](conventions.md#ship-runs).
 
 ## Asking the guard
 

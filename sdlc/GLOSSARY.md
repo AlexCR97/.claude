@@ -174,7 +174,7 @@ The smallest unit of a plan: one change to one target, with a status.
 _Avoid_: Task, subtask
 
 **Activity**:
-What a phase does: `TDD`, `Development`, `Testing`, `Design`, `Deployment`, `Documentation` or `Human Review`.
+What a phase does: `TDD`, `Development`, `Testing`, `Design`, `Deployment`, `Documentation`, `Code Review` (planned only for a ship run, see `shared/plan.md`) or `Human Review`.
 _Avoid_: Kind, category
 
 **Step status**:
@@ -267,7 +267,7 @@ A plugin whose skills sdlc runs at named points when it is installed, falling ba
 _Avoid_: Delegate (a skill `/sdlc:deploy` hands one deployment to, chosen by judgement each time), dependency
 
 **Ship**:
-One autonomous run of a ticket through the whole cycle, from intake to its end point, on one ticket branch with one commit per phase, and one for its code review's fixes. It asks nothing except at a hard stop, waits for the steps only the developer can take, and decides everything else itself, recording each decision in the journal. Run by `/sdlc:ship`.
+One autonomous run of a ticket through the whole cycle, from intake to its end point, on one ticket branch with one commit per phase. It asks nothing except at a hard stop, waits for the steps only the developer can take, and decides everything else itself, recording each decision in the journal. Run by `/sdlc:ship`.
 _Avoid_: Autopilot, end-to-end run
 
 **Environment**:

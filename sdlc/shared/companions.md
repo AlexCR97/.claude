@@ -12,11 +12,11 @@ claude plugin install mattpocock-skills@claude-plugins-official
 
 ### Skills sdlc runs
 
-| sdlc step | Companion skill | When | Under ship | Without it |
-| --- | --- | --- | --- | --- |
-| `/sdlc:ship`, before marking the pull request ready | `mattpocock-skills:code-review` | At least one phase committed | Runs; one fix round | Skipped, and the run's report says so |
-| `/sdlc:implement`, a `bug` ticket's reproduce-and-find-the-cause phase | `mattpocock-skills:diagnosing-bugs` | Always on that phase | Runs; the run decides where it would ask, and waits at a step only the user can take | The phase runs as its steps say |
-| `/sdlc:document`, after a change | `mattpocock-skills:domain-modeling` | The change brings a new term or a hard-to-reverse decision, and the repository has a `GLOSSARY.md` or an ADR directory | Skipped; the report lists the terms and decisions | Only the README is updated |
+| sdlc step                                                                   | Companion skill                     | When                                                                                                                   | Under ship                                                                           | Without it                                                      |
+| --------------------------------------------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| `/sdlc:plan` adds a Code Review phase under ship; `/sdlc:implement` runs it | `mattpocock-skills:code-review`     | A ship run's plan has an earlier phase that changes code                                                               | Runs; one round of fixes, the phase's commit                                         | No Code Review phase is planned; one already planned is skipped |
+| `/sdlc:implement`, a `bug` ticket's reproduce-and-find-the-cause phase      | `mattpocock-skills:diagnosing-bugs` | Always on that phase                                                                                                   | Runs; the run decides where it would ask, and waits at a step only the user can take | The phase runs as its steps say                                 |
+| `/sdlc:document`, after a change                                            | `mattpocock-skills:domain-modeling` | The change brings a new term or a hard-to-reverse decision, and the repository has a `GLOSSARY.md` or an ADR directory | Skipped; the report lists the terms and decisions                                    | Only the README is updated                                      |
 
 Each is a skill the model may start. sdlc runs no other companion skill, and none that only the user may type. `/sdlc:deploy` keeps its own offer of `mattpocock-skills:wizard` for a long manual deployment; that offer predates this list and stays as it is.
 
