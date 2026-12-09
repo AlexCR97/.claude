@@ -20,11 +20,12 @@ Bring the README of each project the change touched back in line with the code, 
 
 Edits to the README of each project in scope: the README of the project or repository that changed, inside the worktree the change lives in, so the update lands in the same diff as the code. A change under a project with no README of its own goes to the repository's.
 
-The repository's domain docs, its `GLOSSARY.md` and ADR directory, when the change brings a new term or a hard-to-reverse decision and the repository has either: the companion's domain-modeling skill updates them, as `companions.md` names it. Without the companion, or under `ship`, they are left as they are, and the report lists each term and decision so the developer can record them later with `/domain-modeling`.
+The repository's domain docs, its `GLOSSARY.md` and ADR directory, when the change brings a new term or a hard-to-reverse decision and the repository has either: the companion's domain-modeling skill updates them, as `companions.md` names it. Without the companion, or under `ship`, they are left as they are, and the report lists each term and decision so the developer can record them later with the skill `companions.md` names.
 
 ## How
 
 - Read the changed code, then the README. Decide which sections the change makes wrong or incomplete (a new command, flag, setting, module, requirement or behaviour) and edit only those. Every other line stays byte-identical, including wording, wrapping and heading order you would have written differently.
+- When the change brings a new term or a hard-to-reverse decision and the repository has a `GLOSSARY.md` or an ADR directory, run the companion's domain-modeling skill, as `companions.md` names it, on those terms and decisions only, when it is installed and not under `ship`, as Outputs says. It writes the domain docs; this skill writes the README.
 - A change that nothing in the README covers gets the smallest addition under the section it belongs to; if no section fits, add one and say so.
 - A whole-project pass writes or rewrites the README from the code. The checklist is what a README covers: title, overview, terminology and domain logic where the code has any, architecture and how the parts connect, setup (prerequisites, tools, environment and configuration variables), how to run, debug and test, key or complex code, troubleshooting, references. Include what the project has and skip the rest; a heading with nothing under it does not belong.
 - Read the code for every statement. Where it cannot tell (intent, an external system, a command you could not confirm), ask, or leave it out. Never paraphrase the ticket or plan as fact about the code.

@@ -6,7 +6,7 @@ argument-hint: "<ticket reference | spec file | text or idea> [phases | all] [sh
 
 # Implement
 
-Carry out the phases of the plan of the ticket `$ARGUMENTS` names. Run scripts as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). Formats: `${CLAUDE_PLUGIN_ROOT}/shared/plan.md` (statuses), `${CLAUDE_PLUGIN_ROOT}/shared/types.md` (completion rules) `${CLAUDE_PLUGIN_ROOT}/shared/guard.md` (protected branches, branch and worktree naming) and `${CLAUDE_PLUGIN_ROOT}/shared/companions.md` (the companion skill a bug's diagnosis runs, and what happens without it). Terms mean what `${CLAUDE_PLUGIN_ROOT}/GLOSSARY.md` says.
+Carry out the phases of the plan of the ticket `$ARGUMENTS` names. Run scripts as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). Formats: `${CLAUDE_PLUGIN_ROOT}/shared/plan.md` (statuses), `${CLAUDE_PLUGIN_ROOT}/shared/types.md` (completion rules), `${CLAUDE_PLUGIN_ROOT}/shared/guard.md` (protected branches, branch and worktree naming) and `${CLAUDE_PLUGIN_ROOT}/shared/companions.md` (the companion skill a bug's diagnosis runs, and what happens without it). Terms mean what `${CLAUDE_PLUGIN_ROOT}/GLOSSARY.md` says.
 
 ## Inputs
 

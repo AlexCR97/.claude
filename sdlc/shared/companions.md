@@ -15,14 +15,14 @@ claude plugin install mattpocock-skills@claude-plugins-official
 | sdlc step | Companion skill | When | Under ship | Without it |
 | --- | --- | --- | --- | --- |
 | `/sdlc:ship`, before marking the pull request ready | `mattpocock-skills:code-review` | At least one phase committed | Runs; one fix round | Skipped, and the run's report says so |
-| `/sdlc:implement`, a `bug` ticket's reproduce-and-find-the-cause phase | `mattpocock-skills:diagnosing-bugs` | Always on that phase | Runs; waits at a step only the user can take | The phase runs as its steps say |
+| `/sdlc:implement`, a `bug` ticket's reproduce-and-find-the-cause phase | `mattpocock-skills:diagnosing-bugs` | Always on that phase | Runs; the run decides where it would ask, and waits at a step only the user can take | The phase runs as its steps say |
 | `/sdlc:document`, after a change | `mattpocock-skills:domain-modeling` | The change brings a new term or a hard-to-reverse decision, and the repository has a `GLOSSARY.md` or an ADR directory | Skipped; the report lists the terms and decisions | Only the README is updated |
 
-Each is a skill the model may start. sdlc runs no other companion skill, and none that only the user may type.
+Each is a skill the model may start. sdlc runs no other companion skill, and none that only the user may type. `/sdlc:deploy` keeps its own offer of `mattpocock-skills:wizard` for a long manual deployment; that offer predates this list and stays as it is.
 
-### Skills the developer types
+### Skills the developer runs
 
-The README's cycle names these as steps the developer takes; no sdlc skill runs or suggests them: `/grill-me` or `/grill-with-docs` to settle an idea's decisions, `/to-spec` to write it up, `/to-tickets` to split it into GitHub issues, and `/code-review` outside a ship run.
+The README's cycle names these as steps the developer takes; no sdlc skill runs or suggests them: `/grill-me` or `/grill-with-docs` to settle an idea's decisions, `/to-spec` to write it up, `/to-tickets` to split it into GitHub issues, and `/mattpocock-skills:code-review` outside a ship run, which the model may start but whose timing is the developer's call. The qualified name keeps it apart from Claude Code's own `code-review`.
 
 ## Using a companion skill
 

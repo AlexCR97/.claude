@@ -1,12 +1,12 @@
 ---
 name: ship
-description: Ships a ticket through the whole cycle unattended (intake, plan, one commit per phase on a ticket branch, a ready pull request, and optionally a deployment), asking only at hard stops and steps only the user can take. Use only when asked to ship a ticket, spec or idea end to end.
+description: Ships a ticket through the whole cycle unattended (intake, plan, one commit per phase on a ticket branch, a code review, a ready pull request, and optionally a deployment), asking only at hard stops and steps only the user can take. Use only when asked to ship a ticket, spec or idea end to end.
 argument-hint: "<ticket reference | spec file | \"text or idea\"> [pr | <environment>]"
 ---
 
 # Ship
 
-Run the work `$ARGUMENTS` names through the whole cycle in one go: intake, plan, then per phase implement, document, commit and checkpoint, a code review, a pull request, and a deployment when the end point is an environment. Ship is a sequencer: each step is another sdlc skill doing its own work by its own rules, and ship decides only the order, when to stop, and when to wait. Invoking it is the developer's approval for what [ADR 0008](../../docs/adr/0008-a-ship-run-may-commit-push-and-open-pull-requests.md) allows: one commit per phase on the ticket's own branch, and one more for the review's fixes ([ADR 0012](../../docs/adr/0012-mattpocock-skills-is-a-recommended-companion.md)), pushing that branch, opening its pull request and marking it ready, and deploying to the end point when that environment is not production. Nothing else.
+Run the work `$ARGUMENTS` names through the whole cycle in one go: intake, plan, then per phase implement, document, commit and checkpoint, a code review, a pull request, and a deployment when the end point is an environment. Ship is a sequencer: each step is another sdlc skill, or the companion's code review, doing its own work by its own rules, and ship decides only the order, when to stop, and when to wait; the review's one fix round is the only work it does itself. Invoking it is the developer's approval for what [ADR 0008](../../docs/adr/0008-a-ship-run-may-commit-push-and-open-pull-requests.md) allows: one commit per phase on the ticket's own branch, and one more for the review's fixes ([ADR 0012](../../docs/adr/0012-mattpocock-skills-is-a-recommended-companion.md)), pushing that branch, opening its pull request and marking it ready, and deploying to the end point when that environment is not production. Nothing else.
 
 Run scripts as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). The flag, what it waives, decisions, the hard stops, the waits and the questions that stop a skill are [Ship runs](../../shared/conventions.md#ship-runs); branch rules are `${CLAUDE_PLUGIN_ROOT}/shared/guard.md`; terms mean what `${CLAUDE_PLUGIN_ROOT}/GLOSSARY.md` says. The companion skill the review runs, and what happens without it, are in `${CLAUDE_PLUGIN_ROOT}/shared/companions.md`.
 
@@ -48,13 +48,13 @@ Invoke each sdlc skill with the Skill tool (`sdlc:intake`, `sdlc:plan` and so on
 
 ## Failure
 
-A phase still failing after one fix attempt, or a skill that stopped, ends the run:
+A phase still failing after one fix attempt, the review's fix round still failing after one fix, or a skill that stopped, ends the run:
 
-1. **The failing phase stays uncommitted** and its step `Blocked`, with the failure as its note, as `implement` left it. The failed fix is not retried a different way, and no test is changed to pass.
+1. **The failing phase stays uncommitted** and its step `Blocked`, with the failure as its note, as `implement` left it. A failing review fix round leaves its fixes uncommitted and changes no step. The failed fix is not retried a different way, and no test is changed to pass.
 2. **Checkpoint**: `/sdlc:checkpoint <ref> ship`, so the entry records the failure, the `Blocked` step and the next action.
 3. **The earlier phases are pushed**: `commit` pushed each as it committed. When one is not on the remote, that push failing is the failure to report.
-4. **The pull request stays a draft that names the failure**: `/sdlc:pr <ref> ship <note>`, the note naming the phase, the step and the failure, without `ready`. A run that fails on its first phase has no commit and opens none; say so. A pull request already ready, as when `deploy` fails, stays ready: `pr` never moves one back, and the report names the failure.
-5. **Report and end.** Once the developer has cleared the block and its status, `/sdlc:ship <ref> [end point]` again carries on from that phase.
+4. **The pull request stays a draft that names the failure**: `/sdlc:pr <ref> ship <note>`, the note naming the phase and step, or the review, and the failure, without `ready`. A run that fails on its first phase has no commit and opens none; say so. A pull request already ready, as when `deploy` fails, stays ready: `pr` never moves one back, and the report names the failure.
+5. **Report and end.** Once the developer has cleared the block and its status, `/sdlc:ship <ref> [end point]` again carries on from that phase, or from the review when every phase is `Done`.
 
 ## Report
 
