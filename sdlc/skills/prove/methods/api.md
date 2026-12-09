@@ -7,6 +7,7 @@ The method for proving a claim through an HTTP API in a deployed environment: T5
 1. **Use the connection that holds the client's credential**: the proof identity for this environment, never an admin key that sees more than the client does. A proof made with a stronger credential than the consumer holds proves nothing about the consumer.
 2. **Write one script per claim** that makes the calls the client makes, in the client's order, and prints only what settles the claim: the status, the fields the claim names, a count. Run it through `connection run`, as `rest.md` shows.
 3. **Read before you write.** A `GET` that shows the claimed state is a read and runs as [`connections.md`](../../../shared/connections.md#what-may-run-without-asking) allows. A claim that needs a write first (create a record, then read it back) puts the write and its cleanup in the proof plan ([`proofs.md`](../../../shared/proofs.md#proof-plans)).
+4. **Wait for a job in separate calls.** A call that starts a job (an execute, a trigger, a workflow start) returns before the job ends. Make the write alone, print its response, and wait in later read-only calls, each short: `connection run` stops a command after 120 seconds (`SDLC_CLI_TIMEOUT` overrides), and a write whose call timed out leaves its outcome unknown. Find the job's run by the id the write returned, or as the only run newer than a read taken before the write, never by comparing this machine's clock with the system's.
 
 ## Evidence
 

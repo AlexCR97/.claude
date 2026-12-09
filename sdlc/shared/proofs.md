@@ -8,7 +8,7 @@ A proof shows that a claim holds in the real world, not only in an isolated or m
 
 A **claim** is one statement about behaviour that a check can settle, such as "an expired invitation is rejected" or "the sync writes only the filtered tenant's file". A proof starts by turning its input into claims:
 
-- **A ticket**: one claim per acceptance criterion, read from the ticket's dedicated field when it has one, else from the criteria in its description. A criterion that bundles several behaviours becomes several claims.
+- **A ticket**: one claim per acceptance criterion, read from the ticket's dedicated field when it has one, else from the criteria in its description. A criterion that bundles several behaviours becomes several claims. A ticket with no criteria takes its claims from the pull requests that deliver it, listed in its `pulls.md`, as below, and the claim list says so; with none either, it has nothing to prove.
 - **A pull request**: one claim per behaviour its body or commits say it adds or changes.
 - **A claim text**: the text itself, split where it states several behaviours.
 
@@ -60,6 +60,7 @@ The plan is shown once, before the first write, with one block per claim that wr
 
 - **One yes covers exactly the plan**, and only for this run. Anything else is a no: the claims that needed the writes are reported unproven.
 - **A deviation stops the run.** About to write what the plan does not list, a different record, an unexpected submit, a write that came from a retry: stop, show the plan amended, and ask again.
+- **A write whose outcome is lost is read back, never made again.** A timeout, a crash or output never seen leaves the write's effect unknown, not undone: find it out by reading the system (the job's executions, the record, the destination). Writing again to learn the outcome is a deviation.
 - **Writes go through the proof identity** of the environment, never a stronger credential the connection might also hold.
 - **Cleanup runs even when a claim fails**, and a cleanup that fails is reported with what it left.
 - **Under a [ship run](conventions.md#ship-runs)** a plan that writes is a hard stop: checkpoint, notify, and wait for the yes.
@@ -91,7 +92,7 @@ Below the table, for each claim below T5, one line on why it stopped there and w
 
 A proof is reported in chat, and kept where a later reader finds it:
 
-- **With a ticket**, under its `artifacts/proofs/{YYYY-MM-DDTHH-MM-SSZ}/`, the UTC time the proof started, as [`artifacts.md`](artifacts.md) says: each check's script, its captured output and its screenshots, and a `README.md` holding the claims, the environment, the commit proved (`{repository}@{short sha}` per repository), the report table and the shortfall lines. Append-only: a proof run again writes a new directory. A production result is never saved: its row's evidence is described in words, and its scripts are kept without their output.
+- **With a ticket**, under its `artifacts/proofs/{YYYY-MM-DDTHH-MM-SSZ}/`, the UTC time the proof started, as [`artifacts.md`](artifacts.md) says: each check's script, its captured output and its screenshots, and a `README.md` holding the claims, the environment, the commit proved (`{repository}@{short sha}` per repository) and how it is known: read from the deployed build (an image tag, a release, a version endpoint), or assumed, with what it was assumed from, the report table and the shortfall lines. Append-only: a proof run again writes a new directory. A production result is never saved: its row's evidence is described in words, and its scripts are kept without their output.
 - **In the journal**: the next journal entry carries the proof as its `### Proof` section ([`journal.md`](journal.md)), so on a remote ticket the verdicts reach the issue or work item upstream.
 - **In the pull request**: `/sdlc:pr` puts the verdict table under `## Evidence`, one row per claim (claim, verdict, tier, environment, commit), stating results, never restating the acceptance criteria. A local record cannot be linked from a pull request; on a remote ticket the row links the journal comment instead.
 - **Without a ticket**, in an environment: under the environment's `proofs/{YYYY-MM-DDTHH-MM-SSZ}/`, laid out as a ticket's proof directory is, so the next proof there, `/sdlc:prove-setup`'s check among them, can read what this one found ([`environments.md`](environments.md#proofs-without-a-ticket)). A production environment's results are never saved, as above. Proved `local` with no ticket: chat only, the scripts left in the session's scratchpad. With a pull request but no ticket, its `## Evidence` holds the table either way.

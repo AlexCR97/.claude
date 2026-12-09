@@ -6,7 +6,7 @@ The method for proving a claim by reading what a live system stored: its databas
 
 1. **Name what the claim predicts before you look**: which rows, documents or files should exist, with which values, and which should not. A query written after seeing the data tends to find what it saw.
 2. **Query exactly that, bounded**: a count, the few fields the claim names, a `WHERE` on the key the claim is about. Never a whole table or collection, and never personal data beyond what settles the claim.
-3. **Pin the time.** When the claim follows an action (a sync ran, a request was made), note when the action happened and read only what changed after it, so an old row cannot pass for a new one.
+3. **Pin the time.** When the claim follows an action (a sync ran, a request was made), read what the claim is about before the action and again after it, so an old row cannot pass for a new one. Compare the system's times with the system's own: a snapshot's times, the action's start and end as the system reports them. This machine's clock drifts from the system's by minutes.
 
 ## Evidence
 
