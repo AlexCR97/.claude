@@ -2,6 +2,8 @@
 
 import sys
 
+import pytest
+
 PYTHON = sys.executable
 
 
@@ -210,32 +212,36 @@ def test_a_non_production_profile_runs_without_approval(
     assert ran.exists()
 
 
-def test_a_linked_production_environment_refuses_whatever_the_name_says(
-    run_cli, write_config, write_profile, tmp_path
+@pytest.mark.parametrize("context", [("--context", "acme/billing-app"), ()])
+def test_a_member_of_a_production_environment_refuses_whatever_the_name_says(
+    run_cli, write_config, write_profile, write_environment, tmp_path, context
 ):
     ran = tmp_path / "ran.txt"
-    write_config(
-        "acme/billing-app/product.json",
-        {
-            "environments": [{"name": "live", "production": True}],
-            "connections": [{"profile": "qa-db", "environment": "live"}],
-        },
-    )
-    write_profile("qa-db", "TOKEN=s3cret-value\n")
+    write_environment("acme-live", {"production": True, "connections": ["qa-db"]})
+    write_config("acme/billing-app/product.json", {"environments": ["acme-live"]})
+    write_profile("qa-db", "TOKEN=s3cret-value\n", production=False)
 
-    result = run_cli(
-        "connection",
-        "run",
-        "--context",
-        "acme/billing-app",
-        "qa-db",
-        "--",
-        *touch_command(ran),
-    )
+    result = run_cli("connection", "run", *context, "qa-db", "--", *touch_command(ran))
 
     assert result.code == 4
-    assert "environment" in result.json["reason"]
+    assert "decided by its environment" in result.json["reason"]
     assert not ran.exists()
+
+
+def test_a_member_of_a_non_production_environment_runs_whatever_the_name_says(
+    run_cli, write_profile, write_environment, tmp_path
+):
+    ran = tmp_path / "ran.txt"
+    write_environment(
+        "acme-sandbox", {"production": False, "connections": ["acme-prod-api"]}
+    )
+    write_profile("acme-prod-api", "TOKEN=s3cret-value\n")
+
+    result = run_cli("connection", "run", "acme-prod-api", "--", *touch_command(ran))
+
+    assert result.code == 0, result.err
+    assert result.json["production_source"] == "environment"
+    assert ran.exists()
 
 
 def test_a_sensitive_profile_is_refused_until_it_is_approved(
@@ -401,4 +407,33 @@ def test_a_public_key_that_looks_like_a_secret_is_refused_because_it_would_not_b
 
     assert result.code == 1
     assert "connection check" in result.err
+    assert not ran.exists()
+
+
+@pytest.mark.parametrize(
+    "named", [None, {"surface": "gone"}], ids=["no surface", "unknown surface"]
+)
+@pytest.mark.parametrize("dry_run", [False, True], ids=["run", "dry run"])
+def test_a_connection_without_its_surface_is_refused_naming_connect(
+    run_cli, write_profile, tmp_path, named, dry_run
+):
+    ran = tmp_path / "ran.txt"
+    write_profile("qa", "TOKEN=abc123456\n", kind=None, extra=named)
+    options = ["--dry-run"] if dry_run else []
+
+    result = run_cli(
+        "connection",
+        "run",
+        *options,
+        "qa",
+        "--",
+        PYTHON,
+        "-c",
+        "open(__import__('sys').argv[1], 'w')",
+        str(ran),
+    )
+
+    assert result.code == 1
+    assert "has no surface" in result.err
+    assert "/sdlc:connect" in result.err
     assert not ran.exists()

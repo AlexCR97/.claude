@@ -74,7 +74,9 @@ def write_profile(sdlc_home: Path):
     home: its `connection.json`, its `instructions.md` when `instructions` is
     given, and its `.env` when `secrets` is given. `raw` replaces the generated
     `connection.json` text, `extra` adds keys to it, and `descriptor=False`
-    leaves it out. Returns the connection directory.
+    leaves it out. The connection names `surface` (its own name by default),
+    written with `kind` and `specs` unless it exists; `kind=None` names no
+    surface. Returns the connection directory.
     """
 
     def write(
@@ -82,6 +84,7 @@ def write_profile(sdlc_home: Path):
         secrets: str | None = None,
         *,
         kind: str | None = "rest",
+        surface: str | None = None,
         production: object = None,
         env_file: Path | str | None = None,
         specs: list[str] | None = None,
@@ -98,13 +101,21 @@ def write_profile(sdlc_home: Path):
             if raw is None:
                 content: dict = {}
                 if kind is not None:
-                    content["kind"] = kind
+                    surface_name = surface or name
+                    content["surface"] = surface_name
+                    surface_directory = sdlc_home / ".surfaces" / surface_name
+                    if not (surface_directory / "surface.json").exists():
+                        surface_directory.mkdir(parents=True, exist_ok=True)
+                        described: dict = {"kind": kind}
+                        if specs is not None:
+                            described["specs"] = specs
+                        (surface_directory / "surface.json").write_text(
+                            json.dumps(described, indent=2), encoding="utf-8"
+                        )
                 if production is not None:
                     content["production"] = production
                 if env_file is not None:
                     content["env_file"] = str(env_file)
-                if specs is not None:
-                    content["specs"] = specs
                 if keywords is not None:
                     content["keywords"] = keywords
                 if public:
@@ -116,6 +127,68 @@ def write_profile(sdlc_home: Path):
             (directory / "instructions.md").write_text(instructions, encoding="utf-8")
         if secrets is not None:
             (directory / ".env").write_text(secrets, encoding="utf-8")
+        return directory
+
+    return write
+
+
+@pytest.fixture
+def write_surface(sdlc_home: Path):
+    """
+    Write a surface directory into `.surfaces/` of the scratch SDLC home: its
+    `surface.json` from `descriptor` (a dict, or a string written as is; None
+    leaves it out) and its `instructions.md` when `instructions` is given.
+    Returns the surface directory.
+    """
+
+    def write(
+        name: str,
+        descriptor: dict | str | None,
+        *,
+        instructions: str | None = None,
+    ) -> Path:
+        directory = sdlc_home / ".surfaces" / name
+        directory.mkdir(parents=True, exist_ok=True)
+        if descriptor is not None:
+            text = (
+                descriptor
+                if isinstance(descriptor, str)
+                else json.dumps(descriptor, indent=2)
+            )
+            (directory / "surface.json").write_text(text, encoding="utf-8")
+        if instructions is not None:
+            (directory / "instructions.md").write_text(instructions, encoding="utf-8")
+        return directory
+
+    return write
+
+
+@pytest.fixture
+def write_environment(sdlc_home: Path):
+    """
+    Write an environment directory into `.environments/` of the scratch SDLC
+    home: its `environment.json` from `descriptor` (a dict, or a string written
+    as is; None leaves it out) and its `instructions.md` when `instructions` is
+    given. Returns the environment directory.
+    """
+
+    def write(
+        name: str,
+        descriptor: dict | str | None,
+        *,
+        instructions: str | None = None,
+    ) -> Path:
+        directory = sdlc_home / ".environments" / name
+        directory.mkdir(parents=True, exist_ok=True)
+        if descriptor is not None:
+            text = (
+                descriptor
+                if isinstance(descriptor, str)
+                else json.dumps(descriptor, indent=2)
+            )
+            (directory / "environment.json").write_text(text, encoding="utf-8")
+        if instructions is not None:
+            (directory / "instructions.md").write_text(instructions, encoding="utf-8")
         return directory
 
     return write

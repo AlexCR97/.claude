@@ -1,10 +1,11 @@
 """
 Connections: one directory per connection profile in the connections home.
 
-`connection.json` is the descriptor and defines the connection: `kind`,
-`production`, `env_file`, `specs`, `keywords` and a `public` object of
-non-secret values. `instructions.md`, optional, is prose the model reads to use
-the system. `.env`, optional, holds the credentials as flat `KEY=VALUE` lines,
+`connection.json` is the descriptor and defines the connection: the
+`surface` it reaches, `production`, `env_file`, `keywords` and a `public`
+object of non-secret values. The surface holds the `kind` and the `specs`.
+`instructions.md`, optional, is prose the model reads to use the system in
+this connection's environment. `.env`, optional, holds the credentials as flat `KEY=VALUE` lines,
 and only `run` ever reads it. Any other file in the directory is the
 developer's, such as a downloaded spec. Nothing here prints a secret: reports
 carry key names, and the public values, which are not secret by definition.
@@ -22,7 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import config as configuration
-from . import effect, layout, paths, process
+from . import effect, environments, layout, paths, process, surfaces
 from .errors import SdlcError
 
 DESCRIPTOR_FILE = "connection.json"
@@ -36,9 +37,7 @@ MASK_MIN_LENGTH = 4
 
 REFERENCE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
-DESCRIPTOR_KEYS = frozenset(
-    {"kind", "production", "env_file", "specs", "keywords", "public"}
-)
+DESCRIPTOR_KEYS = frozenset({"surface", "production", "env_file", "keywords", "public"})
 
 # A public value is shown and never masked, so a name that says credential is refused.
 SECRET_WORDS = frozenset({"SECRET", "PASSWORD", "TOKEN", "KEY"})
@@ -112,10 +111,9 @@ def expand(key: str, value: str, parsed: ParsedEnv) -> str:
 
 @dataclass
 class Descriptor:
-    kind: str | None = None
+    surface: str | None = None
     production: bool | None = None
     env_file: str | None = None
-    specs: list[str] = field(default_factory=list)
     keywords: list[str] = field(default_factory=list)
     public: dict[str, str] = field(default_factory=dict)
     problems: list[str] = field(default_factory=list)
@@ -145,13 +143,16 @@ def check_descriptor(data: dict, descriptor: Descriptor, directory: Path) -> Non
             allowed = ", ".join(sorted(DESCRIPTOR_KEYS))
             problems.append(f"'{key}' is not a {DESCRIPTOR_FILE} key ({allowed})")
 
-    kind = data.get("kind")
-    if "kind" not in data:
-        problems.append(f"kind is missing from {directory.name}/{DESCRIPTOR_FILE}")
-    elif not isinstance(kind, str) or not kind.strip():
-        problems.append("kind must be a non-empty string")
+    surface = data.get("surface")
+    if "surface" not in data:
+        problems.append(
+            f"surface is missing from {directory.name}/{DESCRIPTOR_FILE}: "
+            "name the surface it reaches"
+        )
+    elif not isinstance(surface, str) or not layout.is_profile_name(surface):
+        problems.append("surface must be a surface name")
     else:
-        descriptor.kind = kind
+        descriptor.surface = surface
 
     if "production" in data:
         if isinstance(data["production"], bool):
@@ -167,9 +168,6 @@ def check_descriptor(data: dict, descriptor: Descriptor, directory: Path) -> Non
     elif isinstance(env_file, str):
         descriptor.env_file = env_file
 
-    descriptor.specs = string_list(data, "specs", problems)
-    for spec in descriptor.specs:
-        check_spec(spec, directory, descriptor)
     descriptor.keywords = string_list(data, "keywords", problems)
 
     public = data.get("public", {})
@@ -211,20 +209,6 @@ def string_list(data: dict, key: str, problems: list[str]) -> list[str]:
     return value
 
 
-def check_spec(spec: str, directory: Path, descriptor: Descriptor) -> None:
-    """An `https://` URL, or a path: absolute, `~`, or relative to the connection directory."""
-    if spec.startswith("https://"):
-        return
-    if "://" in spec:
-        descriptor.problems.append(
-            f"spec {spec} must be an https:// URL or a path to a file"
-        )
-        return
-    path = Path(spec).expanduser()
-    if not (directory / path).exists():
-        descriptor.warnings.append(f"spec {spec} does not exist on this machine")
-
-
 @dataclass
 class Connection:
     profile: str
@@ -252,8 +236,11 @@ def load_connection(profile: str) -> Connection:
     else:
         problems.append(
             f"{profile}/{DESCRIPTOR_FILE} is missing: a connection is defined by a "
-            f'{DESCRIPTOR_FILE} that holds a "kind"'
+            f'{DESCRIPTOR_FILE} that names its "surface"'
         )
+    descriptor = connection.descriptor
+    if descriptor and descriptor.surface and not surface_exists(descriptor.surface):
+        problems.append(f"surface '{descriptor.surface}' does not exist")
 
     instructions = directory / INSTRUCTIONS_FILE
     if instructions.is_file():
@@ -270,7 +257,6 @@ def load_connection(profile: str) -> Connection:
         problems.extend(parsed.problems)
         connection.secrets.update(parsed.values)
 
-    descriptor = connection.descriptor
     if descriptor and descriptor.env_file:
         target = directory / Path(descriptor.env_file).expanduser()
         if not target.is_file():
@@ -295,6 +281,33 @@ def load_connection(profile: str) -> Connection:
         if 0 < len(value) < MASK_MIN_LENGTH
     )
     return connection
+
+
+def surface_exists(name: str) -> bool:
+    return (paths.surfaces_home() / name / surfaces.DESCRIPTOR_FILE).is_file()
+
+
+def described_surface(descriptor: Descriptor | None) -> surfaces.Surface | None:
+    """The surface a connection names, when it exists: it holds the kind and the specs."""
+    if descriptor is None or not descriptor.surface:
+        return None
+    if not surface_exists(descriptor.surface):
+        return None
+    return surfaces.load_surface(descriptor.surface)
+
+
+def matched_keywords(
+    descriptor: Descriptor | None,
+    surface: surfaces.Surface | None,
+    environment: environments.Environment | None,
+) -> list[str]:
+    """The connection's own, its surface's and its environment's, in that order, each once."""
+    layers = [
+        descriptor.keywords if descriptor else [],
+        surface.keywords if surface else [],
+        environment.keywords if environment else [],
+    ]
+    return list(dict.fromkeys(keyword for layer in layers for keyword in layer))
 
 
 def connection_directories() -> list[str]:
@@ -353,19 +366,16 @@ def production_mark(
     profile: str,
     flag: bool | None,
     entry: Mapping[str, object] | None = None,
-    environments: list[dict] | None = None,
+    environment: environments.Environment | None = None,
 ) -> tuple[bool, str]:
     """
-    The mark and what decided it, strongest first: the linked environment's, then
-    the registry entry's and the descriptor's own marks (either saying production
+    The mark and what decided it, strongest first: its environment's, then the
+    registry entry's and the descriptor's own marks (either saying production
     wins), then the name. Anything unrecognised is production.
     """
     entry = entry or {}
-    linked = entry.get("environment")
-    if linked is not None:
-        for environment in environments or []:
-            if environment["name"].casefold() == str(linked).casefold():
-                return environment["production"], "environment"
+    if environment is not None and environment.production is not None:
+        return environment.production, "environment"
     marks: list[tuple[bool, str]] = []
     if "production" in entry:
         marks.append((bool(entry["production"]), "registry"))
@@ -382,14 +392,22 @@ def production_mark(
 
 def registered_connections(
     context_text: str | None,
-) -> tuple[dict[str, dict], list[dict]]:
-    """The context's registry by profile name, and the environments its product lists."""
+    owners: Mapping[str, environments.Environment],
+) -> dict[str, dict]:
+    """
+    The context's registry by profile name: its own entries, then every member of
+    an environment its product names, which needs no entry of its own.
+    """
     context = layout.parse_context(context_text)
     if context is None:
-        return {}, []
+        return {}
     effective = configuration.load().effective(context.namespace, context.product)
     registry = {entry["profile"]: entry for entry in effective.get("connections", [])}
-    return registry, effective.get("environments", [])
+    named = set(effective.get("environments", []))
+    for member, environment in owners.items():
+        if environment.name in named:
+            registry.setdefault(member, {"profile": member})
+    return registry
 
 
 def sensitive_patterns(context_text: str | None) -> list[str]:
@@ -405,7 +423,8 @@ def sensitive_patterns(context_text: str | None) -> list[str]:
 
 def list_connections(context_text: str | None) -> Mapping[str, object]:
     """Every connection with what the model may read of it. Never opens a secrets file."""
-    registry, environments = registered_connections(context_text)
+    owners = environments.memberships()
+    registry = registered_connections(context_text, owners)
     home = paths.connections_home()
     defined = defined_profiles()
     entries = []
@@ -413,22 +432,25 @@ def list_connections(context_text: str | None) -> Mapping[str, object]:
         directory = home / profile
         descriptor = read_descriptor(directory) if profile in defined else None
         entry = registry.get(profile)
+        environment = owners.get(profile)
+        surface = described_surface(descriptor)
         production, source = production_mark(
-            profile, descriptor.production if descriptor else None, entry, environments
+            profile, descriptor.production if descriptor else None, entry, environment
         )
         entries.append(
             {
                 "profile": profile,
-                "kind": descriptor.kind if descriptor else None,
+                "surface": descriptor.surface if descriptor else None,
+                "kind": surface.kind if surface else None,
                 "production": production,
                 "production_source": source,
-                "environment": entry.get("environment") if entry else None,
+                "environment": environment.name if environment else None,
                 "registered": entry is not None,
                 "defined": descriptor is not None,
                 "directory": str(directory) if descriptor else None,
                 "instructions": (directory / INSTRUCTIONS_FILE).is_file(),
-                "specs": descriptor.specs if descriptor else [],
-                "keywords": descriptor.keywords if descriptor else [],
+                "specs": surface.specs if surface else [],
+                "keywords": matched_keywords(descriptor, surface, environment),
                 "public": shown(descriptor.public) if descriptor else {},
             }
         )
@@ -477,14 +499,27 @@ def run_command(
         raise SdlcError("connection run takes a command after `--`")
     connection = load_connection(profile)
     descriptor = connection.descriptor
+    # A connection without its surface has no kind or specs to use it by.
+    surface = descriptor.surface if descriptor else None
+    if descriptor is not None and surface is None:
+        raise SdlcError(
+            f"connection '{profile}' has no surface",
+            hint="Name the surface it reaches with /sdlc:connect.",
+        )
+    if surface is not None and not surface_exists(surface):
+        raise SdlcError(
+            f"connection '{profile}' has no surface '{surface}' to reach",
+            hint="Create that surface, or name another, with /sdlc:connect.",
+        )
     if connection.problems or descriptor is None:
         raise SdlcError(
             f"connection '{profile}' has problems",
             hint="Run `connection check` to see them.",
         )
-    registry, environments = registered_connections(context_text)
+    owners = environments.memberships()
+    registry = registered_connections(context_text, owners)
     production, source = production_mark(
-        profile, descriptor.production, registry.get(profile), environments
+        profile, descriptor.production, registry.get(profile), owners.get(profile)
     )
     reasons = []
     if production:

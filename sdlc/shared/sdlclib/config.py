@@ -38,8 +38,7 @@ ALLOWED_KEYS = {
     "product": {"sources", "environments", "connections", *SHARED_KEYS},
 }
 LEVEL_ONLY_KEYS = frozenset({"default_namespace", "default_product"})
-ENVIRONMENT_KEYS = frozenset({"name", "production"})
-CONNECTION_KEYS = frozenset({"profile", "environment", "production"})
+CONNECTION_KEYS = frozenset({"profile", "production"})
 
 
 FIX_HINT = "Fix the file by hand, or rewrite it with `/sdlc:setup`."
@@ -83,10 +82,10 @@ def check_value(path: Path, level: str, key: str, value: object) -> None:
     elif key == "environments":
         check_environments(path, value)
     elif key == "connections":
-        check_connections(path, level, value)
+        check_connections(path, value)
 
 
-def check_connections(path: Path, level: str, value: object) -> None:
+def check_connections(path: Path, value: object) -> None:
     """A registry of connections by profile name: never a credential, which lives in the profile."""
     if not isinstance(value, list):
         raise invalid(path, "'connections' must be a list of objects, one per profile")
@@ -111,19 +110,6 @@ def check_connections(path: Path, level: str, value: object) -> None:
                     path,
                     f"'{key}' is not a connection key ({', '.join(sorted(CONNECTION_KEYS))})",
                 )
-        if "environment" in connection:
-            # Environments are listed in a product file alone, so only a product can name one.
-            if level != "product":
-                raise invalid(
-                    path,
-                    f"connection '{profile}' links an environment, but environment links belong in a product file",
-                )
-            environment = connection["environment"]
-            if not isinstance(environment, str) or not environment.strip():
-                raise invalid(
-                    path,
-                    f"connection '{profile}': 'environment' must be a non-empty string",
-                )
         if "production" in connection and not isinstance(
             connection["production"], bool
         ):
@@ -134,31 +120,20 @@ def check_connections(path: Path, level: str, value: object) -> None:
 
 
 def check_environments(path: Path, value: object) -> None:
-    """A product's environments: objects of a unique name and a boolean `production`."""
-    if not isinstance(value, list) or not all(isinstance(item, dict) for item in value):
-        raise invalid(
-            path,
-            "'environments' must be a list of objects, each a 'name' and a boolean 'production'",
-        )
+    """A product's environments: the names of environments in the SDLC home, each once."""
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+        raise invalid(path, "'environments' must be a list of environment names")
     seen: set[str] = set()
-    for environment in value:
-        name = environment.get("name")
-        if not isinstance(name, str) or not name.strip():
-            raise invalid(path, "every environment needs a 'name', a non-empty string")
-        for key in environment:
-            if key not in ENVIRONMENT_KEYS:
-                raise invalid(
-                    path,
-                    f"'{key}' is not an environment key ({', '.join(sorted(ENVIRONMENT_KEYS))})",
-                )
-        if not isinstance(environment.get("production"), bool):
-            raise invalid(path, f"environment '{name}' needs a boolean 'production'")
-        # Environment names are matched case-insensitively when a skill is asked
-        # to deploy, so `QA` and `qa` would name the same place twice.
-        folded = name.casefold()
-        if folded in seen:
-            raise invalid(path, f"environment '{folded}' is listed twice")
-        seen.add(folded)
+    for name in value:
+        if not layout.is_profile_name(name):
+            raise invalid(
+                path,
+                f"'{name}' is not a valid environment name "
+                "(lowercase letters, digits, '.', '_' and '-')",
+            )
+        if name in seen:
+            raise invalid(path, f"environment '{name}' is listed twice")
+        seen.add(name)
 
 
 def check_sources(path: Path, level: str, value: object) -> None:
@@ -279,25 +254,7 @@ def load() -> Config:
     config = Config(root, namespaces, products)
     check_defaults(config)
     check_bindings(config)
-    check_environment_links(config)
     return config
-
-
-def check_environment_links(config: Config) -> None:
-    """A connection may only link an environment its own product lists, matched case-insensitively."""
-    for product, level in config.products.items():
-        listed = {
-            environment["name"].casefold()
-            for environment in level.get("environments", [])
-        }
-        for connection in level.get("connections", []):
-            environment = connection.get("environment")
-            if environment is not None and environment.casefold() not in listed:
-                raise invalid(
-                    paths.product_config_path(product.namespace, product.name),
-                    f"connection '{connection['profile']}' links environment '{environment}', "
-                    "which the product does not list",
-                )
 
 
 def fallback_bound_problem(kind: str) -> str:

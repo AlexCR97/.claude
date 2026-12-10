@@ -31,6 +31,7 @@ Carry out the phases of the plan of the ticket `$ARGUMENTS` names. Run scripts a
 - A Code Review phase (`plan.md`) runs the companion's code review, as `companions.md` names it. Its Review step runs it on the ticket branch against its target, with the ticket's mirror and `plan.md` as the spec, and writes the findings to the step's target. Its Fix step fixes the findings the evidence supports, in the files they name, and says each finding it leaves, and why, as a decision. Without the companion, both steps are `Done` with the note `skipped: companion not installed`.
 - Mark a step `In Progress` with its note **before** its first edit, and keep the note current. Where it cannot finish, set `Blocked` with what blocks it and what would clear it; never leave a stale `In Progress`. Mark it `Done` only when its work is. Never write a bare `In Progress` or `Blocked`, and derive a phase's Progress row from its steps: never `[x] Done` while a step is not `Done`.
 - After a phase, build each affected project and run the tests that cover it, detecting tools from the project's files. A phase that changed no source file has nothing to build. If a build or test still fails after one fix attempt, stop and report with the output; do not mark the phase done or go on to the next. Under `ship` this is the run's failure: set the step `Blocked` with the failure as its note and leave the phase uncommitted. A failing test is fixed in production code, never by changing its assertion.
+- A `Proof` phase is run by `/sdlc:prove`, invoked with the ticket, the claims of its `local` steps and `ship` when the run has it; each step takes the verdict as its status (`Done` when proved, `Blocked` with the verdict as its note otherwise). A step in a deployed environment stays `Pending` with the note `proved after deploying to {environment}`. A disproved claim under `ship` is the run's failure, as a failing test is.
 - Non-code files go under `artifacts/step-{N}.{M}/` or `artifacts/shared/`, never overwriting or deleting an existing one, and each producing step's `**Artifacts:**` line is kept accurate. Never write into `artifacts/planning/`.
 - Say every decision, `(assumed)` ones marked so, in chat as it is made, with the step it affects: `checkpoint` builds its entry from this conversation.
 - After each phase offer `/sdlc:document` for the projects that phase changed, as `<reference> <phase>`; never run it unasked. Under `ship`, run it, as `<reference> <phase> ship`, so its README edits sit beside the phase's code for the phase's commit.
@@ -41,12 +42,12 @@ Apply `types.md` both ways, and report what it requires for the type first. Two 
 
 ## Report
 
-What the run produced (per project, or the artifacts for a run that changed no source), the build and test results, what was left in flight, and every decision, `(assumed)` ones marked so.
+What the run produced (per project, or the artifacts for a run that changed no source), the build and test results, what was left in flight, and every decision, `(assumed)` ones marked so. For a `user-story` or a `bug`, the acceptance criteria (or the repro) not yet proven, each with where its proof is planned, or `/sdlc:prove` to prove them now.
 
 ## Invariants
 
 - Never write to a protected branch, and never edit in a worktree that has one checked out: the guard decides, and a refusal is final. The ship flag changes none of this.
 - Never commit, push or open a pull request unless the developer asks. A ship run is the one exception ([ADR 0008](../../docs/adr/0008-a-ship-run-may-commit-push-and-open-pull-requests.md)): it commits each phase, pushes the ticket branch and opens its pull request through `/sdlc:commit` and `/sdlc:pr`, never from this skill. Under `ship` this skill creates the ticket branch and worktree without offering them.
-- Run only read-only, build and test commands. Never install a package or change the environment.
+- Run only read-only, build and test commands, and `/sdlc:prove` for a Proof phase under its own gates. Never install a package or change the environment.
 - Never read or write the journal; `sync` alone mirrors entries into it.
 - Statuses in `plan.md` are honest, as `plan.md` defines.

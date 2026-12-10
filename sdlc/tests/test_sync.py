@@ -199,7 +199,9 @@ def test_a_refresh_that_fails_while_writing_the_mirror_leaves_it_whole(
     assert result.code != 0
     assert "Traceback" not in result.err
     assert raw_of(sdlc_home, ADO) == mirror
-    assert "Refresh failed" in (sdlc_home / ADO / "pulls.md").read_text(encoding="utf-8")
+    assert "Refresh failed" in (sdlc_home / ADO / "pulls.md").read_text(
+        encoding="utf-8"
+    )
 
 
 BRANCH = "feat/1234-cache-ledger"

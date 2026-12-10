@@ -65,6 +65,9 @@ The repository's own template when it has one at the host's standard location on
 
 ## Evidence
 
+| Claim | Verdict | Tier | Environment | Commit |
+| ----- | ------- | ---- | ----------- | ------ |
+
 - `{command}`: {its result}
 - Not verified: {what nothing ran against}
 
@@ -81,7 +84,7 @@ The repository's own template when it has one at the host's standard location on
 - **Pre-merge** is what whoever reviews or merges must act on or weigh: a migration, a config step, a breaking change, a one-way door, a merge order with another pull request, a path left untested. Under ship, a ticket whose description or acceptance criteria changed while the run kept its plan, as `sync.md` says, gets a line naming the fields: from this run's sync, or from an `(assumed)` decision the run stated earlier or an entry marked as a ship run's holds. Each line names a concrete action or risk; a line that only reassures is left out.
 - **Post-merge** is what must happen once it lands: a deployment, a migration or config step per environment, advancing the ticket's state where the merge does not, a follow-up split off from this work.
 - **Changes describe the net change**, `git diff origin/{target}...origin/{branch}`: one bullet per change a reviewer reviews as one, in review order, the change the others build on first. A closing `Mechanical:` bullet gathers the changes a reviewer only skims. Commit messages say why; the diff says what landed. Rewrite them from the current net change on every run.
-- **Evidence** lists each command run on the change, by this session or as a ship run's journal records it, with its result; then what nothing verified.
+- **Evidence** opens with the verdict table of the latest `/sdlc:prove` run on this work, when there is one, from this session or the `### Proof` section of a journal entry: one row per claim, its verdict, the tier reached, the environment (`local` for T3 and below) and the commit proved; on a remote ticket, a link to the journal comment that holds the full proof follows the table. It states results only, never the claims' source text: a claim is named in a few words, since the acceptance criteria live upstream. A proof of an older commit than the head says so in the row. Then each command run on the change, by this session or as a ship run's journal records it, with its result; then what nothing verified.
 - **Decisions, under ship only**: the decisions about the code a ship run made on this ticket, so a resumed run keeps the first run's. Read the `### Decisions` of each journal entry marked as a ship run's (`journal.md`), and an older such entry's `### Inferences` as `(assumed)` decisions, oldest first, then any the run has stated since its latest entry, and list once and verbatim each decision about what the change does or how it behaves: its design, an assumption about the data, a test seam, a case left out. A process decision (the workspace, the worktree, the branch, tooling, the order of work, a probe skipped) stays in the journal only. End the section with `{n} process decisions are in the ticket's journal.` when there are any. With no decision about the code, write `None.` before that line.
 - **Never restate the ticket**: its description and acceptance criteria live upstream, and the link is their source of truth.
 

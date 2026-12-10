@@ -53,7 +53,7 @@ The format of `plan.md`, the file in a ticket directory that holds the phased pl
 
 **Scope:** {one sentence}
 
-**Activity:** {one of TDD, Development, Testing, Design, Deployment, Documentation, Code Review, Human Review}
+**Activity:** {one of TDD, Development, Testing, Design, Deployment, Documentation, Code Review, Human Review, Proof}
 
 **Projects touched:** {projects}
 
@@ -101,7 +101,8 @@ The format of `plan.md`, the file in a ticket directory that holds the phased pl
 - **A test-setup phase** is a `Testing` phase placed right before the first TDD phase that needs it, planned where no test project can exercise that code. Its steps create the test project, reference the project under test and register it.
 - **`**Artifacts:**`** holds paths relative to `plan.md` of anything a step produced or rests on, or `-`. Nothing generated is written directly in the ticket directory; it goes under `artifacts/`.
 - **Progress rows link to their phase heading**: the heading's GitHub slug (lowercase, drop everything but letters, digits, spaces and hyphens, spaces to hyphens), as in `#phase-1-build` for `## Phase 1: Build`.
-- **Order of phases**: type-required phases first (see `types.md`), then prerequisites of the work (design, data, backend, shared libraries, frontend), then tests and documentation, then a Code Review phase, then deployment. A Human Review phase sits right after the phase it gates, except one gating the last phase that changes code, which follows the Code Review phase.
+- **Order of phases**: type-required phases first (see `types.md`), then prerequisites of the work (design, data, backend, shared libraries, frontend), then tests and documentation, then a Code Review phase, then deployment. A Human Review phase sits right after the phase it gates, except one gating the last phase that changes code, which follows the Code Review phase. A Proof phase comes last.
+- **A Proof phase** plans how the work will be proved ([`proofs.md`](proofs.md)): one step per acceptance criterion of a `user-story`, and one for a `bug`'s repro. Each step's `**Target:**` names the claim in a few words, the environment it is proved in (`local`, or an environment of the product) and the tier it aims for, as in `invitation expiry, qa, T5`; its body names the entry-point surface and the consumer surface, each resolved to a connection through the step's environment. An environment that is not set up for proving is named as a prerequisite (`/sdlc:prove-setup`). A ticket with no acceptance criteria gets one step, `criteria to agree`, which `/sdlc:prove` settles with the developer before proving, as [Claims](proofs.md#claims) says; the plan does not grill for them. Under ship, the plan decides the claims instead, from the ticket's description, one step each, each a decision marked not agreed with the developer, and nothing is written to the ticket. `implement` runs the `local` steps through `/sdlc:prove`; a step in a deployed environment stays `Pending` until the work is deployed there, and is proved then by `/sdlc:deploy`'s offer or a ship run. Other types plan none.
 
 ## Status
 

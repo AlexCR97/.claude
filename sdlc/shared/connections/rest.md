@@ -4,7 +4,7 @@ Instructions for a connection of kind `rest`: an HTTP API reached with a base UR
 
 ## The connection
 
-The descriptor's `public` object holds the non-secret values: `BASE_URL`, the API root (`https://...`, no trailing slash), `TOKEN_URL` and `SCOPE` where the scheme needs them. Its `specs` are the API's OpenAPI files or documentation: read them for endpoints and shapes before guessing. The secrets file holds the credentials, and `connection check` lists their names, which say which scheme to use:
+The descriptor's `public` object holds the non-secret values: `BASE_URL`, the API root (`https://...`, no trailing slash), `TOKEN_URL` and `SCOPE` where the scheme needs them. Its surface's `specs` are the API's OpenAPI files or documentation: read them for endpoints and shapes before guessing. The secrets file holds the credentials, and `connection check` lists their names, which say which scheme to use:
 
 | Scheme                      | Secret keys                    | Public keys                      | How it is sent                                               |
 | --------------------------- | ------------------------------ | -------------------------------- | ------------------------------------------------------------ |
@@ -32,7 +32,9 @@ opener = urllib.request.build_opener(NoRedirect)
 
 
 def call(method, url, headers=None, data=None):
-    request = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
+    request = urllib.request.Request(
+        url, data=data, headers=headers or {}, method=method
+    )
     try:
         with opener.open(request, timeout=30) as response:
             return response.status, response.read().decode()
@@ -46,11 +48,18 @@ if not base.startswith("https://"):
 status, body = call(
     "GET",
     f"{base}/items?pageIndex=0&pageSize=20",
-    {"Accept": "application/json", "Authorization": f"Bearer {os.environ['ACCESS_TOKEN']}"},
+    {
+        "Accept": "application/json",
+        "Authorization": f"Bearer {os.environ['ACCESS_TOKEN']}",
+    },
 )
 if status != 200:
     sys.exit(f"GET items: HTTP {status}")
-print(json.dumps([{k: item.get(k) for k in ("id", "name")} for item in json.loads(body)["data"]]))
+print(
+    json.dumps(
+        [{k: item.get(k) for k in ("id", "name")} for item in json.loads(body)["data"]]
+    )
+)
 ```
 
 ```
@@ -75,16 +84,20 @@ The token request is a `POST`, and it is not a write: it mints a short-lived tok
 - **The token never leaves the script.** Keep it in a variable and use it in the same run; never print it, write it to a file or hand it to a later command. It is not a value of the connection, so masking will not catch it. Fetch a new one for the next run.
 - **The connection's own gate still applies.** A production connection is reached only under its read approval, and `--approved` is passed only then.
 
-APIs differ in how they want the client credentials; once a session finds which form an API takes, that is a critical finding for the connection's `instructions.md`, unless its spec already says. The two forms are the form body, `client_id` and `client_secret` beside `grant_type` and `scope` (Authentik, Keycloak and most identity providers accept it), and basic authentication with the pair, which some providers require. Try the one the spec names; a `401` from the token endpoint means the other form, or the wrong credentials, and a `404` means the `TOKEN_URL` path is wrong.
+APIs differ in how they want the client credentials; once a session finds which form an API takes, that is a critical finding for the surface's `instructions.md`, unless its spec already says. The two forms are the form body, `client_id` and `client_secret` beside `grant_type` and `scope` (Authentik, Keycloak and most identity providers accept it), and basic authentication with the pair, which some providers require. Try the one the spec names; a `401` from the token endpoint means the other form, or the wrong credentials, and a `404` means the `TOKEN_URL` path is wrong.
 
 ```python
-data = urllib.parse.urlencode({
-    "grant_type": "client_credentials",
-    "client_id": os.environ["CLIENT_ID"],
-    "client_secret": os.environ["CLIENT_SECRET"],
-    "scope": os.environ.get("SCOPE", ""),
-}).encode()
-status, body = call("POST", os.environ["TOKEN_URL"], {"Accept": "application/json"}, data)
+data = urllib.parse.urlencode(
+    {
+        "grant_type": "client_credentials",
+        "client_id": os.environ["CLIENT_ID"],
+        "client_secret": os.environ["CLIENT_SECRET"],
+        "scope": os.environ.get("SCOPE", ""),
+    }
+).encode()
+status, body = call(
+    "POST", os.environ["TOKEN_URL"], {"Accept": "application/json"}, data
+)
 if status != 200:
     sys.exit(f"token request: HTTP {status}")
 token = json.loads(body)["access_token"]
