@@ -35,10 +35,10 @@ The **decision catalog** is every decision entry in `design/common/` and `design
 
 - **Question:** How does a collection response return more items than one page holds?
 - **Kind:** default
-- **Default:** Cursor pagination: an opaque `page_token` in, a `next_page_token` out, empty on the last page.
+- **Default:** Cursor pagination: an opaque `pageToken` in, a `nextPageToken` out, empty on the last page.
 - **Alternatives:** Offset and limit; page number and size; no pagination.
 - **Deviate when:** The collection is bounded and small (fewer than about 100 items, ever), or consumers need random access to a page.
-- **Source:** [AIP-158](https://google.aip.dev/158); [Zalando rule 160](https://opensource.zalando.com/restful-api-guidelines/#160).
+- **Source:** [Google AIP-158](https://google.aip.dev/158); [RFC 8288](https://www.rfc-editor.org/rfc/rfc8288.html).
 ```
 
 - **The ID** is `{KIND}-{TOPIC}-{n}`: `COM` for a common decision, `REST` or `CODE` for a kind's, then a three-letter topic code, then a number. An ID is never reused for another decision. The decisions log, the traceability file and plan steps cite decisions by it.
