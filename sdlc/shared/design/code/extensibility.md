@@ -13,7 +13,7 @@ What consumers may see and extend. The entry format is in [`../../design.md`](..
 
 ### CODE-EXT-2: Sealed by default
 
-- **Question:** May consumers inherit from the surface's classes?
+- **Question:** May consumers inherit from the public API's classes?
 - **Kind:** default
 - **Default:** No: classes are sealed unless inheritance is a designed extension point, documented with what an override must and must not do.
 - **Alternatives:** Unsealed classes.

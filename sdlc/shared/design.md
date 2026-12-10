@@ -1,15 +1,15 @@
 # Design
 
-The method of `/sdlc:design`: designing the public interface of a backend, what a REST API or a code module exposes to its consumers, by settling its decisions in an interview, reporting the design, and taking the one next step the developer picks after a yes. A kind doc adds what is particular to one design kind. Terms are in [`GLOSSARY.md`](../GLOSSARY.md); the reasons are in [ADR 0017](../docs/adr/0017-design-is-one-skill-with-kind-docs-and-a-decision-catalog.md).
+The method of `/sdlc:design`: designing the public API of a backend, what a REST API or a code module exposes to its consumers, by settling its decisions in an interview, reporting the design, and taking the one next step the developer picks after a yes. A kind doc adds what is particular to one design kind. Terms are in [`GLOSSARY.md`](../GLOSSARY.md); the reasons are in [ADR 0017](../docs/adr/0017-design-is-one-skill-with-kind-docs-and-a-decision-catalog.md).
 
 ## Design kinds
 
-A **design kind** is one sort of interface the skill designs. Each has a kind doc beside this file, a folder of decision topics, and, where it emits files, a `templates/` folder in that folder.
+A **design kind** is one sort of API the skill designs. Each has a kind doc beside this file, a folder of decision topics, and, where it emits files, a `templates/` folder in that folder.
 
 | Kind   | Kind doc                     | Designs                                                                  | Delivers                                  |
 | ------ | ---------------------------- | ------------------------------------------------------------------------ | ----------------------------------------- |
 | `rest` | [`design/rest.md`](design/rest.md) | An HTTP API: resources, operations, schemas, status codes, cross-cutting contracts | OpenAPI 3.1 and its companion documents   |
-| `code` | [`design/code.md`](design/code.md) | A code module's public surface: interfaces, classes, records, method signatures   | Signatures with contracts, and stub files |
+| `code` | [`design/code.md`](design/code.md) | A code module's public API: interfaces, classes, records, method signatures   | Signatures with contracts, and stub files |
 
 - **Common decisions** in [`design/common/`](design/common/) apply to every kind. A kind's own topics in `design/{kind}/` add to them, and where both decide the same thing the kind's topic wins.
 - **Choosing the kind**: the argument names it. Absent, infer it from the request (endpoints, HTTP, OpenAPI, a frontend's backend: `rest`; an interface, a class, a library, a method: `code`). Where the request fits both or neither, ask which.
@@ -31,14 +31,14 @@ A **design kind** is one sort of interface the skill designs. Each has a kind do
 The **decision catalog** is every decision entry in `design/common/` and `design/{kind}/`. Each topic file holds the entries of one area, in this form:
 
 ```markdown
-### REST-PAG-1: Pagination style
+### {KIND}-{TOPIC}-{n}: {Short title}
 
-- **Question:** How does a collection response return more items than one page holds?
-- **Kind:** default
-- **Default:** Cursor pagination: an opaque `pageToken` in, a `nextPageToken` out, empty on the last page.
-- **Alternatives:** Offset and limit; page number and size; no pagination.
-- **Deviate when:** The collection is bounded and small (fewer than about 100 items, ever), or consumers need random access to a page.
-- **Source:** [Google AIP-158](https://google.aip.dev/158); [RFC 8288](https://www.rfc-editor.org/rfc/rfc8288.html).
+- **Question:** {The decision, as a question the interview can ask}
+- **Kind:** {default | open}
+- **Default:** {What is applied unless something conflicts; `-` for an open entry}
+- **Alternatives:** {The other answers worth weighing}
+- **Deviate when:** {The facts that make an alternative the better answer; `-` for an open entry}
+- **Source:** {A primary source, linked}
 ```
 
 - **The ID** is `{KIND}-{TOPIC}-{n}`: `COM` for a common decision, `REST` or `CODE` for a kind's, then a three-letter topic code, then a number. An ID is never reused for another decision. The decisions log, the traceability file and plan steps cite decisions by it.
@@ -79,7 +79,7 @@ The tree the interview walks is every catalog entry of the common topics and the
 The skill keeps interfaces moving towards industry best practice instead of copying drift forward.
 
 1. **Each conflict is its own question**: the repository's practice against the catalog's default, with the default's source.
-2. **The recommendation** is the default for new surface, unless it would make one consumer-facing interface inconsistent with itself (one API paginating two ways, one module throwing for some failures and returning results for others). Then it recommends consistency now and records a migration suggestion.
+2. **The recommendation** is the default for anything new, unless it would make one consumer-facing interface inconsistent with itself (one API paginating two ways, one module throwing for some failures and returning results for others). Then it recommends consistency now and records a migration suggestion.
 3. **Suggested improvements**: every existing interface the facts show falling short of a catalog default goes in the report's section of that name, with the entry's ID, the reason and the source, whether or not the new design touches it.
 
 ## The interview
@@ -102,6 +102,8 @@ The report shows the design itself, never prose about it, in this order:
 4. **Open questions**: what the inputs and the interview left unknown, never filled by invention.
 5. **Traceability**, where the kind doc defines it and there were requirements or mockups.
 6. **The confirmation question.**
+
+When the repository has no `docs/design/` folder, the report says, before the confirmation question, that the project-wide decisions (as the conventions file would hold them, below) will be asked again next time.
 
 ## Confirmation
 

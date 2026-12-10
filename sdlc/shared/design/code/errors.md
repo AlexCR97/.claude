@@ -13,7 +13,7 @@ How the `code` kind reports failures; the common error decisions in [`../common/
 
 ### CODE-ERR-2: Standard exception types first
 
-- **Question:** Which exception types does the surface throw?
+- **Question:** Which exception types does the public API throw?
 - **Kind:** default
 - **Default:** The platform's standard types where they fit (`ArgumentException` and its subtypes, `InvalidOperationException`, `NotSupportedException`); a custom type only when a caller will catch it specifically, derived from the closest standard type.
 - **Alternatives:** A custom type per failure.

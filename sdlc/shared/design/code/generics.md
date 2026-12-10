@@ -1,6 +1,6 @@
 # Generics
 
-When and how the surface is generic. The entry format is in [`../../design.md`](../../design.md#decision-catalog).
+When and how the public API is generic. The entry format is in [`../../design.md`](../../design.md#decision-catalog).
 
 ### CODE-GEN-1: Generic only for real variation
 

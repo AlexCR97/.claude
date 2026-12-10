@@ -1,25 +1,25 @@
 # Code design kind
 
-What the `code` kind adds to [`../design.md`](../design.md): designing the public surface of a code module (its interfaces, classes, records and method signatures) for the code that consumes it. Its decision topics are in [`code/`](code/). Everything in `design.md` applies; this adds what is particular to code.
+What the `code` kind adds to [`../design.md`](../design.md): designing the public API of a code module (its interfaces, classes, records and method signatures) for the code that consumes it. Its decision topics are in [`code/`](code/). Everything in `design.md` applies; this adds what is particular to code.
 
 ## Scope
 
-- **In:** a new module's public surface, or additions to an existing one: which types it exposes, their members and signatures, and their contracts.
-- **Out:** the implementation behind the surface, private and internal members, and reviewing an existing module beyond the report's Suggested improvements.
+- **In:** a new module's public API, or additions to an existing one: which types it exposes, their members and signatures, and their contracts.
+- **Out:** the implementation behind the public API, private and internal members, and reviewing an existing module beyond the report's Suggested improvements.
 - **Language:** the catalog is language-agnostic. C# is the dialect for its examples and for the signatures and stubs a design shows, unless the target repository's language is another, which then is used instead.
 - **Standalone:** the catalog stands on its own. It references no personal coding-convention rule file; a repository's own conventions (an `.editorconfig`, analyzers, a style guide) are facts discovery reads, ranked as `design.md` says.
 
 ## Inputs
 
-What the conversation or the ticket says the module must do, and for whom. Discovery adds the modules around it: the public types near the one being designed, how they name and shape things, and the code that will call the new surface. Requirements are cited by reference in ticket mode, as `design.md` says.
+What the conversation or the ticket says the module must do, and for whom. Discovery adds the modules around it: the public types near the one being designed, how they name and shape things, and the code that will call the new public API. Requirements are cited by reference in ticket mode, as `design.md` says.
 
 ## Steps this kind adds
 
 Before the interview, after discovery:
 
-1. **Name the consumers.** Who calls the surface (another module, another team, the public), and from where. A surface with one caller in the same assembly is not public, and the report says so.
+1. **Name the consumers.** Who calls the public API (another module, another team, the public), and from where. A public API with one caller in the same assembly is not public, and the report says so.
 2. **List the use cases.** The calls the consumers make, each as a line of the code they would write. These drive every later decision: a member no use case needs is left out ("When in doubt, leave it out").
-3. **Draft the surface.** Types and members that serve the use cases, as [`code/`](code/) decides, starting from the depth of the module (CODE-PUR). Each type and member is an item of the design tree.
+3. **Draft the public API.** Types and members that serve the use cases, as [`code/`](code/) decides, starting from the depth of the module (CODE-PUR). Each type and member is an item of the design tree.
 
 When the companion `codebase-design` skill is installed ([`../companions.md`](../companions.md)), use its vocabulary for module depth and interfaces in the interview and the report. Without it, these docs stand alone.
 
@@ -27,7 +27,7 @@ When the companion `codebase-design` skill is installed ([`../companions.md`](..
 
 - **Signatures** in the dialect, one block per type: its declaration and every public member's signature.
 - **A one-line contract per member**: what it does, its inputs' constraints, what it returns, how it fails (COM-ERR-1) and whether it is safe to call concurrently (CODE-THR-1).
-- **The use cases**, each as the consumer's code against the new surface.
+- **The use cases**, each as the consumer's code against the new public API.
 
 ## Files it generates
 
@@ -35,8 +35,8 @@ The "generate docs" step offers:
 
 | File                 | Holds                                                                                   | Goes                                                                    |
 | -------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| The design record    | The report as confirmed: signatures, contracts, use cases, decisions log, improvements | `docs/design/{slug}.md` when `docs/design/` exists; else ask             |
-| Stub files           | One file per new type: its declaration, public signatures and documentation comments, with bodies that throw "not implemented" | In the project the surface belongs to, at a path the developer confirms |
+| `design.md`          | The report as confirmed: signatures, contracts, use cases, decisions log, improvements | `docs/design/{slug}/` when `docs/design/` exists; else ask               |
+| Stub files           | One file per new type: its declaration, public signatures and documentation comments, with bodies that throw "not implemented" | In the project the public API belongs to, at a path the developer confirms |
 | The conventions file | The project-wide decisions, by ID                                                       | `docs/design/interface-conventions.md`, only when `docs/design/` exists |
 
 Stubs follow the project's own layout and conventions (namespace from folder, one type per file, file-scoped namespaces where the project uses them), and build: after writing, build the project, and report a failure the stubs caused.

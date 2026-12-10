@@ -1,6 +1,6 @@
 # Thread safety
 
-What the surface promises about concurrent use. The entry format is in [`../../design.md`](../../design.md#decision-catalog).
+What the public API promises about concurrent use. The entry format is in [`../../design.md`](../../design.md#decision-catalog).
 
 ### CODE-THR-1: Thread safety is documented
 

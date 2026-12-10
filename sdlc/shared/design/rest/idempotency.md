@@ -6,7 +6,7 @@ How the `rest` kind makes retries safe; the common decisions in [`../common/idem
 
 - **Question:** How does a client retry a `POST` without doing it twice?
 - **Kind:** default
-- **Default:** `POST` operations that create or that trigger an effect (a payment, a notification) accept an `Idempotency-Key` header. A repeat with the same key and body returns the first response; the same key with a different body is 422. Keys expire after a documented period.
+- **Default:** COM-IDE-3 over HTTP: `POST` operations that create or that trigger an effect (a payment, a notification) accept an `Idempotency-Key` header. A repeat with the same key and body returns the first response; the same key with a different body is 422. Keys expire after a documented period.
 - **Alternatives:** Client-chosen IDs with `PUT` (REST-MET-2's deviation); no protection.
 - **Deviate when:** The `POST` is a custom action that is already idempotent by its state rule (a second submit is a 409).
 - **Source:** [draft-ietf-httpapi-idempotency-key-header](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/), an Internet-Draft, not yet an RFC: treat its details as emerging; [Google AIP-155](https://google.aip.dev/155).

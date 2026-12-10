@@ -22,6 +22,13 @@ paths:
       parameters:
         - $ref: "#/components/parameters/PageSize"
         - $ref: "#/components/parameters/PageToken"
+        - $ref: "#/components/parameters/OrderBy"
+        - name: "{filterField}"
+          in: query
+          required: false
+          description: "One parameter per allow-listed filter (REST-FIL-1); an unlisted filter is a 400."
+          schema:
+            type: string
       responses:
         "200":
           description: "{listSummary}"
@@ -77,6 +84,13 @@ components:
       name: pageToken
       in: query
       required: false
+      schema:
+        type: string
+    OrderBy:
+      name: orderBy
+      in: query
+      required: false
+      description: "Comma-separated fields from the allow-list, each optionally followed by ' desc' (REST-FIL-2)."
       schema:
         type: string
     IdempotencyKey:

@@ -181,14 +181,14 @@ _Avoid_: Kind, category
 Where a step stands: `Pending`, `In Progress`, `Blocked` or `Done`. The honest record of progress that `plan`, `implement` and `checkpoint` share.
 _Avoid_: State
 
-### Designing an interface
+### Designing an API
 
 **Design**:
-What `/sdlc:design` produces: the public interface of a backend, a REST API or a code module's types and signatures, with every decision behind it settled and confirmed by the developer. For a ticket, its record is a file under `artifacts/design/` that `plan` reads as settled. Not the `Design` activity of a plan phase, which a bug's first phase uses to find a cause.
+What `/sdlc:design` produces: the public API of a backend, a REST API or a code module's types and signatures, with every decision behind it settled and confirmed by the developer. For a ticket, its record is a file under `artifacts/design/` that `plan` reads as settled. Not the `Design` activity of a plan phase, which a bug's first phase uses to find a cause.
 _Avoid_: Spec (it names the OpenAPI file a `rest` design may generate), API design (when the design is of code)
 
 **Design kind**:
-One sort of interface `/sdlc:design` designs, `rest` or `code`: a kind doc in `shared/design/`, a folder of decision topics beside it, and, where it generates files, their templates. A new kind is a new doc and folder, not a new skill.
+One sort of API `/sdlc:design` designs, `rest` or `code`: a kind doc in `shared/design/`, a folder of decision topics beside it, and, where it generates files, their templates. A new kind is a new doc and folder, not a new skill.
 _Avoid_: Interface kind, interface type (an interface is a code construct, [ADR 0016](docs/adr/0016-surfaces.md))
 
 **Decision catalog**:

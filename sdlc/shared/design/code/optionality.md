@@ -4,7 +4,7 @@ How the `code` kind expresses absence; the common decisions in [`../common/optio
 
 ### CODE-OPT-1: Nullability is declared
 
-- **Question:** Does the surface say which references may be null?
+- **Question:** Does the public API say which references may be null?
 - **Kind:** default
 - **Default:** Yes, in the type system: nullable reference types enabled, every parameter and return non-nullable unless absence is meaningful, then annotated nullable (`string?`) and documented.
 - **Alternatives:** Leave nullability implicit.

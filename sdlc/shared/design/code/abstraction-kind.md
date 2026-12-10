@@ -1,6 +1,6 @@
 # Abstraction kind
 
-Which kind of type each part of the surface is. The entry format is in [`../../design.md`](../../design.md#decision-catalog).
+Which kind of type each part of the public API is. The entry format is in [`../../design.md`](../../design.md#decision-catalog).
 
 ### CODE-ABS-1: Interface or class
 

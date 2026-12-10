@@ -14,11 +14,11 @@ Decisions on retiring part of an interface, common to every design kind. The ent
 ### COM-DEP-2: Notice period
 
 - **Question:** How long does a deprecated element keep working before removal?
-- **Kind:** open
-- **Default:** -
-- **Alternatives:** One release; a fixed time such as 6 or 12 months; until usage telemetry shows no consumer; a time agreed per consumer.
-- **Deviate when:** -
-- **Source:** [RFC 8594](https://www.rfc-editor.org/rfc/rfc8594.html) (the Sunset header, which announces the removal date).
+- **Kind:** default
+- **Default:** At least one released version marks it deprecated, naming its replacement, before the version that removes it; the deprecation announces when removal comes (a version, or for HTTP a `Sunset` date).
+- **Alternatives:** A fixed time such as 6 or 12 months; until usage telemetry shows no consumer; a time agreed per consumer.
+- **Deviate when:** A contract or the consumers set a longer period (external consumers, a published support policy): use theirs.
+- **Source:** [Semantic Versioning 2.0.0](https://semver.org/#how-should-i-handle-deprecating-functionality), "How should I handle deprecating functionality?"; [RFC 8594](https://www.rfc-editor.org/rfc/rfc8594.html) (the Sunset header, which announces the removal date).
 
 ### COM-DEP-3: Deprecation is visible in the interface
 

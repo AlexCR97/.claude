@@ -27,7 +27,7 @@ How the `rest` kind defines request and response bodies. The entry format is in 
 - **Default:** No. Each field traces to a screen element, a requirement or a decision ID, recorded in the design. A field implied but not defined is an open question, never a guess.
 - **Alternatives:** Add fields "likely to be needed".
 - **Deviate when:** Never.
-- **Source:** The [`../rest.md`](../rest.md) step "Define the schemas"; Joshua Bloch, "How to Design a Good API and Why it Matters" (2007): "When in doubt, leave it out".
+- **Source:** Joshua Bloch, "How to Design a Good API and Why it Matters" (2007): "When in doubt, leave it out".
 
 ### REST-SCH-4: Enumerations
 

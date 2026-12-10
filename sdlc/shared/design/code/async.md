@@ -1,12 +1,12 @@
 # Asynchrony and cancellation
 
-How the surface exposes work that waits on I/O. The entry format is in [`../../design.md`](../../design.md#decision-catalog).
+How the public API exposes work that waits on I/O. The entry format is in [`../../design.md`](../../design.md#decision-catalog).
 
 ### CODE-ASY-1: Async for I/O
 
 - **Question:** Which members are asynchronous?
 - **Kind:** default
-- **Default:** Every member that does I/O or waits on another process returns a task (`Task`, `Task<T>`, or `ValueTask<T>` where measurement shows a hot synchronous path) and is named with the `Async` suffix. No synchronous wrapper over async work, and no async wrapper over CPU-bound work.
+- **Default:** Every member that does I/O or waits on another process is asynchronous in the language's own form, named as the language names it (in C#, it returns `Task`, `Task<T>`, or `ValueTask<T>` where measurement shows a hot synchronous path, and ends in `Async`). No synchronous wrapper over async work, and no async wrapper over CPU-bound work.
 - **Alternatives:** Synchronous members; both forms of every member.
 - **Deviate when:** The consumers are all synchronous and cannot change: then synchronous only, never both.
 - **Source:** [Task-based asynchronous pattern (TAP)](https://learn.microsoft.com/dotnet/standard/asynchronous-programming-patterns/task-based-asynchronous-pattern-tap).
