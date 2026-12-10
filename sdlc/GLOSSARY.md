@@ -181,6 +181,28 @@ _Avoid_: Kind, category
 Where a step stands: `Pending`, `In Progress`, `Blocked` or `Done`. The honest record of progress that `plan`, `implement` and `checkpoint` share.
 _Avoid_: State
 
+### Designing an interface
+
+**Design**:
+What `/sdlc:design` produces: the public interface of a backend, a REST API or a code module's types and signatures, with every decision behind it settled and confirmed by the developer. For a ticket, its record is a file under `artifacts/design/` that `plan` reads as settled. Not the `Design` activity of a plan phase, which a bug's first phase uses to find a cause.
+_Avoid_: Spec (it names the OpenAPI file a `rest` design may generate), API design (when the design is of code)
+
+**Design kind**:
+One sort of interface `/sdlc:design` designs, `rest` or `code`: a kind doc in `shared/design/`, a folder of decision topics beside it, and, where it generates files, their templates. A new kind is a new doc and folder, not a new skill.
+_Avoid_: Interface kind, interface type (an interface is a code construct, [ADR 0016](docs/adr/0016-surfaces.md))
+
+**Decision catalog**:
+Every decision entry in `shared/design/common/` and the design kind's folder: each with an ID such as `REST-PAG-1`, a question, a default, alternatives, when to deviate, a primary source and its kind (`default` or `open`). `/sdlc:design` builds its interview from it.
+_Avoid_: Checklist, rules, standards (the sources it cites)
+
+**Applied default**:
+A catalog entry of kind `default` that `/sdlc:design` applied without asking, because nothing in the repository conflicted with it, or a decision the repository's conventions file or ADRs already settled. The report lists each, so the developer can still override it.
+_Avoid_: Assumption, implicit decision
+
+**Open decision**:
+A catalog entry of kind `open`, which has no default and is asked in every design unless the repository already settles it, such as path casing, the versioning scheme or the auth scheme.
+_Avoid_: Open question (what a design's inputs left unknown, listed in its report)
+
 ### Branches and worktrees
 
 **Default branch**:
