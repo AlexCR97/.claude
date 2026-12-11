@@ -198,6 +198,52 @@ def fetch(
     )
 
 
+class JournalReport(TypedDict):
+    ref: str
+    ticket_dir: str
+    journal: journal.Mirrored
+
+
+def mirror_journal(
+    reference_text: str,
+    coordinate_arguments: list[str],
+    context_text: str | None,
+    cwd: Path,
+) -> JournalReport:
+    """
+    Mirror only the journal entries upstream, leaving `raw/` and `ticket.json` alone.
+
+    `checkpoint` runs this after posting, so the entry reaches `journal/` as
+    upstream holds it, without the refresh a full fetch would be.
+    """
+    config = configuration.load()
+    context = layout.parse_context(context_text)
+    found = resolve.locate_existing(
+        config,
+        resolve.parse_reference(reference_text),
+        coordinate_arguments,
+        context,
+        cwd,
+    )
+    ticket = found.ticket
+    coordinates = upstream_coordinates(config, found)
+    raw_json = ticket.dir / "raw" / "raw.json"
+    if not raw_json.is_file():
+        raise SdlcError(
+            f"{ticket.ref} has no mirror to read its journal against",
+            hint=f"Mirror it first with `sync {ticket.ref}`.",
+        )
+    mirror = read_mirror(raw_json)
+    fetcher = providers.load_fetcher(ticket.source)
+    answer = fetcher.check(ticket.id, coordinates, mirror)
+    comments = fetcher.comments_of(answer.get("upstream") or mirror)
+    return JournalReport(
+        ref=ticket.ref,
+        ticket_dir=str(ticket.dir),
+        journal=journal.mirror(comments, ticket.dir / "journal"),
+    )
+
+
 def check(
     reference_text: str,
     coordinate_arguments: list[str],

@@ -493,24 +493,6 @@ def test_a_record_key_both_homes_set_differently_is_a_conflict_of_its_ticket(
     assert record_of(same_home)["type"] == kept
 
 
-def test_unposted_journal_entries_of_both_homes_still_wait_to_be_posted(
-    apply, import_archive, export, source_home: Path, same_home: Path
-):
-    change_record(source_home, unposted_journal=["2026-11-20T10-00-00Z.md"])
-    put(same_home, f"{TICKET}/journal/2026-11-22T09-00-00Z.md", "# mine")
-    change_record(same_home, unposted_journal=["2026-11-22T09-00-00Z.md"])
-    archive = export()
-
-    report = import_archive(archive).json
-    apply(archive)
-
-    assert report["conflicts"] == []
-    assert record_of(same_home)["unposted_journal"] == [
-        "2026-11-20T10-00-00Z.md",
-        "2026-11-22T09-00-00Z.md",
-    ]
-
-
 def test_a_differing_ticket_file_of_a_local_ticket_is_a_conflict_of_its_ticket(
     apply, import_archive, export, source_home: Path, same_home: Path
 ):

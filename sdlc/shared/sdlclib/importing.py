@@ -273,8 +273,6 @@ class Merge:
 
 ASKED_FILES = ("plan.md", "pulls.md")
 RECORD = "ticket.json"
-UNPOSTED = "unposted_journal"
-JOURNAL_NAME = re.compile(r"\d{4}-\d\d-\d\dT\d\d-\d\d-\d\dZ\.md")
 # The `ticket.json` keys `fetch` writes with the mirror, so they follow whichever mirror is kept.
 MIRROR_KEYS = ("title", "state", "url", "fingerprint", "last_fetched_at", "coordinates")
 
@@ -358,12 +356,9 @@ def merge_record(
     merged = dict(mine)
     if mirror_taken:
         merged.update({key: theirs[key] for key in MIRROR_KEYS if key in theirs})
-    unposted = unposted_union(ticket, files, mine=mine, theirs=theirs)
-    if unposted:
-        merged[UNPOSTED] = unposted
     asked = []
     for key, value in theirs.items():
-        if key in MIRROR_KEYS or key == UNPOSTED:
+        if key in MIRROR_KEYS:
             continue
         if key not in mine:
             merged[key] = value
@@ -377,24 +372,6 @@ def merge_record(
         merge.conflict(
             ticket, RECORD, Write(name, layout.json_bytes(taken), is_new=False)
         )
-
-
-def unposted_union(
-    ticket: TicketDirectory, files: dict[str, str], *, mine: dict, theirs: dict
-) -> list[str]:
-    """Entries either home has not posted yet still wait; checkpoint skips one already posted."""
-    names = {
-        entry
-        for record in (mine, theirs)
-        if isinstance(record.get(UNPOSTED), list)
-        for entry in record[UNPOSTED]
-        if isinstance(entry, str) and JOURNAL_NAME.fullmatch(entry)
-    }
-    return sorted(
-        entry
-        for entry in names
-        if f"journal/{entry}" in files or (ticket.dir / "journal" / entry).is_file()
-    )
 
 
 def merge_ticket(merge: Merge, ticket: TicketDirectory, files: dict[str, str]) -> None:

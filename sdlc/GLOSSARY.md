@@ -241,7 +241,7 @@ _Avoid_: Side effect, permission
 ### Recording a session
 
 **Journal**:
-A ticket's sequence of journal entries, ordered by the UTC time each was written. A local ticket's journal is the ticket directory's `journal/`. A remote ticket's journal lives upstream, one comment per entry, and its `journal/` is part of the mirror, so another machine or person can resume from the source alone.
+A ticket's sequence of journal entries, ordered by the UTC time each was written. A local ticket's journal is the ticket directory's `journal/`. A remote ticket's journal lives upstream, one comment per entry, and its `journal/` is part of the mirror, written only by `fetch`, so another machine or person can resume from the source alone.
 _Avoid_: Log, journal.md
 
 **Journal entry**:
@@ -253,7 +253,7 @@ The ticket directory's `pulls.md`: one link to each pull request that delivers t
 _Avoid_: PR list
 
 **Checkpoint**:
-The act of recording a session on a ticket: writing a new journal entry and, on a remote ticket, posting it as a comment upstream, correcting the plan's stale step statuses and refreshing the pull request record. Run by `/sdlc:checkpoint`.
+The act of recording a session on a ticket: writing a new journal entry, as a file on a local ticket or as a comment upstream on a remote one, correcting the plan's stale step statuses and refreshing the pull request record. Run by `/sdlc:checkpoint`.
 _Avoid_: Save, snapshot
 
 ### Delivering the work
@@ -272,7 +272,7 @@ _Avoid_: Autopilot, end-to-end run
 
 **Environment**:
 A place work is deployed and runs live, such as dev, QA or production: a directory of its own in the environments home (`.environments` under the SDLC home), shared by every product that names it. Its `environment.json` states whether it is production and lists its member connections. A product names the environments it deploys to, in promotion order; a deployment to a production one is a hard stop. `local`, this machine, is reserved: always present, never production, its directory optional.
-_Avoid_: Stage (that names where a journal entry stands), deployment target, workspace
+_Avoid_: Stage, deployment target, workspace
 
 **Member**:
 A connection an environment lists in its `connections`: one that reaches a surface in that environment. A connection is a member of at most one environment, takes its production mark in every context, and is seen by every product naming it without a registry entry.
