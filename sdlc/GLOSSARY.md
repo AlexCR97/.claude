@@ -191,6 +191,10 @@ _Avoid_: Spec (it names the OpenAPI file a `rest` design may generate), API desi
 One sort of API `/sdlc:design` designs, `rest` or `code`: a kind doc in `shared/design/`, a folder of decision topics beside it, and, where it generates files, their templates. A new kind is a new doc and folder, not a new skill.
 _Avoid_: Interface kind, interface type (an interface is a code construct, [ADR 0016](docs/adr/0016-surfaces.md))
 
+**Contract code**:
+The only code `/sdlc:design` writes: the types a design declares for its consumers (interfaces, abstract types, DTOs, models, records, enums, exceptions, options) and the project that holds them, with no behaviour behind them. A type with behaviour stays as signatures in the design, for `implement` to build.
+_Avoid_: Stub, skeleton, scaffold (each suggests a body to fill in later)
+
 **Decision catalog**:
 Every decision entry in `shared/design/common/` and the design kind's folder: each with an ID such as `REST-PAG-1`, a question, a default, alternatives, when to deviate, a primary source and its kind (`default` or `open`). `/sdlc:design` builds its interview from it.
 _Avoid_: Checklist, rules, standards (the sources it cites)

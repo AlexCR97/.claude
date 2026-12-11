@@ -4,8 +4,8 @@ What the `rest` kind adds to [`../design.md`](../design.md): designing an HTTP A
 
 ## Scope
 
-- **In:** a new API, or additions to an existing one: resources, operations, schemas, status codes and the cross-cutting contracts.
-- **Out:** reviewing an existing API (beyond the report's Suggested improvements), server, client or SDK code generation, GraphQL, gRPC and event APIs, Figma integration (mockups are read as images), publishing to Postman or hosting mocks (a next step may suggest them).
+- **In:** a new API, or additions to an existing one: resources, operations, schemas, status codes and the cross-cutting contracts; and the DTOs, models and enums its schemas define, as contract code.
+- **Out:** reviewing an existing API (beyond the report's Suggested improvements), server code (controllers, handlers, routes, middleware), client or SDK code, GraphQL, gRPC and event APIs, Figma integration (mockups are read as images), publishing to Postman or hosting mocks (a next step may suggest them).
 
 ## Inputs
 
@@ -51,6 +51,16 @@ The "generate docs" step offers these, from the templates in [`rest/templates/`]
 | The conventions file | The project-wide decisions, by ID                                                                           | `docs/design/interface-conventions.md`, only when `docs/design/` exists    |
 
 `x-requirements` lists the requirement IDs an operation serves and `x-screens` the screens, so the spec carries its own traceability.
+
+## Contract code it writes
+
+"Implement now" writes, from the schemas of the design's OpenAPI fragment, one type per request body, response body, shared model and enum, as [Contract code](../design.md#contract-code) says, in the language and conventions of the API's project:
+
+- members named and typed as the schema says, with its required and nullable marks, and serialization names where the language's casing differs from the API's (REST-SCH-1);
+- documentation comments from the schema's descriptions, each type citing its schema (`#/components/schemas/{name}`);
+- declarative constraints (attributes or annotations) only where the project already uses them, and no validation logic.
+
+No controller, endpoint, route or handler. The files go in the project the API is served from, at a path the developer confirms, or in a new project created first; then the project is built.
 
 ## Lint
 

@@ -5,8 +5,8 @@ What the `code` kind adds to [`../design.md`](../design.md): designing the publi
 ## Scope
 
 - **In:** a new module's public API, or additions to an existing one: which types it exposes, their members and signatures, and their contracts.
-- **Out:** the implementation behind the public API, private and internal members, and reviewing an existing module beyond the report's Suggested improvements.
-- **Language:** the catalog is language-agnostic. C# is the dialect for its examples and for the signatures and stubs a design shows, unless the target repository's language is another, which then is used instead.
+- **Out:** the implementation behind the public API (no member gets a body with behaviour, as [Contract code](../design.md#contract-code) says), private and internal members, and reviewing an existing module beyond the report's Suggested improvements.
+- **Language:** the catalog is language-agnostic. C# is the dialect for its examples and for the signatures and contract code a design shows, unless the target repository's language is another, which then is used instead.
 - **Standalone:** the catalog stands on its own. It references no personal coding-convention rule file; a repository's own conventions (an `.editorconfig`, analyzers, a style guide) are facts discovery reads, ranked as `design.md` says.
 
 ## Inputs
@@ -36,10 +36,13 @@ The "generate docs" step offers:
 | File                 | Holds                                                                                   | Goes                                                                    |
 | -------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | `design.md`          | The report as confirmed: signatures, contracts, use cases, decisions log, improvements | `docs/design/{slug}/` when `docs/design/` exists; else ask               |
-| Stub files           | One file per new type: its declaration, public signatures and documentation comments, with bodies that throw "not implemented" | In the project the public API belongs to, at a path the developer confirms |
 | The conventions file | The project-wide decisions, by ID                                                       | `docs/design/interface-conventions.md`, only when `docs/design/` exists |
 
-Stubs follow the project's own layout and conventions (namespace from folder, one type per file, file-scoped namespaces where the project uses them), and build: after writing, build the project, and report a failure the stubs caused.
+## Contract code it writes
+
+"Implement now" writes one file per contract type the design declares, as [Contract code](../design.md#contract-code) says: its interfaces, abstract types, records and DTOs, enums, exceptions and options, each with its documentation comments. A concrete type with behaviour gets no file; its signatures stay in the design for `/sdlc:implement` or the developer.
+
+The files go in the project the public API belongs to, at a path the developer confirms, or in a new project created first. They follow the project's own layout and conventions (namespace from folder, one type per file, file-scoped namespaces where the project uses them), and build: after writing, build the project, and report a failure the contract code caused.
 
 ## Sources
 

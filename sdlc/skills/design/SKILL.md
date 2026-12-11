@@ -1,6 +1,6 @@
 ---
 name: design
-description: Designs the public API of a backend, a REST API (OpenAPI 3.1) or a code module's interfaces, classes and method signatures, by settling its decisions in a grilling interview against a catalog of best-practice defaults, then reports the design for confirmation and takes the one next step the developer picks. Works for a ticket or on demand. Use when asked to design an API, endpoints, an OpenAPI spec, or a public interface or class.
+description: Designs the public API of a backend, a REST API (OpenAPI 3.1) or a code module's interfaces, classes and method signatures, by settling its decisions in a grilling interview against a catalog of best-practice defaults, then reports the design for confirmation and takes the one next step the developer picks. It writes contract code (interfaces, abstractions, DTOs, models), never behaviour. Works for a ticket or on demand. Use when asked to design an API, endpoints, an OpenAPI spec, or a public interface or class.
 argument-hint: "[rest | code] [<ticket reference> | <file | text or idea>]"
 ---
 
@@ -26,7 +26,7 @@ Design the interface `$ARGUMENTS` describes. The method is `${CLAUDE_PLUGIN_ROOT
 6. **Report** the design in the order `design.md` gives: the design as the kind doc shows it, the decisions log, Suggested improvements, open questions, traceability where the kind defines it, then the confirmation question.
 7. **Confirm.** A correction reopens only the disputed decisions: interview them again with the rest handed over as settled, and show the full report again. Repeat until a yes or a stop. A stop ends the run with nothing written.
 8. **Save the record**, in ticket mode only: write the report as confirmed to `{ticket directory}/artifacts/design/{yyyy-mm-dd}-{slug}.md`, a new file beside any earlier one, and say where it is.
-9. **Next step.** Ask with `AskUserQuestion`, no option preselected, which one comes next: **Stop**, **Generate docs and/or artifacts**, **Implement now**, and, in ticket mode when the ticket has a `plan.md`, **Add to plan**. Carry out the one picked as `design.md`'s Next step section says: the guard before any repository write, the paths, the conventions file only when `docs/design/` exists, no folder without a yes, and the kind's lint or build.
+9. **Next step.** Ask with `AskUserQuestion`, no option preselected, which one comes next: **Stop**, **Generate docs and/or artifacts**, **Implement now**, and, in ticket mode when the ticket has a `plan.md`, **Add to plan**. Carry out the one picked as `design.md`'s Next step section says: the guard before any repository write, the paths, the conventions file only when `docs/design/` exists, no folder without a yes, and the kind's lint or build. **Implement now** writes only contract code, as `design.md`'s Contract code section and the kind doc say, and reports what is left to build.
 
 ## Invariants
 
@@ -37,5 +37,6 @@ Design the interface `$ARGUMENTS` describes. The method is `${CLAUDE_PLUGIN_ROOT
 - Never invents a field, member or requirement: what the inputs leave unknown is an open question.
 - Never creates a folder without a yes, and offers the conventions file only where `docs/design/` already exists.
 - Never installs a linter, a generator or a package; a missing tool is reported.
-- Never commits, pushes or opens a pull request; "Implement now" hands that to the skills that own it.
-- Only `plan` writes `plan.md`: in ticket mode, "Add to plan" and "Implement now" go through `/sdlc:plan`.
+- Never implements behaviour. The only code it writes is contract code: the project that holds it, interfaces, abstract types, DTOs, models, records, enums, exceptions and options, with no member body beyond assigning its inputs. A type with behaviour stays as signatures in the design.
+- Never commits, pushes or opens a pull request.
+- Only `plan` writes `plan.md`: in ticket mode, "Add to plan" goes through `/sdlc:plan`.

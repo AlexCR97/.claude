@@ -8,8 +8,8 @@ A **design kind** is one sort of API the skill designs. Each has a kind doc besi
 
 | Kind   | Kind doc                     | Designs                                                                  | Delivers                                  |
 | ------ | ---------------------------- | ------------------------------------------------------------------------ | ----------------------------------------- |
-| `rest` | [`design/rest.md`](design/rest.md) | An HTTP API: resources, operations, schemas, status codes, cross-cutting contracts | OpenAPI 3.1 and its companion documents   |
-| `code` | [`design/code.md`](design/code.md) | A code module's public API: interfaces, classes, records, method signatures   | Signatures with contracts, and stub files |
+| `rest` | [`design/rest.md`](design/rest.md) | An HTTP API: resources, operations, schemas, status codes, cross-cutting contracts | OpenAPI 3.1, its companion documents, and the DTOs its schemas define |
+| `code` | [`design/code.md`](design/code.md) | A code module's public API: interfaces, classes, records, method signatures   | Signatures with contracts, and the contract types they declare |
 
 - **Common decisions** in [`design/common/`](design/common/) apply to every kind. A kind's own topics in `design/{kind}/` add to them, and where both decide the same thing the kind's topic wins.
 - **Choosing the kind**: the argument names it. Absent, infer it from the request (endpoints, HTTP, OpenAPI, a frontend's backend: `rest`; an interface, a class, a library, a method: `code`). Where the request fits both or neither, ask which.
@@ -109,6 +109,14 @@ When the repository has no `docs/design/` folder, the report says, before the co
 
 The developer confirms the report, corrects it, or stops. A correction reopens only the decisions it disputes: they go back to the interview with every other decision handed over as settled, and the full report is shown again. This repeats until a yes or a stop. Nothing is saved and no next step runs before the yes.
 
+## Contract code
+
+The skill designs; it never implements. The only code it writes is **contract code**: the types a design declares for its consumers, with no behaviour behind them.
+
+- **In:** the project that holds them, created when none exists; interfaces; abstract types whose members are all abstract; DTOs, request and response types, models and records, whose members only hold data; enums; exception types; options types. Documentation comments carry each member's contract.
+- **Out:** a member body that does more than assign its inputs (logic, validation, mapping, computed values); a concrete type with behaviour, such as a service, which the design shows as signatures and which gets no file; controllers, handlers, routes and middleware; persistence, migrations and clients; dependency-injection registration; tests.
+- **What contract code cannot hold** stays in the report and the design record as signatures, for `/sdlc:implement` or the developer to build.
+
 ## Next step
 
 After the yes (and, in ticket mode, saving the design record), ask with `AskUserQuestion`, no option preselected, which one step comes next. The developer picks one.
@@ -116,13 +124,15 @@ After the yes (and, in ticket mode, saving the design record), ask with `AskUser
 | Option                             | Shown                                              | Does                                                                                                                                                                                       |
 | ---------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Stop**                           | Always                                             | Nothing more.                                                                                                                                                                              |
-| **Generate docs and/or artifacts** | Always                                             | A second `AskUserQuestion`, multi-select, picks the files the kind doc lists; then writes them as below.                                                                                    |
-| **Implement now**                  | Always                                             | Ticket mode: `/sdlc:plan <ref>`, which reads the design record, then `/sdlc:implement <ref> all`, each with its own confirmations. On demand: implements in this session, test-first as [`tdd.md`](tdd.md) says, under the guard below. |
+| **Generate docs and/or artifacts** | Always                                             | A second `AskUserQuestion`, multi-select, picks the documents the kind doc lists; then writes them as below. No code.                                                                       |
+| **Implement now**                  | Always                                             | Writes the design's contract code, as above and as the kind doc says, under the rules below: the project first when the code belongs in one that does not exist, then the contract types, then a build. Nothing with behaviour: the report names what is left to build, and in ticket mode that `/sdlc:plan <ref>`, then `/sdlc:implement`, builds it. |
 | **Add to plan**                    | Ticket mode, when the ticket already has a `plan.md` | `/sdlc:plan <ref>` on its re-run path, asked to add one phase per interface or endpoint group from the design record. Only `plan` writes `plan.md`.                                         |
 
-**Writing files to the repository** (generate docs, and implementing on demand) changes the workspace:
+**Writing files to the repository** (generate docs, and Implement now) changes the workspace:
 
 - **Guard first.** Ask `guard check --op edit --repo <worktree>` ([`guard.md`](guard.md)). On a protected branch, offer a branch: in ticket mode the ticket branch and worktree `guard.md` names, on demand a name the developer confirms. Declined: stop, with the design still in the report (and the record, in ticket mode).
-- **Paths.** The kind doc says where each file goes. A spec goes beside the repository's existing spec, as an edit or a new file; documents go in `docs/design/{slug}/` when `docs/design/` exists. Anywhere else, ask for the path. **Never create a folder without a yes.**
+- **Paths.** The kind doc says where each file goes. A spec goes beside the repository's existing spec, as an edit or a new file; documents go in `docs/design/{slug}/` when `docs/design/` exists; contract code goes in the project the API belongs to. Anywhere else, ask for the path. **Never create a folder without a yes.**
+- **A new project**, when the contract code belongs in one that does not exist, is created at a path the developer confirms, with the language's own tool (such as `dotnet new classlib`, then `dotnet sln add`), following the layout of the repository's other projects. It adds no package.
 - **The conventions file**, `docs/design/interface-conventions.md`, holds the decisions that span the project (casing, versioning scheme, auth scheme, page sizes and the like), by ID, with their values. It is offered **only when `docs/design/` already exists**; without it the report says these decisions will be asked again next time, and no ADR or other file stands in. A conventions file that exists is edited, never replaced: a decision it already holds changes only when the interview settled it differently.
 - **Lint** what the kind doc says to lint, with the tools it names, when one is installed; when none is, say so. Never install one.
+- **Build** after writing contract code, and report any failure it caused; a fix stays within contract code.
