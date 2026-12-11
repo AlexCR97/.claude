@@ -1,0 +1,154 @@
+# Template for the rest kind's openapi.yaml. Replace every {placeholder};
+# keep one path per operation of the design and one schema per resource.
+openapi: 3.1.0
+info:
+  title: "{apiTitle}"
+  version: "{apiVersion}"
+  description: "{apiPurpose}"
+servers:
+  - url: "{serverUrl}"
+security:
+  - "{securitySchemeName}": []
+tags:
+  - name: "{resourcePlural}"
+paths:
+  /{resourcePlural}:
+    get:
+      operationId: "list{ResourcePlural}"
+      summary: "{listSummary}"
+      tags: ["{resourcePlural}"]
+      x-requirements: ["{requirementId}"]
+      x-screens: ["{screenName}"]
+      parameters:
+        - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/PageToken"
+        - $ref: "#/components/parameters/OrderBy"
+        - name: "{filterField}"
+          in: query
+          required: false
+          description: "One parameter per allow-listed filter (REST-FIL-1); an unlisted filter is a 400."
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "{listSummary}"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/{Resource}List"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: "create{Resource}"
+      summary: "{createSummary}"
+      tags: ["{resourcePlural}"]
+      x-requirements: ["{requirementId}"]
+      x-screens: ["{screenName}"]
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/{Resource}"
+      responses:
+        "201":
+          description: "Created."
+          headers:
+            Location:
+              description: "The new resource's URL."
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/{Resource}"
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  securitySchemes:
+    "{securitySchemeName}":
+      type: http
+      scheme: bearer
+  parameters:
+    PageSize:
+      name: pageSize
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+    PageToken:
+      name: pageToken
+      in: query
+      required: false
+      schema:
+        type: string
+    OrderBy:
+      name: orderBy
+      in: query
+      required: false
+      description: "Comma-separated fields from the allow-list, each optionally followed by ' desc' (REST-FIL-2)."
+      schema:
+        type: string
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+  responses:
+    Problem:
+      description: "An error, as RFC 9457 Problem Details."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+  schemas:
+    "{Resource}":
+      type: object
+      required: ["{requiredField}"]
+      properties:
+        id:
+          type: string
+          readOnly: true
+        "{fieldName}":
+          type: string
+          description: "{fieldMeaning} Origin: {fieldOrigin}."
+    "{Resource}List":
+      type: object
+      required: ["{resourcePlural}"]
+      properties:
+        "{resourcePlural}":
+          type: array
+          items:
+            $ref: "#/components/schemas/{Resource}"
+        nextPageToken:
+          type: string
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        errors:
+          type: array
+          items:
+            type: object
+            required: [pointer, detail]
+            properties:
+              pointer:
+                type: string
+              detail:
+                type: string
