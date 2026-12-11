@@ -8,7 +8,7 @@ GITHUB = "acme/billing-app/github/1234"
 ADO = "acme/billing-app/ado/1234"
 ADO_BOTH = ["--coordinate", "organization=acme", "--coordinate", "project=billing-app"]
 
-ENTRY = "# Journal entry - [#1234: Cache the ledger lookup](https://example.test)\n\n**Next:** write the cache test\n"
+ENTRY = "# Journal entry - 2026-11-23 14:05 UTC\n\n**Next:** write the cache test\n"
 
 
 def posted(name: str, entry: str = ENTRY) -> str:
@@ -200,11 +200,10 @@ def test_a_refresh_with_nothing_new_upstream_leaves_the_journal_as_it_was(
     }
 
 
-def checkpoint_here(sdlc_home: Path, ticket: str, name: str) -> None:
-    """What `checkpoint` leaves on this machine: the entry's file, whose comment it posted upstream."""
-    journal = sdlc_home / ticket / "journal"
-    journal.mkdir(parents=True, exist_ok=True)
-    (journal / name).write_text(ENTRY, encoding="utf-8")
+def checkpoint_here(run_cli, *arguments: str) -> None:
+    """What `checkpoint` does after posting its entry: mirror the journal alone, by `fetch --journal`."""
+    result = run_cli("fetch", *arguments, "--journal")
+    assert result.code == 0, result.err
 
 
 def test_a_github_issue_changed_only_by_this_machines_own_entries_says_only_the_journal_moved(
@@ -212,12 +211,12 @@ def test_a_github_issue_changed_only_by_this_machines_own_entries_says_only_the_
 ):
     github_with_comments("Which cache?", posted("2026-11-23T14-05-09Z.md"))
     run_cli("fetch", "github:1234")
-    checkpoint_here(sdlc_home, GITHUB, "2026-11-24T09-00-00Z.md")
     github_with_comments(
         "Which cache?",
         posted("2026-11-23T14-05-09Z.md"),
         posted("2026-11-24T09-00-00Z.md"),
     )
+    checkpoint_here(run_cli, "github:1234")
 
     report = run_cli("fetch", "github:1234", "--check").json
 
@@ -255,8 +254,8 @@ def test_a_github_issue_with_a_new_human_comment_beside_an_entry_is_more_than_th
 ):
     github_with_comments()
     run_cli("fetch", "github:1234")
-    checkpoint_here(sdlc_home, GITHUB, "2026-11-24T09-00-00Z.md")
     github_with_comments(posted("2026-11-24T09-00-00Z.md"), "Use Redis, not memcached.")
+    checkpoint_here(run_cli, "github:1234")
 
     report = run_cli("fetch", "github:1234", "--check").json
 
@@ -278,13 +277,13 @@ def test_a_work_item_whose_rev_moved_only_for_this_machines_entry_says_only_the_
         fields={"System.ChangedDate": "2026-11-23T10:00:00Z", "System.CommentCount": 0},
     )
     run_cli("fetch", "ado:1234", *ADO_BOTH)
-    checkpoint_here(sdlc_home, ADO, "2026-11-24T09-00-00Z.md")
     stub_work_item(
         rev=8,
         fields={"System.ChangedDate": "2026-11-24T09:00:05Z", "System.CommentCount": 1},
         comments=[ado_comment(1, posted("2026-11-24T09-00-00Z.md"))],
     )
     az_stub.respond(f"{ADO_ITEM}?fields=System.Rev", {"id": 1234, "rev": 8})
+    checkpoint_here(run_cli, "ado:1234")
 
     report = run_cli("fetch", "ado:1234", "--check").json
 
@@ -301,13 +300,13 @@ def test_a_work_item_retitled_beside_an_entry_is_more_than_the_journal(
 ):
     stub_work_item(rev=7)
     run_cli("fetch", "ado:1234", *ADO_BOTH)
-    checkpoint_here(sdlc_home, ADO, "2026-11-24T09-00-00Z.md")
     stub_work_item(
         rev=9,
         fields={"System.Title": "Cache the ledger lookup in Redis"},
         comments=[ado_comment(1, posted("2026-11-24T09-00-00Z.md"))],
     )
     az_stub.respond(f"{ADO_ITEM}?fields=System.Rev", {"id": 1234, "rev": 9})
+    checkpoint_here(run_cli, "ado:1234")
 
     report = run_cli("fetch", "ado:1234", "--check").json
 
@@ -328,3 +327,33 @@ def test_an_unmoved_ticket_whose_mirror_holds_an_entry_journal_lacks_reads_journ
     assert report["changed"] is False
     assert report["journal"]["unmirrored"] == ["2026-11-23T14-05-09Z.md"]
     assert report["journal"]["newest_unmirrored"]["entry"] == ENTRY
+
+
+def test_fetch_journal_mirrors_a_posted_entry_and_leaves_the_rest_of_the_mirror_alone(
+    run_cli, bound, source, sdlc_home, az_stub
+):
+    source.comments()
+    run_cli(*source.arguments)
+    ticket_dir = sdlc_home / source.ticket
+    raw = (ticket_dir / "raw" / "raw.json").read_bytes()
+    record = (ticket_dir / "ticket.json").read_bytes()
+    source.comments("Use Redis, not memcached.", posted("2026-11-24T09-00-00Z.md"))
+    az_stub.respond(f"{ADO_ITEM}?fields=System.Rev", {"id": 1234, "rev": 8})
+
+    result = run_cli(*source.arguments, "--journal")
+
+    assert result.code == 0, result.err
+    assert result.json["journal"] == {
+        "written": ["2026-11-24T09-00-00Z.md"],
+        "kept": [],
+    }
+    assert journal_of(sdlc_home, source.ticket) == {"2026-11-24T09-00-00Z.md": ENTRY}
+    assert (ticket_dir / "raw" / "raw.json").read_bytes() == raw
+    assert (ticket_dir / "ticket.json").read_bytes() == record
+
+
+def test_fetch_journal_needs_a_mirror_to_read_against(run_cli, bound, source):
+    result = run_cli(*source.arguments, "--journal")
+
+    assert result.code != 0
+    assert "no mirror" in result.err

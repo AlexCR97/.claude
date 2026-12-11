@@ -6,7 +6,7 @@ Usage:
     python sdlc.py resolve [<ref>] [--new --title "..."] [--context namespace[/product]]
                            [--coordinate name=value ...]
     python sdlc.py effect <script> [--context namespace[/product]]
-    python sdlc.py fetch <ref> [--check] [--context namespace[/product]]
+    python sdlc.py fetch <ref> [--check | --journal] [--context namespace[/product]]
                            [--coordinate name=value ...]
     python sdlc.py sync <ref> [--pull <url> ...] [--context namespace[/product]]
                           [--coordinate name=value ...]
@@ -83,7 +83,11 @@ def verb_effect(args: argparse.Namespace) -> int:
 
 
 def verb_fetch(args: argparse.Namespace) -> int:
-    run = fetch.check if args.check else fetch.fetch
+    run = fetch.fetch
+    if args.check:
+        run = fetch.check
+    elif args.journal:
+        run = fetch.mirror_journal
     emit(run(args.ref, args.coordinate, args.context, Path.cwd()))
     return EXIT_OK
 
@@ -222,10 +226,16 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="NAME=VALUE",
         help="where the ticket lives upstream, once per coordinate",
     )
-    fetching.add_argument(
+    fetch_mode = fetching.add_mutually_exclusive_group()
+    fetch_mode.add_argument(
         "--check",
         action="store_true",
         help="compare the recorded revision with the live one and write nothing",
+    )
+    fetch_mode.add_argument(
+        "--journal",
+        action="store_true",
+        help="mirror only the journal entries upstream into journal/",
     )
     fetching.set_defaults(handler=verb_fetch)
 

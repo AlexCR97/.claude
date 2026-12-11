@@ -50,7 +50,7 @@ def test_an_unchanged_ticket_is_not_refreshed_and_names_no_field(
     assert raw_of(sdlc_home, GITHUB) == mirror
 
 
-ENTRY = "# Journal entry - [#1234: Cache the ledger lookup](https://example.test)\n\n**Next:** write the cache test\n"
+ENTRY = "# Journal entry - 2026-11-25 10:00 UTC\n\n**Next:** write the cache test\n"
 
 
 def posted(name: str) -> dict:
@@ -68,9 +68,8 @@ def test_a_ticket_whose_only_change_is_this_machines_journal_post_is_not_refresh
     run_cli("fetch", "github:1234")
     mirror = raw_of(sdlc_home, GITHUB)
     name = "2026-11-25T10-00-00Z.md"
-    (sdlc_home / GITHUB / "journal").mkdir()
-    (sdlc_home / GITHUB / "journal" / name).write_text(ENTRY, encoding="utf-8")
     stub_issue(comments=[posted(name)])
+    assert run_cli("fetch", "github:1234", "--journal").code == 0
 
     result = run_cli("sync", "github:1234")
 

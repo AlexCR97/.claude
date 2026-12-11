@@ -1,11 +1,11 @@
 # Journal
 
-The format of a ticket's journal (`journal/`), of a journal entry posted upstream, and of the pull request record (`pulls.md`). Entries are written and posted only by `checkpoint`, mirrored from upstream by `fetch`; `resume` reads the latest entry. `sync` rewrites the pull request record ([`sync.md`](sync.md)). Terms are in [`GLOSSARY.md`](../GLOSSARY.md).
+The format of a ticket's journal (`journal/`), of a journal entry posted upstream, and of the pull request record (`pulls.md`). `checkpoint` writes a local ticket's entries and posts a remote ticket's; `fetch` alone writes a remote ticket's `journal/`, as its mirror; `resume` reads the latest entry. `sync` rewrites the pull request record ([`sync.md`](sync.md)). Terms are in [`GLOSSARY.md`](../GLOSSARY.md).
 
 ## Entry file
 
 - **Name:** `journal/{YYYY-MM-DD}T{HH-MM-SS}Z.md`, the UTC time the entry is written, with `-` where a clock has `:`. The names sort in time order. Read the clock in UTC (`date -u +%Y-%m-%dT%H-%M-%SZ`, or `(Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH-mm-ssZ")`).
-- **Created once, never edited or deleted.** Before writing, list `journal/` and confirm the name is free; when it is taken, use the next free second. A correction is a new entry that says what it corrects.
+- **Created once, never edited or deleted.** Before writing or posting, confirm the name is free in `journal/` and, on a remote ticket, among the entries upstream; when it is taken, use the next free second. A correction is a new entry that says what it corrects.
 - **The latest entry stands alone.** It carries forward every question and blocker still open from the previous one. An item is dropped only when this session resolved it, and the entry says how under Decisions.
 - **No ticket location inside an entry.** The directory is the record of where a ticket is filed, and a stored location goes stale. A reference to another ticket is short within this ticket's product and qualified across products.
 
@@ -14,15 +14,13 @@ The format of a ticket's journal (`journal/`), of a journal entry posted upstrea
 An entry is about 250 words: what a later session needs to pick the work up, and nothing it can read for itself from git, the plan or the ticket. Each line is one fact, written once.
 
 ````markdown
-# Journal entry - [{reference}: {title}]({url or raw/ticket.md})
-
-## {YYYY-MM-DD HH:MM} UTC - {stage}
+# Journal entry - {YYYY-MM-DD HH:MM} UTC
 
 **Where:** `{repository}` @ `{branch}`, HEAD `{sha}` ({subject}){, base `{base branch}`}
 
 **Worktree state:** {N modified, N untracked, uncommitted}
 
-**Stopped at:** {the step and its honest state, in at most two sentences}
+**Stopped at:** {the step} - {its honest state, in at most two sentences}
 
 **Next:** {the single next action, in one sentence}
 
@@ -51,7 +49,8 @@ An entry is about 250 words: what a later session needs to pick the work up, and
 - {the blocker, and what would clear it}
 ````
 
-- **Stage** is `Phase N, Step N.M`, or `Planning`, `Refinement` or `Review`.
+- **The title** is the UTC time the entry is written, to the minute. It names neither the ticket, which the entry's directory or comment already belongs to, nor the step, which Stopped at opens with.
+- **Stopped at opens with the step**: `Phase N, Step N.M`, or `Planning`, `Refinement` or `Review`.
 - **Where, Stopped at and Next are always present.** Where names the repository by name and the base only when it is not the default branch. Outside a repository, `**Where:** not in a repository`. When the work spans several worktrees, write one Where, and one Worktree state when it applies, per worktree.
 - **Worktree state is present only when the worktree is not clean**: uncommitted or untracked files.
 - **Next is specific enough to start on without re-reading anything**: a file and an action, never a bare "Continue Phase 2". When nothing is pending: `Nothing pending; all phases complete. Awaiting review.`
@@ -62,20 +61,18 @@ An entry is about 250 words: what a later session needs to pick the work up, and
 - **Proof** holds the verdict table of each `/sdlc:prove` run this session made, as [`proofs.md`](proofs.md#the-record) says, with a claim named in a few words and the shortfall lines below it; the full record is under `artifacts/proofs/`. It sits outside the word budget.
 - **Open questions and Blockers are one line each.**
 - **Omit an empty Done, Decisions, Proof, Open questions or Blockers section.**
-- **This shape is for new entries.** An earlier entry, and the comment that posted it, keep the shape they were written in; a reader takes its Inferences section as assumed decisions.
+- **This shape is for new entries.** An earlier entry, and the comment that posted it, keep the shape they were written in: a title linking the ticket, then a `## {time} UTC - {step}` line. A reader takes that line's step as where it stopped, and its Inferences section as assumed decisions.
 
 An entry in this shape:
 
 ````markdown
-# Journal entry - [#1234: Cache the ledger lookup](https://github.com/acme/ledger/issues/1234)
-
-## 2026-11-25 17:15 UTC - Phase 2, Step 2.1
+# Journal entry - 2026-11-25 17:15 UTC
 
 **Where:** `ledger` @ `feat/1234-cache-ledger`, HEAD `8b6f2655` (feat(ledger): cache account lookups)
 
 **Worktree state:** 2 modified, 1 untracked, uncommitted
 
-**Stopped at:** Step 2.1's eviction test is written and fails as expected; the eviction itself is half-done in `LedgerCache.cs`.
+**Stopped at:** Phase 2, Step 2.1 - the eviction test is written and fails as expected; the eviction itself is half-done in `LedgerCache.cs`.
 
 **Next:** Make `LedgerCacheTests.Evicts_after_ttl` pass by evicting expired entries in `LedgerCache.Get`.
 
@@ -98,27 +95,28 @@ An entry in this shape:
 
 ## Posted entry
 
-A remote ticket's journal lives upstream: `checkpoint` posts every new entry as one comment on the GitHub issue or Azure DevOps work item, after writing its file. A local ticket's entries stay on disk. Only entries go upstream; the plan, the pull request record and artifacts stay local.
+A remote ticket's journal lives upstream: `checkpoint` posts every new entry as one comment on the GitHub issue or Azure DevOps work item, and writes no file of its own. Once the comment lands, it runs `fetch --journal`, which mirrors the entry into `journal/` as upstream holds it ([Mirrored entry](#mirrored-entry)). A local ticket's entries are files on disk only. Only entries go upstream; the plan, the pull request record and artifacts stay local.
 
 ````markdown
 sdlc-journal-entry `2026-11-23T14-05-09Z.md`
 
-# Journal entry - [...](...)
+# Journal entry - 2026-11-23 14:05 UTC
 ...
 ````
 
-- **Marker.** The comment's first line is exactly `` sdlc-journal-entry `{entry file name}` ``, the name the entry has in `journal/`. It matches ``^sdlc-journal-entry `(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z\.md)`$``, and the capture is the file name. A comment whose first line does not match is not a journal entry, whatever else it says. The backticks keep a renderer from linking the name as a `.md` domain.
-- **Posted form.** The marker line, one blank line, then the entry file's content verbatim: the full entry, never a summary. Both sources take Markdown; how each is posted is in its provider note (`providers/github.md`, `providers/ado.md`).
+- **Marker.** The comment's first line is exactly `` sdlc-journal-entry `{entry file name}` ``, the name the entry takes in `journal/`. It matches ``^sdlc-journal-entry `(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z\.md)`$``, and the capture is the file name. A comment whose first line does not match is not a journal entry, whatever else it says. The backticks keep a renderer from linking the name as a `.md` domain.
+- **Posted form.** The marker line, one blank line, then the entry verbatim: the full entry, never a summary. Both sources take Markdown; how each is posted is in its provider note (`providers/github.md`, `providers/ado.md`).
 - **Posted once, never edited or deleted**, like the file. A correction is a new entry, posted as its own comment.
-- **Unposted entries.** An entry whose post fails keeps its file and is listed in `ticket.json` `unposted_journal`: file names, oldest first. The next checkpoint posts that backlog, oldest first, before its own entry, removing each name as its comment lands, and the key when none is left. Before re-posting a listed entry, read the ticket's comments and drop the name if its marker is already there: a post can land even when its answer is lost.
-- **Not backfilled.** Entries written before a ticket's journal was posted stay local; the next entry carries forward what is open.
+- **A failed post is not kept.** `checkpoint` warns that the entry was not posted, with the error, and does nothing else: no file, no backlog, no retry. A checkpoint runs only where the ticket was just synced, so a failed post is rare, and losing its entry is an accepted risk ([ADR 0017](../docs/adr/0017-a-remote-tickets-journal-is-written-only-by-its-mirror.md)).
+- **A failed read-back loses nothing.** When the post landed but `fetch --journal` failed, the entry is upstream, and the next sync mirrors it.
+- **Not backfilled.** Entries written before a ticket's journal was posted stay in `journal/`; the next entry carries forward what is open.
 
 ## Mirrored entry
 
-A remote ticket's `journal/` is part of its mirror. `fetch`, run by `intake` and `sync`, writes each marked comment upstream as the file its marker names, holding the entry as posted: the comment after the marker line and the blank line. A file already in `journal/` is never overwritten, so a mirror only gains entries. Its report's `fetched.journal` lists the names `written` and those `kept`.
+A remote ticket's `journal/` is part of its mirror, and only `fetch` writes it. `fetch`, run by `intake` and `sync`, and `fetch --journal`, run by `checkpoint` after its post, write each marked comment upstream as the file its marker names, holding the entry as posted: the comment after the marker line and the blank line. A file already in `journal/` is never overwritten, so a mirror only gains entries. Its report's `fetched.journal` lists the names `written` and those `kept`; `fetch --journal` reports the same as `journal`, and writes nothing else: `raw/` and `ticket.json` stay as they were.
 
 - **Read tolerantly.** Whitespace, a BOM and CRLF around the marker line do not hide it. A name posted twice counts once, as first posted.
-- **The latest entry** is the greatest name among `journal/` and the entries upstream: names sort in time order on every machine. An unposted entry is in `journal/` only; an entry another machine posted is upstream only until the next sync.
+- **The latest entry** is the greatest name among `journal/` and the entries upstream: names sort in time order on every machine. An entry another machine posted is upstream only until the next sync.
 - **`fetch --check`** adds, for a remote ticket it reached upstream:
   - `journal`: `upstream`, every entry's name, oldest first; `unmirrored`, those `journal/` lacks; and while any is unmirrored, `newest_unmirrored`, `{name, entry, author}`, the newest of them in full. With `changed` it reads the live comments, otherwise the mirror's.
   - `status`, the one value a skill acts on. Every post moves the revision, so after a checkpoint `changed` is true and `status` says whether that is all it was:
