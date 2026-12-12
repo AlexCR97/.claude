@@ -1,0 +1,88 @@
+"""Kind: probe.
+
+A test fixture: runs the checks of the scenario FIXTURE_SCENARIO names."""
+
+from pathlib import Path
+
+from _scriptlib import CheckFailed, Context, Option, Script
+
+SCRIPT = Script(
+    kind="probe",
+    description=__doc__,
+    writes=False,
+    options=[
+        Option("scenario", "Scenario:", env="FIXTURE_SCENARIO"),
+        Option("counter", "Call counter file:", env="FIXTURE_COUNTER", required=False),
+        Option(
+            "passes_on",
+            "Call on which `eventually` passes:",
+            env="FIXTURE_PASSES_ON",
+            default="3",
+        ),
+        Option("expected", "Expected values per item (profile.json only):", default={}),
+    ],
+)
+
+
+def count(context: Context) -> int:
+    path = Path(context.settings["counter"])
+    calls = int(path.read_text(encoding="utf-8")) + 1 if path.exists() else 1
+    path.write_text(str(calls), encoding="utf-8")
+    return calls
+
+
+def lost(context: Context):
+    count(context)
+    raise ConnectionError("connection refused")
+
+
+def wrong(context: Context):
+    count(context)
+    raise CheckFailed("the row count is wrong")
+
+
+def main(context: Context):
+    probe = context.probe
+    scenario = context.settings["scenario"]
+    if scenario == "mixed":
+        probe.check("token", lambda: "abc", group="auth")
+        probe.check("rows", lambda: 3, group="data", expected=5)
+        probe.check("schema", lambda: "v2", group="data", expected="v2")
+        probe.check("index", lambda: False, group="data", severity="warn")
+    elif scenario == "warn":
+        probe.check("token", lambda: "abc", group="auth")
+        probe.check("index", lambda: False, group="data", severity="warn")
+    elif scenario == "needs":
+        probe.check("token", lambda: None, group="auth")
+        probe.check("workspace", lambda: "ws", group="fabric", needs=["token"])
+    elif scenario == "info":
+        probe.check("token", lambda: "abc", group="auth")
+        probe.check("note", lambda: False, group="auth", gating=False)
+    elif scenario == "precondition":
+        probe.check(
+            "reachable", lambda: lost(context), group="network", precondition=True
+        )
+        probe.check("later", lambda: print("later ran") or True, group="data")
+    elif scenario == "error":
+        probe.check("lost", lambda: lost(context), group="network")
+    elif scenario == "fail-once":
+        probe.check("wrong", lambda: wrong(context), group="data")
+    elif scenario == "fanout":
+        observed = {"a": 1, "b": 3}
+        probe.check("token", lambda: "abc", group="auth")
+        for item, value in context.settings["expected"].items():
+            probe.check(
+                f"value:{item}",
+                lambda item=item: observed[item],
+                group="values",
+                item=item,
+                expected=value,
+            )
+    elif scenario == "eventually":
+        passes_on = int(context.settings["passes_on"])
+        probe.check("ready", lambda: count(context) >= passes_on, group="deploy")
+    return probe.finish()
+
+
+if __name__ == "__main__":
+    SCRIPT.run(main)
