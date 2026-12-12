@@ -343,3 +343,46 @@ def test_accepting_a_confirmation_goes_on(script_tool: ScriptTool):
 
     assert result.code == 0
     assert lines(result.out)[-1] == "Result: OK (exit 0): confirmed"
+
+
+def test_wizard_help_exits_ok(script_tool: ScriptTool):
+    result = script_tool.run("wizard.py", "--help")
+
+    assert result.code == 0
+
+
+def test_wizard_with_no_input_aborts_instead_of_waiting(script_tool: ScriptTool):
+    script_tool.profile("acme-dev")
+
+    result = script_tool.run("wizard.py", "--profile", "acme-dev", timeout=20)
+
+    assert result.code == 130
+    assert lines(result.out)[0] == "Profile: acme-dev (non-production); mode: guided"
+    assert (
+        lines(result.out)[-1]
+        == "Result: ABORTED (exit 130): no input for EXAMPLE_PUBLISHABLE_KEY"
+    )
+
+
+def test_wizard_writes_the_profile_and_keeps_saved_values_on_a_rerun(
+    script_tool: ScriptTool,
+):
+    profile = script_tool.profile("acme-dev")
+    secret = "s3cr3t-from-wizard"
+
+    first = script_tool.run(
+        "wizard.py", "--profile", "acme-dev", stdin=f"\npk-123\n{secret}\n", timeout=20
+    )
+    again = script_tool.run(
+        "wizard.py", "--profile", "acme-dev", stdin="\n\n\n", timeout=20
+    )
+
+    env = (profile / ".env").read_text(encoding="utf-8")
+    assert first.code == 0
+    assert lines(first.out)[-1] == "Result: OK (exit 0): 1 of 1 stages done"
+    assert secret not in first.out + first.err
+    assert again.code == 0
+    assert env.splitlines() == [
+        "EXAMPLE_PUBLISHABLE_KEY='pk-123'",
+        f"EXAMPLE_SECRET_KEY='{secret}'",
+    ]

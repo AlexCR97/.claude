@@ -10,13 +10,17 @@ Standard library only, so it never adds a dependency to a command.
 from __future__ import annotations
 
 import argparse
+import getpass
 import json
 import os
 import re
+import shutil
 import socket
+import subprocess
 import sys
 import time
 import urllib.error
+import webbrowser
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from enum import IntEnum, StrEnum
@@ -68,8 +72,9 @@ class Context:
     production: bool
     apply: bool
     settings: dict[str, Any]
-    secrets: tuple[str, ...] = ()
+    secrets: list[str] = field(default_factory=list)
     selection: Selection = field(default_factory=lambda: Selection((), ()))
+    profile_dir: Path | None = None
     _probe: Probe | None = field(default=None, repr=False)
 
     @property
@@ -78,6 +83,17 @@ class Context:
         if self._probe is None:
             self._probe = Probe(self.selection)
         return self._probe
+
+    def wizard(self, stages: int) -> Wizard:
+        """The UI of a wizard of this many stages, writing to the profile's `.env`."""
+        if self.profile_dir is None:
+            raise UsageError("a wizard needs a profile folder")
+        return Wizard(self.profile_dir / ".env", stages, self.add_secret)
+
+    def add_secret(self, value: str) -> None:
+        """Mask a value learned during the run, such as one a wizard asked for."""
+        if value and value not in self.secrets:
+            self.secrets.append(value)
 
     def mask(self, text: str) -> str:
         return mask(text, self.secrets)
@@ -158,7 +174,7 @@ TRANSPORT_ERRORS: tuple[type[BaseException], ...] = (
 class MaskingStream:
     """Wraps stdout or stderr so no secret is ever printed, whoever prints it."""
 
-    def __init__(self, stream: TextIO, secrets: tuple[str, ...]) -> None:
+    def __init__(self, stream: TextIO, secrets: list[str]) -> None:
         self._stream = stream
         self._secrets = secrets
 
@@ -407,6 +423,205 @@ def _short(value: Any, limit: int = 40) -> str:
     return text if len(text) <= limit else text[: limit - 3] + "..."
 
 
+class Wizard:
+    """Walks a human through steps only they can take, one stage on screen at a time.
+
+    Ported from the wizard of mattpocock-skills (`/wizard`), whose UX it keeps: a banner,
+    numbered stages, browser hand-offs, values captured back into the profile's `.env`
+    and offered again on a re-run, and a closing list of what is still to do by hand.
+    """
+
+    def __init__(
+        self, env_file: Path, stages: int, add_secret: Callable[[str], None]
+    ) -> None:
+        self.env_file = env_file
+        self.stages = stages
+        self._add_secret = add_secret
+        self._index = 0
+        self._tty = sys.stdout.isatty()
+        self._colour = self._tty and "NO_COLOR" not in os.environ
+        self.written_env: list[str] = []
+        self.written_secrets: list[str] = []
+        self.skipped: list[str] = []
+
+    def _style(self, code: str, text: str) -> str:
+        return f"\033[{code}m{text}\033[0m" if self._colour else text
+
+    def _clear(self) -> None:
+        # Only on a terminal, so a piped log keeps every stage.
+        if self._tty:
+            print("\033[2J\033[3J\033[H", end="", flush=True)
+
+    def banner(self, title: str) -> None:
+        self._clear()
+        print(f"\n{self._style('1;34', '  ' + title)}")
+        print(self._style("2", f"  {self.stages} stages") + "\n")
+        self.note("You drive the browser; this wizard tells you exactly what to do and")
+        self.note(
+            "captures the values you copy back. Stop any time with Ctrl-C and re-run"
+        )
+        self.note("later, since it remembers values already saved.")
+        self.pause("Ready to start?")
+
+    def stage(self, name: str) -> None:
+        self._clear()
+        self._index += 1
+        print(
+            "\n" + self._style("1;34", f"> Stage {self._index}/{self.stages} - {name}")
+        )
+
+    def say(self, text: str) -> None:
+        print(f"  {text}")
+
+    def step(self, text: str) -> None:
+        print(f"  {self._style('34', '*')} {text}")
+
+    def note(self, text: str) -> None:
+        print(f"  {self._style('2', text)}")
+
+    def warn(self, text: str) -> None:
+        print(f"  {self._style('33', '! ' + text)}")
+
+    def open_url(self, url: str) -> None:
+        print(f"  {self._style('32', '-> opening')} {url}")
+        try:
+            # WSL has no browser of its own; wslview hands the URL to Windows.
+            if shutil.which("wslview"):
+                opened = subprocess.run(["wslview", url], check=False).returncode == 0
+            else:
+                opened = webbrowser.open(url)
+        except OSError:
+            opened = False
+        if not opened:
+            self.warn(f"couldn't open a browser, so visit it manually: {url}")
+
+    def pause(self, message: str = "Press Enter to continue") -> None:
+        print(f"  {self._style('2', message)} ", end="", flush=True)
+        try:
+            input()
+        except EOFError:
+            print()
+
+    def confirm(self, question: str) -> bool:
+        print(f"  {self._style('33', '? ' + question)} [y/N] ", end="", flush=True)
+        try:
+            return input().strip().casefold().startswith("y")
+        except EOFError:
+            print()
+            return False
+
+    def ask(self, key: str, prompt: str) -> str:
+        """Visible input; Enter keeps the value already saved under `key`."""
+        current = _read_env(self.env_file).get(key, "")
+        hint = f" {self._style('2', '[Enter keeps current]')}" if current else ""
+        try:
+            value = input(f"  {self._style('1', prompt)}{hint} ").strip()
+        except EOFError as error:
+            print()
+            raise Aborted(f"no input for {key}") from error
+        return value or current
+
+    def ask_secret(self, key: str, prompt: str) -> str:
+        """Hidden input; Enter keeps the value already saved under `key`."""
+        current = _read_env(self.env_file).get(key, "")
+        hint = " [Enter keeps current]" if current else ""
+        # getpass reads the console, not a piped stdin, so a piped run reads stdin.
+        read = getpass.getpass if sys.stdin.isatty() else input
+        try:
+            value = read(f"  {prompt}{hint} ").strip()
+        except EOFError as error:
+            print()
+            raise Aborted(f"no input for {key}") from error
+        value = value or current
+        self._add_secret(value)
+        return value
+
+    def write_env(self, key: str, value: str) -> None:
+        """Upsert `key` into the profile's `.env`; a new file is readable by its owner only."""
+        if "\n" in value or ("'" in value and '"' in value):
+            raise UsageError(
+                f"{key} holds a newline or both quote kinds: write it by hand"
+            )
+        quote = '"' if "'" in value else "'"
+        self.env_file.parent.mkdir(parents=True, exist_ok=True)
+        if not self.env_file.exists():
+            os.close(os.open(self.env_file, os.O_CREAT | os.O_WRONLY, 0o600))
+        lines = [
+            line
+            for line in self.env_file.read_text(encoding="utf-8").splitlines()
+            if not line.startswith(f"{key}=")
+        ]
+        lines.append(f"{key}={quote}{value}{quote}")
+        self.env_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        self.written_env.append(key)
+        print(f"  {self._style('32', 'ok wrote')} {key} -> {self.env_file}")
+
+    def _gh_ready(self) -> bool:
+        if not shutil.which("gh"):
+            return False
+        status = subprocess.run(
+            ["gh", "auth", "status"], capture_output=True, check=False
+        )
+        return status.returncode == 0
+
+    def set_secret(self, name: str, value: str) -> None:
+        """Set a GitHub Actions secret of the current repository through `gh`."""
+        self._add_secret(value)
+        if self._gh_ready():
+            done = subprocess.run(
+                ["gh", "secret", "set", name],
+                input=value,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            if done.returncode == 0:
+                self.written_secrets.append(name)
+                print(f"  {self._style('32', 'ok set')} GitHub secret {name}")
+                return
+        self.skipped.append(
+            f"GitHub secret {name} (set it by hand: gh secret set {name})"
+        )
+        self.warn(f"skipped GitHub secret {name}: gh not ready; set it later")
+
+    def set_var(self, name: str, value: str) -> None:
+        """Set a GitHub Actions variable of the current repository through `gh`."""
+        if self._gh_ready():
+            done = subprocess.run(
+                ["gh", "variable", "set", name, "--body", value],
+                capture_output=True,
+                check=False,
+            )
+            if done.returncode == 0:
+                print(f"  {self._style('32', 'ok set')} GitHub variable {name}")
+                return
+        self.skipped.append(f"GitHub variable {name}")
+        self.warn(f"skipped GitHub variable {name}: gh not ready; set it later")
+
+    def finish(self) -> str:
+        """Close with what was written and what is still manual; the run's Result detail."""
+        self._clear()
+        print(f"\n{self._style('1;32', '  Setup complete')}")
+        if self.written_env:
+            self.note(
+                f"wrote {len(self.written_env)} value(s) to {self.env_file}: "
+                + ", ".join(self.written_env)
+            )
+        if self.written_secrets:
+            self.note(
+                f"set {len(self.written_secrets)} GitHub secret(s): "
+                + ", ".join(self.written_secrets)
+            )
+        if self.skipped:
+            print()
+            self.warn("still to do by hand:")
+            for item in self.skipped:
+                self.note(f"  - {item}")
+        print()
+        manual = f"; {len(self.skipped)} left to do by hand" if self.skipped else ""
+        return f"{self._index} of {self.stages} stages done{manual}"
+
+
 @dataclass
 class ProfileFiles:
     """What a profile's folders hold, the scope level layered over the environment's."""
@@ -436,12 +651,14 @@ class Script:
         description: str,
         options: list[Option],
         writes: bool,
+        interactive: bool = False,
         root: Path | None = None,
     ) -> None:
         self.kind = kind
         self.description = description
         self.options = options
         self.writes = writes
+        self.interactive = interactive
         self.root = root or Path(sys.argv[0]).resolve().parent
 
     def run(self, main: Main, argv: list[str] | None = None) -> None:
@@ -468,22 +685,19 @@ class Script:
         production = is_production(
             profile.environment, declared.strip().casefold() in TRUE_WORDS
         )
-        mode = ("apply" if apply else "plan") if self.writes else "read"
+        if self.writes:
+            mode = "apply" if apply else "plan"
+        else:
+            mode = "guided" if self.kind == "wizard" else "read"
         print(
             f"Profile: {profile} ({'production' if production else 'non-production'}); mode: {mode}"
         )
         settings = self._settings(files, args)
-        secrets = tuple(
-            sorted(
-                (
-                    str(settings[option.name])
-                    for option in self.options
-                    if option.secret and settings[option.name]
-                ),
-                key=len,
-                reverse=True,
-            )
-        )
+        secrets = [
+            str(settings[option.name])
+            for option in self.options
+            if option.secret and settings[option.name]
+        ]
         sys.stdout = MaskingStream(sys.stdout, secrets)
         sys.stderr = MaskingStream(sys.stderr, secrets)
         if apply and production and not args.confirm_production:
@@ -496,7 +710,15 @@ class Script:
                 tuple(getattr(args, "only", None) or ()),
                 tuple(getattr(args, "item", None) or ()),
             )
-            return Context(profile, production, apply, settings, secrets, selection)
+            return Context(
+                profile,
+                production,
+                apply,
+                settings,
+                secrets,
+                selection,
+                profile_dir=self.root / "profiles" / str(profile),
+            )
 
         if self.kind != "probe":
             return _outcome(main(context()))
@@ -615,6 +837,14 @@ class Script:
                 values[option.name] = files.document[option.name]
             else:
                 values[option.name] = option.default
+            if (
+                self.interactive
+                and sys.stdin.isatty()
+                and option.required
+                and values[option.name] in (None, "")
+            ):
+                read = getpass.getpass if option.secret else input
+                values[option.name] = read(f"  {option.prompt} ").strip()
         missing = [
             option.env or option.name
             for option in self.options
@@ -636,9 +866,9 @@ def _outcome(returned: str | tuple[Exit, str] | None) -> tuple[Exit, str]:
     return returned if isinstance(returned, tuple) else (Exit.OK, returned or "done")
 
 
-def mask(text: str, secrets: tuple[str, ...]) -> str:
+def mask(text: str, secrets: list[str]) -> str:
     """Replace every secret of 4 or more characters, longest first, with ***."""
-    for secret in secrets:
+    for secret in sorted(secrets, key=len, reverse=True):
         if len(secret) >= 4:
             text = text.replace(secret, "***")
     return text
@@ -699,8 +929,14 @@ def _read_env(path: Path) -> dict[str, str]:
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, value = line.split("=", 1)
-        values[key.strip()] = value.strip()
+        values[key.strip()] = _unquote(value.strip())
     return values
+
+
+def _unquote(value: str) -> str:
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+        return value[1:-1]
+    return value
 
 
 def _read_json(path: Path) -> Mapping[str, Any]:
