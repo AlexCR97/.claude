@@ -72,7 +72,7 @@ A connection, timeout or name-resolution error the command lets escape ends `UNR
 
 The check model is a probe's ([`script/probe.md`](script/probe.md)), and any command may use it.
 
-- A **check** has an id, a group, an optional label and item, what it observed, what it expected and how long it took. `context.probe.check(id, run, group=..., expected=..., needs=[...])` runs it. Without `expected`, a truthy observation passes; a callable `expected` is a predicate. A check that raises `CheckFailed` fails with that message.
+- A **check** has an id, a group, an optional label and item, what it observed, what it expected and how long it took. `context.probe.check(id, run, group=..., expected=..., needs=[...])` runs it. Without `expected`, a truthy observation passes; a callable `expected` is a predicate, shown in the report and the evidence by its function's name, or as `a predicate` for a lambda, so name the function when what it expects matters to the reader. A check that raises `CheckFailed` fails with that message.
 - **Statuses**: `PASS`; `FAIL`, including an HTTP error status the check let escape; `WARN`, a failure of a check marked `severity="warn"`, which does not fail the run; `ERROR`, the check could not run; `SKIPPED`, a check it `needs` did not pass.
 - **Gating or info**: a check with `gating=False` only describes, and never changes the result.
 - **Preconditions**: a check with `precondition=True` that does not pass stops the run `UNREACHABLE`.

@@ -43,6 +43,10 @@ def wrong(context: Context):
     raise CheckFailed("the row count is wrong")
 
 
+def is_object(value: object) -> bool:
+    return isinstance(value, dict)
+
+
 def not_found(context: Context):
     count(context)
     raise urllib.error.HTTPError(
@@ -90,6 +94,11 @@ def main(context: Context):
     elif scenario == "eventually":
         passes_on = int(context.settings["passes_on"])
         probe.check("ready", lambda: count(context) >= passes_on, group="deploy")
+    elif scenario == "predicates":
+        probe.check("named", lambda: {"a": 1}, group="shape", expected=is_object)
+        probe.check(
+            "anonymous", lambda: 3, group="shape", expected=lambda value: value > 2
+        )
     elif scenario == "http-404":
         probe.check("live", lambda: not_found(context), group="deploy")
     elif scenario == "needs-info":

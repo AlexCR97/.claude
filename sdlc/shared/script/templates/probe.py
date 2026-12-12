@@ -29,6 +29,10 @@ SCRIPT = Script(
 )
 
 
+def is_object(value: object) -> bool:
+    return isinstance(value, dict)
+
+
 def main(context: Context) -> tuple[Exit, str]:
     probe = context.probe
     target = Path(context.settings["target_file"])
@@ -37,7 +41,7 @@ def main(context: Context) -> tuple[Exit, str]:
         "target-parses",
         lambda: json.loads(target.read_text(encoding="utf-8")),
         group="target",
-        expected=lambda value: isinstance(value, dict),
+        expected=is_object,
         needs=["target-exists"],
     )
     for item, value in context.settings["items"].items():

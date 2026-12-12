@@ -275,3 +275,18 @@ def test_json_without_a_path_writes_the_evidence_to_stdout(script_tool: ScriptTo
         lines(result.err)[-1]
         == "Result: OK (exit 0): 2 of 2 checks passed, 1 with a warning"
     )
+
+
+def test_a_callable_expected_is_shown_by_its_name(
+    script_tool: ScriptTool, tmp_path: Path
+):
+    evidence = tmp_path / "evidence.json"
+
+    result = probe(script_tool, "predicates", "--json", str(evidence))
+
+    expected = {
+        check["id"]: check["expected"]
+        for check in json.loads(evidence.read_text(encoding="utf-8"))["checks"]
+    }
+    assert expected == {"named": "is_object", "anonymous": "a predicate"}
+    assert "<function" not in result.out

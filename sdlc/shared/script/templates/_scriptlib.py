@@ -293,7 +293,7 @@ class Probe:
             label,
             item,
             None,
-            None if expected is MISSING else expected,
+            _expectation(expected),
         )
         if not self.selection.wants(id, group, item):
             result.detail = "not selected"
@@ -461,6 +461,16 @@ def wait_until(
         if time.monotonic() + interval > deadline:
             raise CheckFailed(f"still not true after {timeout:g}s")
         time.sleep(interval)
+
+
+def _expectation(expected: Any) -> Any:
+    """What a check expected, as the report and the evidence show it."""
+    if expected is MISSING:
+        return None
+    if callable(expected):
+        name = getattr(expected, "__name__", "<lambda>")
+        return "a predicate" if name == "<lambda>" else name
+    return expected
 
 
 def _short(value: Any, limit: int = 40) -> str:
