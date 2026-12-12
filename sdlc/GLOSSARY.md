@@ -227,12 +227,12 @@ A `Testing` phase that creates the test project a TDD phase needs, where none ca
 ### Research and running scripts
 
 **Artifact**:
-A file a run produces that is not a change to the workspace: a probe, its captured output, or a note of what was found. Kept under the ticket directory's `artifacts/`, as a record of how the ticket was investigated, never as a deliverable.
+A file a run produces that is not a change to the workspace: a scout, its captured output, or a note of what was found. Kept under the ticket directory's `artifacts/`, as a record of how the ticket was investigated, never as a deliverable.
 _Avoid_: Output, attachment, deliverable
 
-**Probe**:
+**Scout**:
 A small script written to learn a fact by running it, such as how many rows a table holds, rather than by reading. Its output is an artifact.
-_Avoid_: Spike (that names a ticket type), experiment
+_Avoid_: Spike (that names a ticket type), experiment, Probe (that names a script kind that asserts a fact)
 
 **Effect**:
 What a script does to the world: `read-only`, or `writes`. A script declares it in its header, and the `effect` verb checks the declaration against the code before the script may run without asking.
@@ -293,7 +293,7 @@ _Avoid_: Gate, checkpoint (that names recording a session)
 
 **Proof**:
 A claim's verdict (proved, disproved or inconclusive) with the tier, method and evidence that settled it, observed this run in the most realistic setting the session could reach. Written by `/sdlc:prove`; its format is `shared/proofs.md`.
-_Avoid_: Verification, attestation, test result, Probe (that names a script that learns a fact)
+_Avoid_: Verification, attestation, test result, Probe (that names a script kind)
 
 **Claim**:
 One statement about behaviour that a check can settle: an acceptance criterion, a behaviour a pull request says it adds, or a statement the user gives. A proof settles each claim on its own.

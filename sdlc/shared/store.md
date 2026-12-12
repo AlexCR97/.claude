@@ -30,7 +30,7 @@ The layout of the SDLC home and the keys of a ticket's `ticket.json`. Terms are 
 | `plan.md`                                     | the plan                                                                                                                         | [plan.md](plan.md)                                                                                           |
 | `journal/`                                    | one file per journal entry; a remote ticket's is part of its mirror, written only by `fetch`                                     | [journal.md](journal.md)                                                                                     |
 | `pulls.md`                                    | the pull request record                                                                                                          | [journal.md](journal.md)                                                                                     |
-| `artifacts/`                                  | probes and their captures, and spike findings                                                                                    | [artifacts.md](artifacts.md)                                                                                 |
+| `artifacts/`                                  | scouts and their captures, and spike findings                                                                                    | [artifacts.md](artifacts.md)                                                                                 |
 
 ## ticket.json
 

@@ -14,7 +14,7 @@ Directories are created when a run first needs one. `implement` reads `planning/
 
 ## Rules
 
-- **Append-only.** A measurement taken against a live system cannot be regenerated. Never delete or overwrite an artifact: a later run writes a new file alongside. Never re-run a probe whose captured output is on disk.
+- **Append-only.** A measurement taken against a live system cannot be regenerated. Never delete or overwrite an artifact: a later run writes a new file alongside. Never re-run a scout whose captured output is on disk.
 - **Captures are named by the format they hold.** A script's output is written beside it as `{name}.output.{ext}`: `.json`, `.csv`, `.md` and so on only when the whole file parses as that format, otherwise `.txt`. Where diagnostics would spoil a structured capture, keep them in `{name}.stderr.txt`.
 - **A `README.md`** in any of these directories records what was done and what it found, wherever the files alone would not tell a later reader why they exist.
 - **Cite what a step rests on.** A step's `**Artifacts:**` line names every artifact it produced or depends on, relative to `plan.md`, and each must exist.
