@@ -38,10 +38,10 @@ Invoke each sdlc skill with the Skill tool (`sdlc:intake`, `sdlc:plan` and so on
    4. After the first phase that committed anything: `/sdlc:pr <ref> ship`, which opens the pull request as a draft.
 
    A `Human Review` phase is the developer's: the run ends before it as Failure says, with the review it waits for as the failure, and the step left as it is.
-6. **Mark it ready.** `/sdlc:pr <ref> ready ship`: the body rewritten from the net change, with the run's decisions about the code, and the pull request marked ready. A run that committed nothing (a spike writes only under `artifacts/`) has no pull request: say where its finding is.
+6. **Mark it ready.** `/sdlc:pr <ref> ready ship`: the body rewritten from the net change, with the run's decisions a reviewer must weigh under Pre-merge, and the pull request marked ready. A run that committed nothing (a spike writes only under `artifacts/`) has no pull request: say where its finding is.
 7. **Deploy**, when the end point is an environment: `/sdlc:deploy <environment> <ref> ship`. A production environment, or a merge into a protected branch that the deployment needs, is a hard stop, and a manual step or a user-only delegate is a wait: each waits as Waiting says.
 8. **Prove it**, after a deployment, when the end-point environment has member connections: `/sdlc:prove <ref> "<claim>"... --env <environment> ship`, with the claims of the plan's Proof steps for that environment, else the ticket's acceptance criteria ([ADR 0014](../../docs/adr/0014-a-ship-run-proves-after-deploying.md)). A ticket with no criteria is proved on the claims the run decided, marked not agreed with the developer and never written to the ticket ([Claims](../../shared/proofs.md#claims)). Read-only proofs run unattended; a proof plan that writes is a hard stop, and waits as Waiting says. Mark each Proof step by its verdict. A disproved or inconclusive claim ends no deployment: the report names it. With no members, the run proves nothing there and says `/sdlc:prove-setup <environment>` would.
-9. **Checkpoint the end.** `/sdlc:checkpoint <ref> ship`, so the journal holds how the run ended, its proof included. When `deploy` or `prove` made decisions or a proof ran, and the pull request is still open, run `/sdlc:pr <ref> ship` once more, so its body lists them and the verdicts.
+9. **Checkpoint the end.** `/sdlc:checkpoint <ref> ship`, so the journal holds how the run ended, its proof included. When `deploy` or `prove` made decisions or a proof ran, and the pull request is still open, run `/sdlc:pr <ref> ship` once more, so its body holds the verdicts and any of those decisions a reviewer must weigh.
 
 ## Failure
 
@@ -60,7 +60,7 @@ A phase still failing after one fix attempt, or a skill that stopped, ends the r
 - The pull request: URL, and draft or ready.
 - The deployment: the environment, whether it is production, and the evidence it landed; or that it was not reached.
 - The proof: the verdict per claim and the tier reached, or why none ran.
-- Every decision the run made, and that the journal holds them all and the pull request body the ones about the code.
+- How many decisions the run made, and that the journal holds them all; those a reviewer must weigh are the pull request's Pre-merge lines.
 - What is left for the developer: the review, the merge (a hard stop), a block to clear.
 
 ## Invariants
