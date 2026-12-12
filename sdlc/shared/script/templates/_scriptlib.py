@@ -417,6 +417,24 @@ class Probe:
             print(f"  {group}: {verdict}")
 
 
+def wait_until(
+    condition: Callable[[], Any], *, timeout: float, interval: float = 2.0
+) -> Any:
+    """Poll `condition` until it returns something truthy, and return that.
+
+    For a fact that settles on its own, such as a job finishing; inside a check, the
+    deadline passing fails the check. `--wait` reruns a whole probe instead.
+    """
+    deadline = time.monotonic() + timeout
+    while True:
+        value = condition()
+        if value:
+            return value
+        if time.monotonic() + interval > deadline:
+            raise CheckFailed(f"still not true after {timeout:g}s")
+        time.sleep(interval)
+
+
 def _short(value: Any, limit: int = 40) -> str:
     text = value if isinstance(value, str) else json.dumps(value, default=str)
     text = text or "-"

@@ -4,7 +4,7 @@ A test fixture: runs the checks of the scenario FIXTURE_SCENARIO names."""
 
 from pathlib import Path
 
-from _scriptlib import CheckFailed, Context, Option, Script
+from _scriptlib import CheckFailed, Context, Option, Script, wait_until
 
 SCRIPT = Script(
     kind="probe",
@@ -81,6 +81,21 @@ def main(context: Context):
     elif scenario == "eventually":
         passes_on = int(context.settings["passes_on"])
         probe.check("ready", lambda: count(context) >= passes_on, group="deploy")
+    elif scenario == "wait-until":
+        passes_on = int(context.settings["passes_on"])
+        probe.check(
+            "settled",
+            lambda: wait_until(
+                lambda: count(context) >= passes_on, timeout=5, interval=0.05
+            ),
+            group="deploy",
+        )
+    elif scenario == "wait-until-timeout":
+        probe.check(
+            "settled",
+            lambda: wait_until(lambda: False, timeout=0.2, interval=0.05),
+            group="deploy",
+        )
     return probe.finish()
 
 

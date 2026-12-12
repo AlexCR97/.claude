@@ -198,9 +198,15 @@ def test_json_writes_every_check_as_evidence(script_tool: ScriptTool, tmp_path: 
     }
 
 
-def test_the_probe_template_proves_what_the_command_template_applied(script_tool: ScriptTool, tmp_path: Path):
+def test_the_probe_template_proves_what_the_command_template_applied(
+    script_tool: ScriptTool, tmp_path: Path
+):
     target = tmp_path / "target.json"
-    script_tool.profile("acme-dev", dotenv={"EXAMPLE_TARGET_FILE": str(target)}, profile_json={"items": {"a": 1}})
+    script_tool.profile(
+        "acme-dev",
+        dotenv={"EXAMPLE_TARGET_FILE": str(target)},
+        profile_json={"items": {"a": 1}},
+    )
 
     before = script_tool.run("probe.py", "--profile", "acme-dev")
     script_tool.run("command.py", "--profile", "acme-dev", "--apply")
@@ -209,3 +215,21 @@ def test_the_probe_template_proves_what_the_command_template_applied(script_tool
     assert before.code == 1
     assert after.code == 0
     assert lines(after.out)[-1] == "Result: OK (exit 0): 3 of 3 checks passed"
+
+
+def test_wait_until_polls_one_check_until_its_condition_holds(
+    script_tool: ScriptTool, tmp_path: Path
+):
+    counter = tmp_path / "calls"
+
+    result = probe(script_tool, "wait-until", FIXTURE_COUNTER=str(counter))
+
+    assert result.code == 0
+    assert counter.read_text(encoding="utf-8") == "3"
+
+
+def test_wait_until_fails_its_check_at_the_deadline(script_tool: ScriptTool):
+    result = probe(script_tool, "wait-until-timeout")
+
+    assert status_of(result, "settled") == "FAIL"
+    assert result.code == 1

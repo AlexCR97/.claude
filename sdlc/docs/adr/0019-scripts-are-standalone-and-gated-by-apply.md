@@ -1,0 +1,15 @@
+# Scripts are standalone and gated by `--apply`
+
+`/sdlc:script` writes reusable, environment-configurable scripts of a named kind: `one-off`, `provision`, `teardown`, `probe`, `migrate`, `reconcile`, `report` and `wizard`. It is one skill with one doc per kind (`shared/script/<kind>.md`) and one shared contract (`shared/script.md`), not a skill per kind: the process (read first, scope, choose a destination, author from the templates, verify, hand off) is the same for every kind, and only the contract on five axes differs. Eight skills would repeat that process eight times and crowd the model's choice of skill.
+
+A script is standalone. It selects an environment with `--profile <environment>[/<scope>]` and reads its settings from a gitignored profile folder beside it, in a fixed order: flag, process environment, the profile's `.env` files, its `profile.json`, the default. It imports nothing from the plugin and never goes through `connection run`, so a teammate runs it with `uv run` and no sdlc install, and a pipeline can run it too. Its library, `_scriptlib.py`, uses the standard library only and is copied into each folder with a `LIB_VERSION`, so developers can edit it and a refresh shows them the diff instead of overwriting it.
+
+The gate is the flags and the profile, not a header. Scouts and proof scripts declare their side effects in a `# effect` header that `effect` vets before they run ([ADR 0002](./0002-read-only-scripts-run-without-approval.md)). A script under this contract writes nothing without `--apply`, refuses `--apply` on production without `--confirm-production`, and treats an environment as production unless its name proves otherwise. Claude runs one without asking only when it has no `--apply` and a non-production profile; `--apply` needs a yes to the exact command, a production profile needs a read approval, and its writes also need the user's own message. Because a profile holds the user's credential, the connections rule gains an exception: Claude may use that credential only by running the script, never by opening its `.env`.
+
+The glossary's Probe, a small script written to learn a fact, is renamed Scout, so Probe can name the kind that asserts facts. Accepted ADRs keep the old word.
+
+`load` (load, stress, spike and soak testing) is a planned kind deferred to its own work: it needs its own tooling and safety rules, such as a rate ceiling and a target allowlist.
+
+We accept one risk: `/sdlc:export` zips whole ticket directories, so a profile `.env` under a ticket's `artifacts/scripts/` leaves with an export. An export filter for `.env` files was rejected for now as more machinery than the risk warrants.
+
+We rejected running scripts through `connection run`, which would make every script depend on the plugin and on a connection someone has to set up first. We rejected keeping the `# effect` header on scripts, because a script's effect depends on its flags, which a header cannot express. The cost is a second gate for Claude to apply, written out in `shared/script.md`.

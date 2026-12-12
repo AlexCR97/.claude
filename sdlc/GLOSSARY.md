@@ -238,6 +238,32 @@ _Avoid_: Spike (that names a ticket type), experiment, Probe (that names a scrip
 What a script does to the world: `read-only`, or `writes`. A script declares it in its header, and the `effect` verb checks the declaration against the code before the script may run without asking.
 _Avoid_: Side effect, permission
 
+### Writing scripts
+
+**Script**:
+A reusable, environment-configurable script that `/sdlc:script` writes into a script folder, of one script kind per command, which a teammate runs with a profile and without the plugin. It plans before it writes and writes only with `--apply`.
+_Avoid_: Scout (that names a script written to learn one fact), tool, utility
+
+**Script kind**:
+The contract a command keeps along five axes (what it writes, whether it is interactive, how it resumes, how it is gated, and what `OK` means): `one-off`, `provision`, `teardown`, `probe`, `migrate`, `reconcile`, `report` or `wizard`. Declared on the first line of the command's docstring.
+_Avoid_: Type (that names a ticket's kind), purpose, category
+
+**Command**:
+One file of a script folder that does one job, named `<verb_noun>.py`, with its own kind and option table, sharing the folder's library and profiles.
+_Avoid_: Subcommand, entry point, verb (that names an `sdlc.py` operation)
+
+**Profile**:
+A script's settings for one environment, and optionally one scope within it, selected with `--profile <environment>[/<scope>]`: a gitignored folder under the script's `profiles/` holding a `.env` and a `profile.json`. The environment's name decides whether the run is production.
+_Avoid_: Connection profile (that names a connection's directory), config, settings file
+
+**Check**:
+One fact a script asserts, with an id, a group, what it observed and what it expected, ending `PASS`, `FAIL`, `WARN`, `ERROR` or `SKIPPED`. A group of checks rolls up to one verdict.
+_Avoid_: Test, assertion, Claim (that names what a proof settles)
+
+**Probe**:
+The script kind that asserts things exist or are live, through several checks per run, writing nothing. Its group verdicts map onto a proof's claims.
+_Avoid_: Scout (that names a script written to learn a fact by running it), health check, smoke test
+
 ### Recording a session
 
 **Journal**:
