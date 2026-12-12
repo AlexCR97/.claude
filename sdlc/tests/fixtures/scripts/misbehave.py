@@ -3,6 +3,8 @@
 A test fixture: leaks its secret, fails, loses its target or asks, as FIXTURE_MODE says."""
 
 import sys
+import urllib.error
+from email.message import Message
 
 from _scriptlib import Context, Option, Script
 
@@ -26,6 +28,10 @@ def main(context: Context) -> str:
         return "echoed"
     if mode == "raise":
         raise RuntimeError(f"server rejected token {token}")
+    if mode == "http":
+        raise urllib.error.HTTPError(
+            "https://example.test", 409, "Conflict", Message(), None
+        )
     if mode == "unreachable":
         raise ConnectionError("connection refused")
     if mode == "confirm":

@@ -3,11 +3,7 @@
 import json
 from pathlib import Path
 
-from conftest import Result, ScriptTool
-
-
-def lines(text: str) -> list[str]:
-    return text.strip().splitlines()
+from conftest import Result, ScriptTool, lines
 
 
 def probe(
@@ -233,3 +229,49 @@ def test_wait_until_fails_its_check_at_the_deadline(script_tool: ScriptTool):
 
     assert status_of(result, "settled") == "FAIL"
     assert result.code == 1
+
+
+def test_an_http_error_in_a_check_fails_it_without_retrying(
+    script_tool: ScriptTool, tmp_path: Path
+):
+    counter = tmp_path / "calls"
+
+    result = probe(script_tool, "http-404", FIXTURE_COUNTER=str(counter))
+
+    assert status_of(result, "live") == "FAIL"
+    assert result.code == 1
+    assert counter.read_text(encoding="utf-8") == "1"
+
+
+def test_a_skipped_gating_check_keeps_the_probe_from_passing(script_tool: ScriptTool):
+    result = probe(script_tool, "needs-info")
+
+    assert status_of(result, "token") == "SKIPPED"
+    assert result.code == 3
+    assert (
+        lines(result.out)[-1] == "Result: UNREACHABLE (exit 3): 1 of 2 checks skipped"
+    )
+
+
+def test_only_a_check_whose_need_was_left_out_is_inconclusive(script_tool: ScriptTool):
+    result = probe(script_tool, "needs", "--only", "workspace")
+
+    assert result.code == 3
+
+
+def test_a_group_of_info_checks_gets_its_own_verdict(script_tool: ScriptTool):
+    result = probe(script_tool, "only-info")
+
+    assert "  notes: PASS" in lines(result.out)
+    assert result.code == 0
+
+
+def test_json_without_a_path_writes_the_evidence_to_stdout(script_tool: ScriptTool):
+    result = probe(script_tool, "warn", "--json")
+
+    document = json.loads(result.out)
+    assert document["result"] == "OK"
+    assert (
+        lines(result.err)[-1]
+        == "Result: OK (exit 0): 2 of 2 checks passed, 1 with a warning"
+    )

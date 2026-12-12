@@ -3,11 +3,9 @@
 import json
 from pathlib import Path
 
-from conftest import ScriptTool
+import pytest
 
-
-def lines(text: str) -> list[str]:
-    return text.strip().splitlines()
+from conftest import ScriptTool, lines
 
 
 def test_writer_without_apply_plans_and_writes_nothing(
@@ -218,27 +216,22 @@ def banner(
     return lines(script_tool.run("command.py", "--profile", spec, env=env).out)[0]
 
 
-def test_a_production_segment_is_production(script_tool: ScriptTool, tmp_path: Path):
-    assert (
-        banner(script_tool, "acme-prod", tmp_path)
-        == "Profile: acme-prod (production); mode: plan"
-    )
-
-
-def test_a_name_with_no_known_segment_is_production(
-    script_tool: ScriptTool, tmp_path: Path
+@pytest.mark.parametrize(
+    ("environment", "mark"),
+    [
+        ("acme-prod", "production"),
+        ("acme", "production"),
+        ("acme-dev-prod-mirror", "production"),
+        ("acme-pre-prod", "non-production"),
+        ("acme-dev", "non-production"),
+    ],
+)
+def test_the_environment_name_decides_production(
+    script_tool: ScriptTool, tmp_path: Path, environment: str, mark: str
 ):
-    assert (
-        banner(script_tool, "acme", tmp_path)
-        == "Profile: acme (production); mode: plan"
-    )
+    shown = banner(script_tool, environment, tmp_path)
 
-
-def test_pre_prod_is_not_production(script_tool: ScriptTool, tmp_path: Path):
-    assert (
-        banner(script_tool, "acme-pre-prod", tmp_path)
-        == "Profile: acme-pre-prod (non-production); mode: plan"
-    )
+    assert shown == f"Profile: {environment} ({mark}); mode: plan"
 
 
 def test_production_true_forces_production_on(script_tool: ScriptTool, tmp_path: Path):
@@ -386,3 +379,46 @@ def test_wizard_writes_the_profile_and_keeps_saved_values_on_a_rerun(
         "EXAMPLE_PUBLISHABLE_KEY='pk-123'",
         f"EXAMPLE_SECRET_KEY='{secret}'",
     ]
+
+
+def test_an_http_error_status_fails_instead_of_being_unreachable(
+    script_tool: ScriptTool,
+):
+    result = misbehave(script_tool, "http")
+
+    assert result.code == 1
+    assert lines(result.out)[-1].startswith("Result: FAILED (exit 1): HTTPError")
+
+
+def test_production_false_in_the_shell_never_overrides_the_profile(
+    script_tool: ScriptTool, tmp_path: Path
+):
+    shown = banner(
+        script_tool,
+        "acme-dev",
+        tmp_path,
+        env={"PRODUCTION": "false"},
+        PRODUCTION="true",
+    )
+
+    assert shown == "Profile: acme-dev (production); mode: plan"
+
+
+def test_a_usage_error_from_the_flags_still_ends_in_a_result_line(
+    script_tool: ScriptTool,
+):
+    result = script_tool.run("requires_region.py", "--no-such-flag")
+
+    assert result.code == 2
+    assert lines(result.out)[-1].startswith("Result: USAGE (exit 2): ")
+
+
+def test_a_structured_setting_has_no_flag(script_tool: ScriptTool):
+    script_tool.profile("acme-dev", dotenv={"FIXTURE_REGION": "west"})
+
+    result = script_tool.run(
+        "requires_region.py", "--profile", "acme-dev", "--tenants", "x"
+    )
+
+    assert result.code == 2
+    assert "main ran" not in result.out

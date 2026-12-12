@@ -25,7 +25,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from enum import IntEnum, StrEnum
 from pathlib import Path
-from typing import Any, TextIO
+from typing import Any, Literal, NoReturn, TextIO
 
 LIB_VERSION = "1"
 
@@ -112,6 +112,16 @@ class Context:
 
 
 Main = Callable[[Context], "str | tuple[Exit, str] | None"]
+Kind = Literal[
+    "one-off",
+    "provision",
+    "teardown",
+    "probe",
+    "migrate",
+    "reconcile",
+    "report",
+    "wizard",
+]
 
 # The same segments sdlc uses for connection profiles, so a name means the same thing in both.
 PRODUCTION_SEGMENTS = frozenset({"prod", "production"})
@@ -126,8 +136,12 @@ NON_PRODUCTION_SEGMENTS = frozenset(
         "uat",
         "stage",
         "staging",
+        "sandbox",
+        "local",
+        "localhost",
+        "preprod",
+        "pre",
     }
-    | {"sandbox", "local", "localhost", "preprod", "pre"}
 )
 TRUE_WORDS = frozenset({"1", "true", "yes", "on"})
 PROFILE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
@@ -163,6 +177,7 @@ class PreconditionFailed(Unreachable):
 
 
 # Errors that mean the target was never reached, whichever client raised them.
+# An HTTPError is a URLError too, but the target answered: it is caught first.
 TRANSPORT_ERRORS: tuple[type[BaseException], ...] = (
     ConnectionError,
     TimeoutError,
@@ -172,7 +187,11 @@ TRANSPORT_ERRORS: tuple[type[BaseException], ...] = (
 
 
 class MaskingStream:
-    """Wraps stdout or stderr so no secret is ever printed, whoever prints it."""
+    """Wraps stdout or stderr so nothing this process prints shows a secret.
+
+    A child process that inherits the streams writes past it: capture a child's
+    output and print it instead.
+    """
 
     def __init__(self, stream: TextIO, secrets: list[str]) -> None:
         self._stream = stream
@@ -258,7 +277,7 @@ class Probe:
         expected: Any = MISSING,
         needs: tuple[str, ...] | list[str] = (),
         gating: bool = True,
-        severity: str = "fail",
+        severity: Literal["fail", "warn"] = "fail",
         precondition: bool = False,
     ) -> CheckResult:
         """Run one check. Without `expected`, a truthy observation passes; a callable `expected` is a predicate.
@@ -299,7 +318,7 @@ class Probe:
                 else:
                     ok = result.observed == expected
                 result.status = Status.PASS if ok else Status.FAIL
-            except CheckFailed as failure:
+            except (CheckFailed, urllib.error.HTTPError) as failure:
                 result.status, result.detail = Status.FAIL, str(failure)
             # Whatever a check raises means it could not run: ERROR, never FAIL.
             except Exception as error:  # noqa: BLE001
@@ -320,18 +339,23 @@ class Probe:
         return result
 
     def verdicts(self) -> dict[str, Status]:
-        """One verdict per group: FAIL over ERROR over PASS, counting gating checks only."""
+        """One verdict per group: FAIL over ERROR over SKIPPED over PASS.
+
+        Gating checks decide it; a group of info checks only is judged on those.
+        """
         groups: dict[str, list[CheckResult]] = {}
         for result in self.results:
             groups.setdefault(result.group, []).append(result)
         verdicts: dict[str, Status] = {}
         for group, results in groups.items():
-            statuses = {result.status for result in results if result.gating}
+            statuses = {result.status for result in results if result.gating} or {
+                result.status for result in results
+            }
             if Status.FAIL in statuses:
                 verdicts[group] = Status.FAIL
             elif Status.ERROR in statuses:
                 verdicts[group] = Status.ERROR
-            elif statuses <= {Status.SKIPPED}:
+            elif Status.SKIPPED in statuses:
                 verdicts[group] = Status.SKIPPED
             else:
                 verdicts[group] = Status.PASS
@@ -348,6 +372,10 @@ class Probe:
             return Exit.FAILED, f"{failed} of {total} checks failed"
         if errors:
             return Exit.UNREACHABLE, f"{errors} of {total} checks could not run"
+        # A gating check that never ran proved nothing, so the probe cannot pass.
+        skipped = sum(result.status is Status.SKIPPED for result in gating)
+        if skipped:
+            return Exit.UNREACHABLE, f"{skipped} of {total} checks skipped"
         passed = sum(result.passed for result in self.results)
         warned = sum(result.status is Status.WARN for result in self.results)
         return Exit.OK, f"{passed} of {total} checks passed" + (
@@ -665,7 +693,7 @@ class Script:
     def __init__(
         self,
         *,
-        kind: str,
+        kind: Kind,
         description: str,
         options: list[Option],
         writes: bool,
@@ -680,13 +708,19 @@ class Script:
         self.root = root or Path(sys.argv[0]).resolve().parent
 
     def run(self, main: Main, argv: list[str] | None = None) -> None:
-        args = self._parser().parse_args(argv)
+        # Kept before any redirection, for evidence written to stdout.
+        self._stdout = sys.stdout
         try:
+            args = self._parser().parse_args(argv)
+            if getattr(args, "json", None) == "-":
+                sys.stdout = sys.stderr
             code, detail = self._run(main, args)
         except ScriptError as error:
             code, detail = error.code, str(error)
         except KeyboardInterrupt:
             code, detail = Exit.ABORTED, "interrupted"
+        except urllib.error.HTTPError as error:
+            code, detail = Exit.FAILED, f"{type(error).__name__}: {error}"
         except TRANSPORT_ERRORS as error:
             code, detail = Exit.UNREACHABLE, f"{type(error).__name__}: {error}"
         # Every run ends in one Result line, whatever failed.
@@ -699,9 +733,13 @@ class Script:
         profile = _profile_spec(args.profile)
         apply = bool(getattr(args, "apply", False))
         files = ProfileFiles.read(self.root, profile)
-        declared = os.environ.get("PRODUCTION", files.dotenv.get("PRODUCTION", ""))
+        declared = (
+            os.environ.get("PRODUCTION", ""),
+            files.dotenv.get("PRODUCTION", ""),
+        )
         production = is_production(
-            profile.environment, declared.strip().casefold() in TRUE_WORDS
+            profile.environment,
+            any(value.strip().casefold() in TRUE_WORDS for value in declared),
         )
         if self.writes:
             mode = "apply" if apply else "plan"
@@ -777,11 +815,14 @@ class Script:
                 **probe.evidence(code),
             }
             text = current.mask(json.dumps(evidence, indent=2, default=str))
-            Path(args.json).write_text(text + "\n", encoding="utf-8")
+            if args.json == "-":
+                self._stdout.write(text + "\n")
+            else:
+                Path(args.json).write_text(text + "\n", encoding="utf-8")
         return code, detail
 
     def _parser(self) -> argparse.ArgumentParser:
-        parser = argparse.ArgumentParser(description=self.description)
+        parser = _Parser(description=self.description)
         parser.add_argument(
             "--profile", required=True, help="<environment>[/<scope>] under profiles/"
         )
@@ -807,8 +848,10 @@ class Script:
             )
             parser.add_argument(
                 "--json",
+                nargs="?",
+                const="-",
                 metavar="PATH",
-                help="also write the checks as JSON evidence to PATH",
+                help="write the checks as JSON evidence to PATH, or alone to stdout",
             )
             parser.add_argument(
                 "--wait",
@@ -824,7 +867,8 @@ class Script:
                 help="between runs",
             )
         for option in self.options:
-            if not option.secret:
+            # A secret never travels in a flag; a structured setting lives in profile.json.
+            if not option.secret and option.env is not None:
                 parser.add_argument(
                     f"--{option.name.replace('_', '-')}",
                     dest=f"option_{option.name}",
@@ -863,6 +907,10 @@ class Script:
             ):
                 read = getpass.getpass if option.secret else input
                 values[option.name] = read(f"  {option.prompt} ").strip()
+        self._check_settings(values)
+        return values
+
+    def _check_settings(self, values: dict[str, Any]) -> None:
         missing = [
             option.env or option.name
             for option in self.options
@@ -877,7 +925,13 @@ class Script:
         ]
         if placeholders:
             raise UsageError(f"placeholders left: {', '.join(placeholders)}")
-        return values
+
+
+class _Parser(argparse.ArgumentParser):
+    """Turns a bad command line into USAGE, so even that run ends in a Result line."""
+
+    def error(self, message: str) -> NoReturn:
+        raise UsageError(message)
 
 
 def _outcome(returned: str | tuple[Exit, str] | None) -> tuple[Exit, str]:

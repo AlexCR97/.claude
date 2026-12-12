@@ -27,7 +27,7 @@ Python by default: one file per command, its dependencies declared inline ([PEP 
 
 ## Configuration
 
-Every setting is declared once, in the command's option table: `Option(name, prompt, env=..., secret=..., default=..., required=...)`. A setting without `env` is a structured one, read from `profile.json` only.
+Every setting is declared once, in the command's option table: `Option(name, prompt, env=..., secret=..., default=..., required=...)`. A setting without `env` is a structured one, read from `profile.json` only, and has no flag.
 
 **`--profile <environment>[/<scope>]`** is always required. The environment is the first segment, named like the sdlc environment it acts on, and it decides the banner and the production guard. Each segment is a plain folder name under `profiles/`.
 
@@ -40,7 +40,7 @@ Every setting is declared once, in the command's option table: `Option(name, pro
 5. The option's default.
 6. A prompt, only for a command built with `interactive=True` and run on a terminal. Any other command stops with `USAGE` and names each missing variable.
 
-**Stopping before anything is sent**: a missing required setting, a key in `profile.json` no option declares, and a `<PLACEHOLDER>` left anywhere in a setting's value (nested JSON included) each stop the run with `USAGE`. When `profile.json` has structure beyond flat values, ship a JSON Schema for it under `schemas/` and validate against it in the command.
+**Stopping before anything is sent**: a missing required setting, a key in `profile.json` no option declares, and a `<PLACEHOLDER>` left anywhere in a setting's value (nested JSON included) each stop the run with `USAGE`. When `profile.json` has structure beyond flat values, ship a JSON Schema for it under `schemas/`, declare `jsonschema` in the command's inline dependencies, and validate the structured settings against it at the top of `main`, raising `UsageError` on a mismatch. The library stays standard-library only, so it carries no validator.
 
 **What is committed**: only `profiles/.env.example` and `profiles/example/`. The folder's `.gitignore` ignores everything else under `profiles/`, with a comment saying the profiles hold credentials.
 
@@ -49,7 +49,7 @@ Every setting is declared once, in the command's option table: `Option(name, pro
 - **Plan first.** A command that writes plans by default: it reads, works out every change and prints it, and writes nothing. It writes only with `--apply`.
 - **Production.** An environment is production unless its name proves otherwise: a segment (split on `-`, `_` and `.`) of `prod` or `production` makes it production, and only a recognised non-production segment (`dev`, `qa`, `test`, `staging`, `local`, `preprod` and the rest of sdlc's list) makes it not. `PRODUCTION=true`, in the shell or the profile's `.env`, forces production on; nothing forces it off. `--apply` on production also needs `--confirm-production`, or the run ends `REFUSED`.
 - **The banner.** The first line of every run is `Profile: <profile> (production|non-production); mode: plan|apply|read|guided`.
-- **Secrets** have no flag and are masked as `***` in everything the command prints, stdout and stderr, error bodies included. A secret learned during the run (a wizard's hidden answer) is masked from then on. Values under 4 characters are not masked, so plain words stay readable.
+- **Secrets** have no flag and are masked as `***` in everything the command prints, stdout and stderr, error bodies included. A secret learned during the run (a wizard's hidden answer) is masked from then on. Values under 4 characters are not masked, so plain words stay readable. A child process that inherits the streams writes past the mask: run it with its output captured, and print that.
 - **No header.** Scripts carry no `# effect` or `# cost` header: the kind, `--apply` and the profile say what a run may do. Scouts and proof scripts keep the header ([`artifacts.md`](artifacts.md)).
 - **A confirmation** before an irreversible step is `context.confirm(question)`: anything but yes ends the run `ABORTED`.
 
@@ -66,21 +66,21 @@ Every run ends with one line, `Result: <NAME> (exit <n>): <detail>`, and exits w
 | `REFUSED`     | 4    | The production guard stopped it                                   |
 | `ABORTED`     | 130  | The user declined or pressed Ctrl-C                               |
 
-A connection, timeout or name-resolution error the command lets escape ends `UNREACHABLE`; any other ends `FAILED` with its message.
+A connection, timeout or name-resolution error the command lets escape ends `UNREACHABLE`; an HTTP error status means the target answered, and ends `FAILED`, as any other error does, with its message. A bad command line ends `USAGE` with a `Result:` line too.
 
 ## Checks
 
 The check model is a probe's ([`script/probe.md`](script/probe.md)), and any command may use it.
 
 - A **check** has an id, a group, an optional label and item, what it observed, what it expected and how long it took. `context.probe.check(id, run, group=..., expected=..., needs=[...])` runs it. Without `expected`, a truthy observation passes; a callable `expected` is a predicate. A check that raises `CheckFailed` fails with that message.
-- **Statuses**: `PASS`; `FAIL`; `WARN`, a failure of a check marked `severity="warn"`, which does not fail the run; `ERROR`, the check could not run; `SKIPPED`, a check it `needs` did not pass.
+- **Statuses**: `PASS`; `FAIL`, including an HTTP error status the check let escape; `WARN`, a failure of a check marked `severity="warn"`, which does not fail the run; `ERROR`, the check could not run; `SKIPPED`, a check it `needs` did not pass.
 - **Gating or info**: a check with `gating=False` only describes, and never changes the result.
 - **Preconditions**: a check with `precondition=True` that does not pass stops the run `UNREACHABLE`.
 - **Retries**: an `ERROR` is retried twice, half a second apart; a `FAIL` never is.
 - **Waiting**: `wait_until(condition, timeout=..., interval=...)` polls one fact until it holds, failing the check at the deadline; `--wait <seconds>` reruns the whole probe until it passes, every `--wait-interval` seconds.
 - **Selecting**: `--only <id|group>` and `--item <item>`, each repeatable, run a subset.
-- **Output**: a table of every check, a verdict per group (`FAIL` over `ERROR` over `PASS`), the `Result:` line, and with `--json <path>` an evidence file of the profile, the result, the group verdicts and every check.
-- **The result**: `OK` when every gating check passed (`WARN` allowed), else `FAILED` when any gating check failed, else `UNREACHABLE`. A run with no check `FAILED`.
+- **Output**: a table of every check, a verdict per group (`FAIL` over `ERROR` over `SKIPPED` over `PASS`, from its gating checks, or its info checks when it has no other), the `Result:` line, and with `--json <path>` an evidence file of the profile, the result, the group verdicts and every check. `--json` alone writes the evidence to stdout and everything else to stderr.
+- **The result**: `OK` when every gating check passed (`WARN` allowed), else `FAILED` when any gating check failed, else `UNREACHABLE`: an `ERROR`, or a gating check `SKIPPED` because its need did not pass or was not selected, proves nothing. A run with no check `FAILED`.
 
 ## Where scripts go
 

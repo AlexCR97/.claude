@@ -21,6 +21,6 @@ Asserts that things exist or are live: a deployment answers, a user has a role, 
 - A fact that settles on its own (a job finishing) waits with `wait_until` inside its check; a probe run right after a deploy takes `--wait`.
 - A check that only describes takes `gating=False`; a known, accepted gap takes `severity="warn"`.
 
-**Evidence**: `--json <path>` writes every check, its status, observed and expected values and duration; `/sdlc:prove` cites that file as a claim's evidence.
+**Evidence**: `--json <path>` writes every check, its status, observed and expected values and duration, and `--json` alone writes them to stdout; `/sdlc:prove` cites that file as a claim's evidence. An HTTP error status a check lets escape fails it; a connection error is retried as `ERROR`.
 
 **Verification**: lint, types, `--help` and a run against a non-production profile when one is filled in.

@@ -589,6 +589,10 @@ SCRIPT_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "scripts"
 SCRIPT_VARIABLES = ("EXAMPLE_", "FIXTURE_", "PRODUCTION", "NO_COLOR")
 
 
+def lines(text: str) -> list[str]:
+    return text.strip().splitlines()
+
+
 @dataclass
 class ScriptTool:
     """A script folder in a temporary directory: the templates, the script fixtures and its profiles."""

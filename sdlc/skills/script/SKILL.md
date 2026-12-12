@@ -42,6 +42,7 @@ A wizard is the user's to run. A long `migrate`, `reconcile` or `provision` runs
 ## Update and adopt
 
 - **Update** reads the folder first and keeps its layout and conventions. A new command or check follows steps 4 to 7 for what changes. **Refreshing the library**: compare the folder's `_scriptlib.py` with the template's (`LIB_VERSION` first), point out what looks like a local edit, show the diff, and apply only the hunks the user accepts; under `ship`, apply none and list the diff as a decision.
+- **Promoting a scout**: when a scout written for a ticket (`artifacts/`) is needed again, offer once to promote it into a `probe` or `report` command; on a yes, adopt it as below into the repository's scripts folder, leaving the scout and its captures where they are.
 - **Adopt** brings an existing script under the contract only when asked: map what it does onto a kind, list each gap against `script.md` (option table, `--profile`, plan and `--apply`, the production guard, masking, the exit enum and the `Result:` line), and close the gaps the user accepts, keeping its behaviour.
 
 ## Report

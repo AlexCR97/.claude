@@ -2,6 +2,8 @@
 
 A test fixture: runs the checks of the scenario FIXTURE_SCENARIO names."""
 
+import urllib.error
+from email.message import Message
 from pathlib import Path
 
 from _scriptlib import CheckFailed, Context, Option, Script, wait_until
@@ -39,6 +41,13 @@ def lost(context: Context):
 def wrong(context: Context):
     count(context)
     raise CheckFailed("the row count is wrong")
+
+
+def not_found(context: Context):
+    count(context)
+    raise urllib.error.HTTPError(
+        "https://example.test", 404, "Not Found", Message(), None
+    )
 
 
 def main(context: Context):
@@ -81,6 +90,14 @@ def main(context: Context):
     elif scenario == "eventually":
         passes_on = int(context.settings["passes_on"])
         probe.check("ready", lambda: count(context) >= passes_on, group="deploy")
+    elif scenario == "http-404":
+        probe.check("live", lambda: not_found(context), group="deploy")
+    elif scenario == "needs-info":
+        probe.check("note", lambda: False, group="auth", gating=False)
+        probe.check("token", lambda: "abc", group="auth", needs=["note"])
+    elif scenario == "only-info":
+        probe.check("token", lambda: "abc", group="auth")
+        probe.check("note", lambda: True, group="notes", gating=False)
     elif scenario == "wait-until":
         passes_on = int(context.settings["passes_on"])
         probe.check(

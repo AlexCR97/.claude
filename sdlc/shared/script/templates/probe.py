@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from _scriptlib import Context, Option, Script
+from _scriptlib import Context, Exit, Option, Script
 
 SCRIPT = Script(
     kind="probe",
@@ -29,7 +29,7 @@ SCRIPT = Script(
 )
 
 
-def main(context: Context):
+def main(context: Context) -> tuple[Exit, str]:
     probe = context.probe
     target = Path(context.settings["target_file"])
     probe.check("target-exists", target.is_file, group="target")
