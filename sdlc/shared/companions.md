@@ -20,7 +20,7 @@ claude plugin install mattpocock-skills@claude-plugins-official
 | `/sdlc:prove`, agreeing a ticket's missing acceptance criteria              | `mattpocock-skills:grilling`        | A ticket to prove has no acceptance criteria, or only `TODO`                                                           | Skipped; the run decides the claims, marked not agreed, and writes nothing to the ticket | One numbered list of proposed criteria to confirm or correct    |
 | `/sdlc:prove-setup`, its setup interview                                    | `mattpocock-skills:grilling`        | Always; the interview is the skill's method                                                                            | Never runs: `prove-setup` has no ship mode                                               | One numbered list of proposed answers to confirm or correct     |
 
-Each is a skill the model may start. sdlc runs no other companion skill, and none that only the user may type. `/sdlc:deploy` keeps its own offer of `mattpocock-skills:wizard` for a long manual deployment; that offer predates this list and stays as it is.
+Each is a skill the model may start. sdlc runs no other companion skill, and none that only the user may type. `/sdlc:deploy` offers a `wizard` script from `/sdlc:script` for a long manual deployment, in place of `mattpocock-skills:wizard`, whose UX that kind ports ([ADR 0019](../docs/adr/0019-scripts-are-standalone-and-gated-by-apply.md)).
 
 ### Skills the developer runs
 

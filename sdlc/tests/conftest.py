@@ -581,3 +581,69 @@ def make_repository(tmp_path: Path) -> Callable[..., Repository]:
 @pytest.fixture
 def repository(make_repository: Callable[..., Repository]) -> Repository:
     return make_repository()
+
+
+TEMPLATES = Path(__file__).resolve().parents[1] / "shared" / "script" / "templates"
+SCRIPT_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "scripts"
+# Settings the templates and fixtures read; a developer's shell must not leak into a test.
+SCRIPT_VARIABLES = ("EXAMPLE_", "FIXTURE_", "PRODUCTION", "NO_COLOR")
+
+
+def lines(text: str) -> list[str]:
+    return text.strip().splitlines()
+
+
+@dataclass
+class ScriptTool:
+    """A script folder in a temporary directory: the templates, the script fixtures and its profiles."""
+
+    dir: Path
+
+    def profile(
+        self,
+        spec: str,
+        dotenv: dict[str, str] | None = None,
+        profile_json: dict | None = None,
+    ) -> Path:
+        directory = self.dir / "profiles" / spec
+        directory.mkdir(parents=True, exist_ok=True)
+        if dotenv is not None:
+            lines = [f"{key}={value}" for key, value in dotenv.items()]
+            (directory / ".env").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        if profile_json is not None:
+            (directory / "profile.json").write_text(json.dumps(profile_json), encoding="utf-8")
+        return directory
+
+    def run(
+        self,
+        command: str,
+        *argv: str,
+        env: dict[str, str] | None = None,
+        stdin: str = "",
+        timeout: float = 60,
+    ) -> Result:
+        clean = {key: value for key, value in os.environ.items() if not key.startswith(SCRIPT_VARIABLES)}
+        completed = subprocess.run(
+            [sys.executable, str(self.dir / command), *argv],
+            check=False,
+            cwd=self.dir,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            input=stdin,
+            timeout=timeout,
+            env={**clean, "NO_COLOR": "1", "PYTHONIOENCODING": "utf-8", **(env or {})},
+        )
+        return Result(completed.returncode, completed.stdout, completed.stderr)
+
+
+@pytest.fixture
+def script_tool(tmp_path: Path) -> ScriptTool:
+    """A script folder holding every template and script fixture, run as a teammate runs it."""
+    directory = tmp_path / "tool"
+    directory.mkdir()
+    for source in (TEMPLATES, SCRIPT_FIXTURES):
+        if source.is_dir():
+            for path in source.glob("*.py"):
+                (directory / path.name).write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
+    return ScriptTool(directory)

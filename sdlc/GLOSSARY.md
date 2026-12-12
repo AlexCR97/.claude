@@ -227,16 +227,42 @@ A `Testing` phase that creates the test project a TDD phase needs, where none ca
 ### Research and running scripts
 
 **Artifact**:
-A file a run produces that is not a change to the workspace: a probe, its captured output, or a note of what was found. Kept under the ticket directory's `artifacts/`, as a record of how the ticket was investigated, never as a deliverable.
+A file a run produces that is not a change to the workspace: a scout, its captured output, or a note of what was found. Kept under the ticket directory's `artifacts/`, as a record of how the ticket was investigated, never as a deliverable.
 _Avoid_: Output, attachment, deliverable
 
-**Probe**:
+**Scout**:
 A small script written to learn a fact by running it, such as how many rows a table holds, rather than by reading. Its output is an artifact.
-_Avoid_: Spike (that names a ticket type), experiment
+_Avoid_: Spike (that names a ticket type), experiment, Probe (that names a script kind that asserts a fact)
 
 **Effect**:
 What a script does to the world: `read-only`, or `writes`. A script declares it in its header, and the `effect` verb checks the declaration against the code before the script may run without asking.
 _Avoid_: Side effect, permission
+
+### Writing scripts
+
+**Script**:
+A reusable, environment-configurable script that `/sdlc:script` writes into a script folder, of one script kind per command, which a teammate runs with a profile and without the plugin. It plans before it writes and writes only with `--apply`.
+_Avoid_: Scout (that names a script written to learn one fact), tool, utility
+
+**Script kind**:
+The contract a command keeps along five axes (what it writes, whether it is interactive, how it resumes, how it is gated, and what `OK` means): `one-off`, `provision`, `teardown`, `probe`, `migrate`, `reconcile`, `report` or `wizard`. Declared on the first line of the command's docstring.
+_Avoid_: Type (that names a ticket's kind), purpose, category
+
+**Command**:
+One file of a script folder that does one job, named `<verb_noun>.py`, with its own kind and option table, sharing the folder's library and profiles.
+_Avoid_: Subcommand, entry point, verb (that names an `sdlc.py` operation)
+
+**Profile**:
+A script's settings for one environment, and optionally one scope within it, selected with `--profile <environment>[/<scope>]`: a gitignored folder under the script's `profiles/` holding a `.env` and a `profile.json`. The environment's name decides whether the run is production.
+_Avoid_: Connection profile (that names a connection's directory), config, settings file
+
+**Check**:
+One fact a script asserts, with an id, a group, what it observed and what it expected, ending `PASS`, `FAIL`, `WARN`, `ERROR` or `SKIPPED`. A group of checks rolls up to one verdict.
+_Avoid_: Test, assertion, Claim (that names what a proof settles)
+
+**Probe**:
+The script kind that asserts things exist or are live, through several checks per run, writing nothing. Its group verdicts map onto a proof's claims.
+_Avoid_: Scout (that names a script written to learn a fact by running it), health check, smoke test
 
 ### Recording a session
 
@@ -293,7 +319,7 @@ _Avoid_: Gate, checkpoint (that names recording a session)
 
 **Proof**:
 A claim's verdict (proved, disproved or inconclusive) with the tier, method and evidence that settled it, observed this run in the most realistic setting the session could reach. Written by `/sdlc:prove`; its format is `shared/proofs.md`.
-_Avoid_: Verification, attestation, test result, Probe (that names a script that learns a fact)
+_Avoid_: Verification, attestation, test result, Probe (that names a script kind)
 
 **Claim**:
 One statement about behaviour that a check can settle: an acceptance criterion, a behaviour a pull request says it adds, or a statement the user gives. A proof settles each claim on its own.
