@@ -101,6 +101,18 @@ claude plugin install mattpocock-skills@claude-plugins-official
 
 Where both plugins solve the same problem, sdlc's own skill runs: `pr` writes its own body, `implement` and its TDD note stay sdlc's, and `checkpoint` and `resume` carry a session over. [shared/companions.md](shared/companions.md) is the list the skills read.
 
+## Workers
+
+Three skills hand bounded work to workers, subagents that keep file dumps, diffs and build logs out of your session ([ADR 0019](docs/adr/0019-skills-hand-bounded-work-to-workers.md)):
+
+| Skill             | Hands to a worker                                                                                                                                                 |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/sdlc:implement` | Each ordinary or TDD phase, under ship or a run of two or more phases (a single phase you run stays in your session); a Code Review phase's review and its fixes |
+| `/sdlc:plan`      | The reads of a workspace that spans two or more repositories, one explorer per repository                                                                         |
+| `/sdlc:prove`     | Two or more independent read-only checks, and every failed claim's independent re-check                                                                           |
+
+A worker never asks you anything, never writes outside the machine and never sets a step status: it returns a short report, keeps its full report under the ticket's `artifacts/workers/`, and the skill that dispatched it checks the work, says each decision in your session and does the rest. Only your session dispatches workers. [shared/workers.md](shared/workers.md) has the rules.
+
 ## Develop
 
 Load the plugin from a checkout, without installing it:

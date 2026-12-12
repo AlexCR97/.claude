@@ -36,7 +36,7 @@ Per README: what changed, section by section. Per domain doc: the terms and deci
 
 ## Invariants
 
-- Write only after the offer from `implement` was accepted, the developer invoked this skill, or a ship run's `implement` ran it with `ship`; never as a side effect of another skill.
+- Write only after the offer from `implement` was accepted, the developer invoked this skill, or a ship run's `implement` ran it with `ship`, itself or through the implementer worker it handed the phase to; never as a side effect of another skill.
 - Never commit, push or open a pull request.
 - Change no source code, plan or ticket file; the READMEs, and the domain docs the companion skill updates, are the only files written.
 - Make no claim the code does not support.
