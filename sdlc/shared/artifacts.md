@@ -8,7 +8,7 @@ Everything a run produces that is not a change to the workspace lives under the 
 ├── shared/          artifacts more than one step reads; written by `implement`
 ├── step-{N}.{M}/    everything one plan step produced; written by `implement`
 ├── proofs/{time}/   one proof's scripts, captures and report; written by `prove`
-└── workers/         the full report of each worker; written by the skill that dispatched it
+└── workers/         the full report of each worker; written by the worker, or by `plan` for its explorers
 ```
 
 Directories are created when a run first needs one. `workers/` holds one file per dispatch, named as [`workers.md`](workers.md#the-report) says. `implement` reads `planning/` to see why a step is shaped as it is and never writes to it. A step's directory number matches its `### Step {N}.{M}` heading, so renumbering a step renames its directory and every path in `plan.md` that names it.

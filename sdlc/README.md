@@ -103,7 +103,7 @@ Where both plugins solve the same problem, sdlc's own skill runs: `pr` writes it
 
 ## Workers
 
-Three skills hand bounded work to workers, subagents that keep file dumps, diffs and build logs out of your session ([ADR 0019](docs/adr/0019-skills-delegate-to-workers.md)):
+Three skills hand bounded work to workers, subagents that keep file dumps, diffs and build logs out of your session ([ADR 0019](docs/adr/0019-skills-hand-bounded-work-to-workers.md)):
 
 | Skill             | Hands to a worker                                                                                                                                                 |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
