@@ -66,15 +66,54 @@ def body_of(text: str) -> str:
 MACHINE_TABLES = ("### Scan roots", "### Plain directories")
 
 
+# An absolute Windows path, or a file URL to one; the lookbehind keeps `https:/`
+# and similar schemes from reading as a drive letter.
+DRIVE_PATH = r"(?:file:///)?(?<![A-Za-z0-9])[A-Za-z]:[\\/]"
+PATH_TOKEN = re.compile(DRIVE_PATH + r"[^\s`'\"<>|()\[\]]*")
+FILE_LINK = re.compile(r"\[([^\]\n]*)\]\(file:///[^)\n]*\)")
+CODE_SPAN = re.compile(r"`([^`\n]*)`")
+
+
 def without_paths(text: str) -> str:
     """
-    The plan with no absolute path of this machine in its Workspace.
+    The plan with no absolute path of this machine in it.
 
     Paths differ between machines and a remote ticket's plan is read on all of
-    them, often in public, so the Scan roots and Plain directories tables go
-    and the Worktrees table loses its Path column; each machine finds the
-    worktree by repository and branch.
+    them, often in public. The Scan roots and Plain directories tables go and
+    the Worktrees table loses its Path column, since each machine finds the
+    worktree by repository and branch; any other path is cut to its last
+    segment, which still names the repository, worktree or file it meant.
     """
+    return redacted(without_machine_tables(text))
+
+
+def last_segment(path: str) -> str:
+    return re.split(r"[\\/]+", path.rstrip("\\/"))[-1] if ":" in path else path
+
+
+def redacted(text: str) -> str:
+    """`text` with each absolute path cut to its last segment and each file link reduced to its text."""
+
+    def tokens(part: str) -> str:
+        return PATH_TOKEN.sub(lambda match: last_segment(match.group(0)), part)
+
+    def span(match: re.Match) -> str:
+        inside = match.group(1)
+        # A span that opens with a path holds only that path, spaces included.
+        if re.match(DRIVE_PATH, inside):
+            return f"`{last_segment(inside)}`"
+        return f"`{tokens(inside)}`"
+
+    text = FILE_LINK.sub(r"\1", text)
+    pieces: list[str] = []
+    position = 0
+    for match in CODE_SPAN.finditer(text):
+        pieces += [tokens(text[position : match.start()]), span(match)]
+        position = match.end()
+    return "".join(pieces) + tokens(text[position:])
+
+
+def without_machine_tables(text: str) -> str:
     workspace = re.search(
         r"^## Workspace[ \t]*$(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL
     )

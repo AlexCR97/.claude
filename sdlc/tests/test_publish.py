@@ -494,3 +494,54 @@ def test_a_journal_entry_on_an_azure_devops_item_without_a_plan_posts_a_placehol
         "sdlc-plan\n\nNo plan yet.\n",
         POSTED_ENTRY,
     ]
+
+
+PROSE_PLAN = """# Implementation Plan - github:1234
+
+## Workspace
+
+The main worktree (`main`, `C:\\Users\\pablo\\src\\billing-app`) is protected, so the work moved to `C:\\Users\\Pablo Castillo\\wt\\b-1234`.
+
+## Phase 1: Cache
+
+Recorded in [ADR 0002](file:///C:/Users/pablo/src/billing-app/docs/adr/0002-cache.md); see https://github.com/acme/billing-app and D:/logs/run.txt too.
+
+### Step 1.1
+
+**Status:** Pending
+"""
+
+REDACTED_PROSE_PLAN = """# Implementation Plan - github:1234
+
+## Workspace
+
+The main worktree (`main`, `billing-app`) is protected, so the work moved to `b-1234`.
+
+## Phase 1: Cache
+
+Recorded in ADR 0002; see https://github.com/acme/billing-app and run.txt too.
+
+### Step 1.1
+
+**Status:** Pending
+"""
+
+
+def test_a_path_anywhere_in_a_published_plan_is_cut_to_its_last_segment(
+    run_cli, bound, stub_issue, gh_stub, body_file
+):
+    stub_issue()
+    assert run_cli("fetch", "github:1234").code == 0
+    gh_stub.respond_writing(
+        f"POST {BASE}/comments", f"{BASE}/comments", comment(901, "sdlc-plan\n\nx")
+    )
+    gh_stub.respond(
+        "graphql", {"data": {"pinIssueComment": {"issueComment": {"isPinned": True}}}}
+    )
+
+    result = run_cli(
+        "plan", "publish", "github:1234", "--body-file", str(body_file(PROSE_PLAN))
+    )
+
+    assert result.code == 0, result.err
+    assert gh_stub.inputs[0]["input"]["body"] == f"sdlc-plan\n\n{REDACTED_PROSE_PLAN}"
