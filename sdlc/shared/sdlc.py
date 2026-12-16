@@ -314,7 +314,9 @@ def build_parser() -> argparse.ArgumentParser:
     journaling.add_argument("action", choices=["post"])
     journaling.add_argument("ref", help="the ticket's reference, as github:1234")
     journaling.add_argument(
-        "--body-file", required=True, help="the entry in its posted form, marker line first"
+        "--body-file",
+        required=True,
+        help="the entry in its posted form, marker line first",
     )
     journaling.add_argument(
         "--context",

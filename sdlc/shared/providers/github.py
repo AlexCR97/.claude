@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlparse
 
-from sdlclib import journal, layout, process
+from sdlclib import journal, layout, plan, process
 from sdlclib.errors import EXIT_NOT_FOUND, SdlcError
 from sdlclib.pulls import Line
 
@@ -89,7 +89,16 @@ def send(path: str, method: str, payload: dict) -> Any:
         body = Path(scratch) / "body.json"
         body.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
         result = gh(
-            ["api", path, "-X", method, "-H", "Accept: application/vnd.github+json", "--input", str(body)]
+            [
+                "api",
+                path,
+                "-X",
+                method,
+                "-H",
+                "Accept: application/vnd.github+json",
+                "--input",
+                str(body),
+            ]
         )
     if result.returncode != 0:
         detail = failure_of(result)
@@ -258,8 +267,8 @@ def fingerprint(raw: dict) -> dict:
 
 
 def signature(raw: dict) -> dict:
-    """The issue's content without its journal entries, so a post alone does not read as a change."""
-    return content(raw, journal.without_entries(raw["comments"], comments_of(raw)))
+    """The issue's content without its journal entries and plan, so sdlc's own comments do not read as a change."""
+    return content(raw, plan.without_sdlc(raw["comments"], comments_of(raw)))
 
 
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
@@ -476,3 +485,37 @@ def pull_at(url: str) -> Line | None:
         return None
     pull = gh_json(["pr", "view", url, "--json", PULL_FIELDS])
     return pull_line(f"{match['owner']}/{match['repository']}", pull)
+
+
+CLOSING = (
+    "query ClosingPulls($owner:String!,$name:String!,$number:Int!){"
+    "repository(owner:$owner,name:$name){issue(number:$number){"
+    "closedByPullRequestsReferences(first:50,includeClosedPrs:true){nodes{url}}}}}"
+)
+
+
+def pulls_linked(raw: dict, coordinates: dict) -> list[Line]:
+    """
+    The pull requests linked to close the issue, merged or not.
+
+    A pull request that only mentions the issue is not linked to it, so it is
+    left out: a mention says nothing about delivering the ticket.
+    """
+    answer = gh_json(
+        [
+            "api",
+            "graphql",
+            "-f",
+            f"query={CLOSING}",
+            "-F",
+            f"owner={coordinates['owner']}",
+            "-F",
+            f"name={coordinates['repository']}",
+            "-F",
+            f"number={raw['issue']['number']}",
+        ]
+    )
+    nodes = answer["data"]["repository"]["issue"]["closedByPullRequestsReferences"][
+        "nodes"
+    ]
+    return [line for node in nodes if (line := pull_at(node["url"]))]

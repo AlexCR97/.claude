@@ -285,3 +285,25 @@ def test_a_remote_ticket_with_an_old_shape_mirror_is_stale_not_unchanged(
     assert result.json["recorded"] == recorded
     assert "/sdlc:intake" in result.json["reason"]
     assert gh_stub.calls == [] and az_stub.calls == []
+
+
+def test_a_github_issue_whose_only_change_is_its_plan_comment_reports_plan_changed(
+    run_cli, bound, stub_issue
+):
+    stub_issue(
+        comments=[
+            {"id": 901, "body": "sdlc-plan\n\nold plan\n", "user": {"login": "pablo"}}
+        ]
+    )
+    run_cli("fetch", "github:1234")
+    stub_issue(
+        comments=[
+            {"id": 901, "body": "sdlc-plan\n\nnew plan\n", "user": {"login": "pablo"}}
+        ]
+    )
+
+    result = run_cli("fetch", "github:1234", "--check")
+
+    assert result.code == 0, result.err
+    assert result.json["changed"] is True
+    assert result.json["status"] == "plan_changed"

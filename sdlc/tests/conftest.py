@@ -206,7 +206,7 @@ def make_ticket(sdlc_home: Path):
 
 GH_STUB = textwrap.dedent(
     """
-    import base64, json, sys, time
+    import base64, json, re, sys, time
     from pathlib import Path
 
     here = Path(__file__).parent
@@ -248,6 +248,12 @@ GH_STUB = textwrap.dedent(
         method = flag("-X") or flag("--method")
         if method and method + " " + path in routes:
             path = method + " " + path
+        operation = re.search(
+            "(?:query|mutation) (" + chr(92) + "w+)",
+            " ".join(a for a in args if a.startswith("query=")),
+        )
+        if path == "graphql" and operation and "graphql " + operation[1] in routes:
+            path = "graphql " + operation[1]
         route = routes.get(path, {"stderr": "stub has no route for " + path, "code": 1})
     else:
         route = {"stderr": "stub does not handle: " + " ".join(args), "code": 1}
@@ -315,38 +321,41 @@ class GhStub:
             json.dumps(self.routes), encoding="utf-8"
         )
 
-    def respond(self, path: str, payload: object) -> None:
-        self.routes[path] = {"stdout": json.dumps(payload)}
+    def route(self, path: str, answer: object) -> None:
+        # Read the routes back first: a write the stub answered has merged its
+        # payload into a listing on disk, which a stale copy here would undo.
+        self.routes = json.loads((self.directory / "routes.json").read_text("utf-8"))
+        self.routes[path] = answer
         self.save()
+
+    def respond(self, path: str, payload: object) -> None:
+        self.route(path, {"stdout": json.dumps(payload)})
 
     def respond_bytes(self, path: str, content: bytes) -> None:
-        self.routes[path] = {"stdout_b64": base64.b64encode(content).decode()}
-        self.save()
+        self.route(path, {"stdout_b64": base64.b64encode(content).decode()})
 
     def fail(self, path: str, message: str, code: int = 1) -> None:
-        self.routes[path] = {"stderr": message, "code": code}
-        self.save()
+        self.route(path, {"stderr": message, "code": code})
 
     def hang(self, path: str, seconds: float) -> None:
-        self.routes[path] = {"sleep": seconds}
-        self.save()
+        self.route(path, {"sleep": seconds})
 
     def respond_writing(self, route: str, listing: str, payload: dict) -> None:
         """Answer `route` with `payload`, and from then on list it under `listing`, replacing an item with its id."""
-        self.routes[route] = {"stdout": json.dumps(payload), "into": listing}
-        self.save()
+        self.route(route, {"stdout": json.dumps(payload), "into": listing})
 
-    def respond_writing_in_turn(self, route: str, listing: str, *payloads: dict) -> None:
+    def respond_writing_in_turn(
+        self, route: str, listing: str, *payloads: dict
+    ) -> None:
         """As `respond_writing`, answering each call with the next payload."""
-        self.routes[route] = [
-            {"stdout": json.dumps(payload), "into": listing} for payload in payloads
-        ]
-        self.save()
+        self.route(
+            route,
+            [{"stdout": json.dumps(payload), "into": listing} for payload in payloads],
+        )
 
     def respond_in_turn(self, path: str, *payloads: object) -> None:
         """Answer each call with the next payload, repeating the last one."""
-        self.routes[path] = [{"stdout": json.dumps(payload)} for payload in payloads]
-        self.save()
+        self.route(path, [{"stdout": json.dumps(payload)} for payload in payloads])
 
     @property
     def inputs(self) -> list[dict]:
@@ -357,11 +366,13 @@ class GhStub:
         return [json.loads(line) for line in log.read_text("utf-8").splitlines()]
 
     def fail_then_respond(self, path: str, message: str, payload: object) -> None:
-        self.routes[path] = [
-            {"stderr": message, "code": 1},
-            {"stdout": json.dumps(payload)},
-        ]
-        self.save()
+        self.route(
+            path,
+            [
+                {"stderr": message, "code": 1},
+                {"stdout": json.dumps(payload)},
+            ],
+        )
 
     @property
     def calls(self) -> list[list[str]]:
@@ -406,6 +417,22 @@ def stub_issue(gh_stub: GhStub):
         gh_stub.respond(f"{base}/sub_issues", parts.pop("sub_issues", []))
         gh_stub.respond(f"{base}/dependencies/blocked_by", parts.pop("blocked_by", []))
         gh_stub.respond(f"{base}/dependencies/blocking", parts.pop("blocking", []))
+        gh_stub.respond(
+            "graphql ClosingPulls",
+            {
+                "data": {
+                    "repository": {
+                        "issue": {
+                            "closedByPullRequestsReferences": {
+                                "nodes": [
+                                    {"url": url} for url in parts.pop("closed_by", [])
+                                ]
+                            }
+                        }
+                    }
+                }
+            },
+        )
         if "parent" in parts:
             gh_stub.respond(f"{base}/parent", parts.pop("parent"))
         else:
@@ -417,7 +444,7 @@ def stub_issue(gh_stub: GhStub):
 
 AZ_STUB = textwrap.dedent(
     """
-    import base64, json, sys, time
+    import base64, json, re, sys, time
     from pathlib import Path
 
     here = Path(__file__).parent

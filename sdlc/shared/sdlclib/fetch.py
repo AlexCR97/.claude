@@ -19,8 +19,8 @@ from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
 from . import config as configuration
-from . import plan as plans
 from . import filing, journal, layout, providers, resolve
+from . import plan as plans
 from .config import Config, describe
 from .errors import EXIT_AMBIGUOUS, SdlcError
 from .layout import Scope
@@ -36,6 +36,7 @@ CheckStatus = Literal[
     "unchanged",
     "journal_only",
     "journal_unmirrored",
+    "plan_changed",
     "changed",
     "never_mirrored",
     "stale_mirror",
@@ -200,6 +201,13 @@ def fetch(
     )
 
 
+def plan_text(fetcher, raw: dict) -> str | None:
+    return plans.text_of(
+        [comment["text"] for comment in fetcher.comments_of(raw)],
+        fetcher.comment_ids(raw),
+    )
+
+
 def mirror_plan(fetcher, ticket_dir: Path) -> None:
     """
     Write `plan.md` from the ticket's plan comment, as the mirror holds it.
@@ -208,16 +216,9 @@ def mirror_plan(fetcher, ticket_dir: Path) -> None:
     `plan.md`. With no plan comment, a local `plan.md` is left alone: it is a
     plan not yet published, and the one-off migration publishes it.
     """
-    mirror = read_mirror(ticket_dir / "raw" / "raw.json")
-    comments = fetcher.comments_of(mirror)
-    found = plans.find([comment["text"] for comment in comments], fetcher.comment_ids(mirror))
-    if found is None:
+    text = plan_text(fetcher, read_mirror(ticket_dir / "raw" / "raw.json"))
+    if text is None:
         return
-    text = next(
-        comment["text"]
-        for comment, comment_id in zip(comments, fetcher.comment_ids(mirror), strict=True)
-        if comment_id == found
-    )
     layout.replace_file(ticket_dir / "plan.md", plans.body_of(text).encode("utf-8"))
 
 
@@ -349,15 +350,20 @@ def assess(config: Config, found: resolve.Found) -> tuple[CheckReport, dict | No
     entries = journal.compare(
         fetcher.comments_of(upstream or mirror), ticket.dir / "journal"
     )
-    # Every checkpoint posts a comment, which moves the revision; telling that
-    # apart keeps `resume` and `submit` from calling for a refresh after each one.
-    only_journal = not changed or (
+    # Every checkpoint and plan edit posts a comment, which moves the revision;
+    # telling those apart keeps `resume` and `submit` from calling for a
+    # refresh of the ticket's content after each one.
+    only_sdlc = not changed or (
         upstream is not None
         and fetcher.signature(upstream) == fetcher.signature(mirror)
     )
     status: CheckStatus
-    if not only_journal:
+    if not only_sdlc:
         status = "changed"
+    elif upstream is not None and plan_text(fetcher, upstream) != plan_text(
+        fetcher, mirror
+    ):
+        status = "plan_changed"
     elif entries["unmirrored"]:
         status = "journal_unmirrored"
     else:

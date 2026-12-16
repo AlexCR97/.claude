@@ -113,6 +113,24 @@ def plan_comment(
     )
 
 
+def write_plan(found: resolve.Found, coordinates: dict[str, str], body: str) -> dict:
+    """
+    Post or edit the ticket's plan comment to hold `body`; the caller fetches the ticket back.
+
+    Returns the comment written: its id, whether it was created or edited, and
+    for a new one whether it was pinned.
+    """
+    ticket = found.ticket
+    fetcher = providers.load_fetcher(ticket.source)
+    text = within_limit(fetcher, ticket.source, plan.posted(body))
+    existing = plan_comment(fetcher, found, publishing=True)
+    if existing is None:
+        posted = fetcher.post_comment(ticket.id, coordinates, text)
+        return {"id": posted["id"], "action": "created", **pin(fetcher, posted)}
+    fetcher.edit_comment(ticket.id, coordinates, existing, text)
+    return {"id": existing, "action": "edited"}
+
+
 def publish_plan(
     reference_text: str,
     body_path: str,
@@ -125,19 +143,10 @@ def publish_plan(
         reference_text, coordinate_arguments, context_text, cwd
     )
     ticket = found.ticket
-    fetcher = providers.load_fetcher(ticket.source)
-    text = within_limit(fetcher, ticket.source, plan.posted(body))
-    existing = plan_comment(fetcher, found, publishing=True)
-    if existing is None:
-        posted = fetcher.post_comment(ticket.id, coordinates, text)
-        written = {"id": posted["id"], "action": "created", **pin(fetcher, posted)}
-    else:
-        fetcher.edit_comment(ticket.id, coordinates, existing, text)
-        written = {"id": existing, "action": "edited"}
     return PublishReport(
         ref=ticket.ref,
         ticket_dir=str(ticket.dir),
-        comment=written,
+        comment=write_plan(found, coordinates, body),
         fetched=fetch.fetch(reference_text, coordinate_arguments, context_text, cwd)[
             "fetched"
         ],
@@ -187,9 +196,13 @@ def post_journal(
         # A plan written before plans lived upstream goes up in the placeholder's
         # place: the fetch back makes the plan comment the only source of `plan.md`.
         local = ticket.dir / "plan.md"
-        first = local.read_text(encoding="utf-8") if local.is_file() else plan.PLACEHOLDER
+        first = (
+            local.read_text(encoding="utf-8") if local.is_file() else plan.PLACEHOLDER
+        )
         opened = fetcher.post_comment(
-            ticket.id, coordinates, within_limit(fetcher, ticket.source, plan.posted(first))
+            ticket.id,
+            coordinates,
+            within_limit(fetcher, ticket.source, plan.posted(first)),
         )
         report["plan"] = {
             "id": opened["id"],
@@ -197,7 +210,15 @@ def post_journal(
             **pin(fetcher, opened),
         }
     report["comment"] = {"id": fetcher.post_comment(ticket.id, coordinates, body)["id"]}
-    report["journal"] = fetch.mirror_journal(
-        reference_text, coordinate_arguments, context_text, cwd
-    )["journal"]
+    if "plan" in report:
+        # The plan comment is new to the mirror, so the whole ticket is read
+        # back: a journal-only read would leave the next writer seeing it as
+        # a plan edited elsewhere.
+        report["journal"] = fetch.fetch(
+            reference_text, coordinate_arguments, context_text, cwd
+        )["fetched"]["journal"]
+    else:
+        report["journal"] = fetch.mirror_journal(
+            reference_text, coordinate_arguments, context_text, cwd
+        )["journal"]
     return report

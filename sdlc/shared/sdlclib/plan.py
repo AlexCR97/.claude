@@ -3,6 +3,12 @@ A remote ticket's plan upstream: one comment whose first line is the marker
 `sdlc-plan`, followed by a blank line and the plan verbatim (`plan.md`).
 """
 
+from typing import TypeVar
+
+from . import journal
+
+Item = TypeVar("Item")
+
 MARKER = "sdlc-plan"
 
 # What the plan comment holds when a journal entry is posted before any plan exists.
@@ -21,8 +27,29 @@ def is_plan(text: str | None) -> bool:
 
 def find(texts: list[str], ids: list) -> object | None:
     """The id of the plan comment: the oldest one marked, should a second ever have been posted."""
-    marked = [comment_id for text, comment_id in zip(texts, ids, strict=True) if is_plan(text)]
+    marked = [
+        comment_id for text, comment_id in zip(texts, ids, strict=True) if is_plan(text)
+    ]
     return min(marked) if marked else None
+
+
+def text_of(texts: list[str], ids: list) -> str | None:
+    """The plan comment's text, as `find` picks it, or None when there is none."""
+    found = find(texts, ids)
+    if found is None:
+        return None
+    return next(
+        text for text, comment_id in zip(texts, ids, strict=True) if comment_id == found
+    )
+
+
+def without_sdlc(items: list[Item], comments: list[journal.Comment]) -> list[Item]:
+    """The items whose comment is neither a journal entry nor a plan: what a person wrote."""
+    return [
+        item
+        for item, comment in zip(items, comments, strict=True)
+        if not journal.parse(comment) and not is_plan(comment["text"])
+    ]
 
 
 def body_of(text: str) -> str:

@@ -9,7 +9,9 @@ ADO = "acme/billing-app/ado/1234"
 ADO_BOTH = ["--coordinate", "organization=acme", "--coordinate", "project=billing-app"]
 ITEM = "https://dev.azure.com/acme/_apis/wit/workItems/1234"
 
-PLAN = "# Implementation Plan - github:1234\n\n## Phase 1: Cache\n\n**Status:** Pending\n"
+PLAN = (
+    "# Implementation Plan - github:1234\n\n## Phase 1: Cache\n\n**Status:** Pending\n"
+)
 
 
 @pytest.fixture
@@ -83,8 +85,12 @@ def test_an_azure_devops_plan_comment_becomes_plan_md(
 ):
     stub_work_item(
         comments=[
-            {"id": 501, "text": f"sdlc-plan\n\n{PLAN}", "format": "markdown",
-             "createdBy": {"displayName": "Pablo"}},
+            {
+                "id": 501,
+                "text": f"sdlc-plan\n\n{PLAN}",
+                "format": "markdown",
+                "createdBy": {"displayName": "Pablo"},
+            },
         ]
     )
 

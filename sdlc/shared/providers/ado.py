@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import TypedDict
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from sdlclib import journal, layout, process
+from sdlclib import journal, layout, plan, process
 from sdlclib.errors import EXIT_NOT_FOUND, SdlcError
 from sdlclib.pulls import Line
 
@@ -83,7 +83,9 @@ def get_json(
         return json.loads(output.read_text(encoding="utf-8"))
 
 
-def send(url: str, method: str, params: list[str], api_version: str, payload: dict) -> dict:
+def send(
+    url: str, method: str, params: list[str], api_version: str, payload: dict
+) -> dict:
     """
     The decoded answer of an `az rest` call that writes, sending `payload` as its body.
 
@@ -362,7 +364,7 @@ REVISION_FIELDS = frozenset(
 
 
 def signature(raw: dict) -> dict:
-    """The work item's content without its journal entries or revision bookkeeping, so a post alone does not read as a change."""
+    """The work item's content without its journal entries, plan or revision bookkeeping, so sdlc's own comments do not read as a change."""
     work_item = raw["work_item"]
     return {
         "fields": {
@@ -376,7 +378,7 @@ def signature(raw: dict) -> dict:
         ),
         "comments": [
             (comment["id"], comment.get("text") or "")
-            for comment in journal.without_entries(raw["comments"], comments_of(raw))
+            for comment in plan.without_sdlc(raw["comments"], comments_of(raw))
         ],
     }
 
@@ -601,3 +603,35 @@ def pull_at(url: str) -> Line | None:
         repository=unquote(match["repository"]),
     )
     return pull_line(place, get_json(f"{pulls_url(place)}/{match['number']}"))
+
+
+PULL_LINK = re.compile(
+    r"vstfs:///Git/PullRequestId/[^/%]+%2F[^/%]+%2F(?P<number>\d+)", re.IGNORECASE
+)
+
+
+def pulls_linked(raw: dict, coordinates: dict) -> list[Line]:
+    """
+    The pull requests the work item links to natively (its `ArtifactLink` relations).
+
+    A link names the project and repository by id only, so each pull request is
+    read by its number at the organization, which names both.
+    """
+    organization = coordinates["organization"]
+    lines: list[Line] = []
+    for relation in raw["work_item"].get("relations") or []:
+        match = PULL_LINK.fullmatch(relation.get("url") or "")
+        if relation.get("rel") != "ArtifactLink" or not match:
+            continue
+        pull = get_json(
+            f"https://dev.azure.com/{quote(organization, safe='')}"
+            f"/_apis/git/pullrequests/{match['number']}"
+        )
+        repository = pull["repository"]
+        place = Place(
+            organization=organization,
+            project=repository["project"]["name"],
+            repository=repository["name"],
+        )
+        lines.append(pull_line(place, pull))
+    return lines

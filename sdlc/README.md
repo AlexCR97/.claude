@@ -124,7 +124,7 @@ Everything lives under the SDLC home, `~/.sdlc` or `$SDLC_HOME`:
 
 ```
 {namespace}/{product}/{source}/{id}/
-    ticket.json  raw/  plan.md  journal/  artifacts/  pulls.md
+    ticket.json  raw/  plan.md  journal/  artifacts/
 ```
 
 | File                                 | Level       | Holds                                                                                                                 |
@@ -144,8 +144,8 @@ Skills call `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>`. There are el
 
 - `resolve`: report the ticket directory for a reference, or where a new ticket would be filed; read-only.
 - `fetch`: mirror an issue or work item into `raw/`, its journal entries into `journal/`, and its `sdlc-plan` comment into `plan.md` (a ticket with no plan comment keeps its local `plan.md`); `--check` compares revisions without writing, and says when only journal entries moved; `--journal` mirrors only the journal entries, as `checkpoint` does after posting.
-- `sync`: refresh a ticket's mirror when it changed upstream beyond this machine's journal posts, and rewrite its pull request record from the plan's Workspace branches; which skills run it, and when, is in [shared/sync.md](shared/sync.md).
-- `plan publish`: write a remote ticket's plan upstream as its one `sdlc-plan` comment, posted (and pinned on GitHub) the first time and edited in place after, then fetch the ticket back; it refuses when the ticket changed upstream beyond sdlc's own comments, and a plan longer than GitHub's comment limit.
+- `sync`: refresh a ticket's mirror (its `plan.md` included) when it changed upstream beyond this machine's journal posts, and read live the status of each pull request that delivers it: those the plan's `## Pull requests` section lists, those headed by a Workspace branch (found by its repository under the `scan_roots` when the row has no path here), and those the ticket links natively; one not yet listed is added to the section, upstream when the plan is published; which skills run it, and when, is in [shared/sync.md](shared/sync.md).
+- `plan publish`: write a remote ticket's plan upstream as its one `sdlc-plan` comment, posted (and pinned on GitHub) the first time and edited in place after, then fetch the ticket back; it refuses when the ticket changed upstream beyond sdlc's own comments, or its plan was edited elsewhere (`plan_changed`), and a plan longer than GitHub's comment limit.
 - `journal post`: post a journal entry, in its posted form, on a remote ticket, first posting an `sdlc-plan` comment when the ticket has none, holding its local `plan.md` or else a placeholder, then mirror the journal back.
 - `guard`: answer whether an operation on a repository or branch is allowed under the protected-branch policy.
 - `effect`: vet a script's side effects (including a `sensitive` target) before it runs.

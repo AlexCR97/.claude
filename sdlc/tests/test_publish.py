@@ -39,11 +39,18 @@ def body_file(tmp_path: Path):
 
 
 def comment(number: int, body: str) -> dict:
-    return {"id": number, "node_id": f"IC_{number}", "body": body, "user": {"login": "pablo"}}
+    return {
+        "id": number,
+        "node_id": f"IC_{number}",
+        "body": body,
+        "user": {"login": "pablo"},
+    }
 
 
 def raw_comments(sdlc_home: Path) -> list[dict]:
-    raw = json.loads((sdlc_home / GITHUB / "raw" / "raw.json").read_text(encoding="utf-8"))
+    raw = json.loads(
+        (sdlc_home / GITHUB / "raw" / "raw.json").read_text(encoding="utf-8")
+    )
     return raw["comments"]
 
 
@@ -53,10 +60,14 @@ def test_publishing_a_plan_on_a_ticket_without_one_posts_a_marked_comment_and_re
     stub_issue()
     assert run_cli("fetch", "github:1234").code == 0
     gh_stub.respond_writing(
-        f"POST {BASE}/comments", f"{BASE}/comments", comment(901, f"sdlc-plan\n\n{PLAN}")
+        f"POST {BASE}/comments",
+        f"{BASE}/comments",
+        comment(901, f"sdlc-plan\n\n{PLAN}"),
     )
 
-    result = run_cli("plan", "publish", "github:1234", "--body-file", str(body_file(PLAN)))
+    result = run_cli(
+        "plan", "publish", "github:1234", "--body-file", str(body_file(PLAN))
+    )
 
     assert result.code == 0, result.err
     sent = [call for call in gh_stub.inputs if "POST" in call["args"]]
@@ -67,7 +78,12 @@ def test_publishing_a_plan_on_a_ticket_without_one_posts_a_marked_comment_and_re
 def test_publishing_a_plan_again_edits_the_plan_comment_in_place(
     run_cli, bound, stub_issue, gh_stub, body_file, sdlc_home
 ):
-    stub_issue(comments=[comment(7, "A human's question."), comment(901, "sdlc-plan\n\nold plan\n")])
+    stub_issue(
+        comments=[
+            comment(7, "A human's question."),
+            comment(901, "sdlc-plan\n\nold plan\n"),
+        ]
+    )
     assert run_cli("fetch", "github:1234").code == 0
     gh_stub.respond_writing(
         "PATCH repos/acme/billing-app/issues/comments/901",
@@ -75,7 +91,9 @@ def test_publishing_a_plan_again_edits_the_plan_comment_in_place(
         comment(901, f"sdlc-plan\n\n{PLAN}"),
     )
 
-    result = run_cli("plan", "publish", "github:1234", "--body-file", str(body_file(PLAN)))
+    result = run_cli(
+        "plan", "publish", "github:1234", "--body-file", str(body_file(PLAN))
+    )
 
     assert result.code == 0, result.err
     assert [(call["args"][1], call["args"][3]) for call in gh_stub.inputs] == [
@@ -93,11 +111,17 @@ def test_a_new_plan_comment_on_github_is_pinned(
     stub_issue()
     assert run_cli("fetch", "github:1234").code == 0
     gh_stub.respond_writing(
-        f"POST {BASE}/comments", f"{BASE}/comments", comment(901, f"sdlc-plan\n\n{PLAN}")
+        f"POST {BASE}/comments",
+        f"{BASE}/comments",
+        comment(901, f"sdlc-plan\n\n{PLAN}"),
     )
-    gh_stub.respond("graphql", {"data": {"pinIssueComment": {"issueComment": {"isPinned": True}}}})
+    gh_stub.respond(
+        "graphql", {"data": {"pinIssueComment": {"issueComment": {"isPinned": True}}}}
+    )
 
-    result = run_cli("plan", "publish", "github:1234", "--body-file", str(body_file(PLAN)))
+    result = run_cli(
+        "plan", "publish", "github:1234", "--body-file", str(body_file(PLAN))
+    )
 
     assert result.code == 0, result.err
     pins = [call for call in gh_stub.calls if call[:2] == ["api", "graphql"]]
@@ -112,11 +136,15 @@ def test_a_plan_comment_that_cannot_be_pinned_is_still_published(
     stub_issue()
     assert run_cli("fetch", "github:1234").code == 0
     gh_stub.respond_writing(
-        f"POST {BASE}/comments", f"{BASE}/comments", comment(901, f"sdlc-plan\n\n{PLAN}")
+        f"POST {BASE}/comments",
+        f"{BASE}/comments",
+        comment(901, f"sdlc-plan\n\n{PLAN}"),
     )
     gh_stub.fail("graphql", "gh: Resource not accessible by integration")
 
-    result = run_cli("plan", "publish", "github:1234", "--body-file", str(body_file(PLAN)))
+    result = run_cli(
+        "plan", "publish", "github:1234", "--body-file", str(body_file(PLAN))
+    )
 
     assert result.code == 0, result.err
     assert result.json["comment"]["pinned"] is False
@@ -138,9 +166,13 @@ def test_a_journal_entry_on_a_ticket_without_a_plan_posts_a_placeholder_plan_fir
         comment(901, "sdlc-plan\n\nNo plan yet.\n"),
         comment(902, POSTED_ENTRY),
     )
-    gh_stub.respond("graphql", {"data": {"pinIssueComment": {"issueComment": {"isPinned": True}}}})
+    gh_stub.respond(
+        "graphql", {"data": {"pinIssueComment": {"issueComment": {"isPinned": True}}}}
+    )
 
-    result = run_cli("journal", "post", "github:1234", "--body-file", str(body_file(POSTED_ENTRY)))
+    result = run_cli(
+        "journal", "post", "github:1234", "--body-file", str(body_file(POSTED_ENTRY))
+    )
 
     assert result.code == 0, result.err
     assert [call["input"]["body"] for call in gh_stub.inputs] == [
@@ -158,10 +190,14 @@ def test_a_plan_is_not_published_over_a_ticket_that_changed_upstream(
     assert run_cli("fetch", "github:1234").code == 0
     stub_issue(issue={"title": "Cache the ledger lookup, and the balance"})
     gh_stub.respond_writing(
-        f"POST {BASE}/comments", f"{BASE}/comments", comment(901, f"sdlc-plan\n\n{PLAN}")
+        f"POST {BASE}/comments",
+        f"{BASE}/comments",
+        comment(901, f"sdlc-plan\n\n{PLAN}"),
     )
 
-    result = run_cli("plan", "publish", "github:1234", "--body-file", str(body_file(PLAN)))
+    result = run_cli(
+        "plan", "publish", "github:1234", "--body-file", str(body_file(PLAN))
+    )
 
     assert result.code == 1
     assert "changed upstream" in result.err
@@ -175,7 +211,9 @@ def test_a_failed_post_exits_with_the_error_and_leaves_the_mirror_as_it_was(
     assert run_cli("fetch", "github:1234").code == 0
     gh_stub.fail(f"POST {BASE}/comments", "gh: Something went wrong (HTTP 502)")
 
-    result = run_cli("plan", "publish", "github:1234", "--body-file", str(body_file(PLAN)))
+    result = run_cli(
+        "plan", "publish", "github:1234", "--body-file", str(body_file(PLAN))
+    )
 
     assert result.code == 1
     assert "HTTP 502" in result.err
@@ -189,7 +227,9 @@ def test_a_plan_over_githubs_comment_limit_is_refused_before_any_write(
     assert run_cli("fetch", "github:1234").code == 0
     too_long = "é" * (65536 - len("sdlc-plan\n\n") + 1)
 
-    result = run_cli("plan", "publish", "github:1234", "--body-file", str(body_file(too_long)))
+    result = run_cli(
+        "plan", "publish", "github:1234", "--body-file", str(body_file(too_long))
+    )
 
     assert result.code == 1
     assert "65536" in result.err
@@ -214,7 +254,9 @@ def test_publishing_a_plan_on_azure_devops_posts_a_markdown_comment_then_edits_i
     assert run_cli("fetch", "ado:1234", *ADO_BOTH).code == 0
     az_stub.respond(f"{COMMENTS}?format=markdown", {"id": 501, "version": 1})
 
-    created = run_cli("plan", "publish", "ado:1234", "--body-file", str(body_file(PLAN)))
+    created = run_cli(
+        "plan", "publish", "ado:1234", "--body-file", str(body_file(PLAN))
+    )
 
     assert created.code == 0, created.err
     assert [method_and_url(call) for call in az_stub.inputs] == [("post", COMMENTS)]
@@ -228,8 +270,12 @@ def test_publishing_a_plan_again_on_azure_devops_edits_its_comment(
 ):
     stub_work_item(
         comments=[
-            {"id": 501, "text": "sdlc-plan\n\nold plan\n", "format": "markdown",
-             "createdBy": {"displayName": "Pablo"}},
+            {
+                "id": 501,
+                "text": "sdlc-plan\n\nold plan\n",
+                "format": "markdown",
+                "createdBy": {"displayName": "Pablo"},
+            },
         ]
     )
     az_stub.respond(f"{ITEM}?fields=System.Rev", {"rev": 7})
@@ -239,7 +285,9 @@ def test_publishing_a_plan_again_on_azure_devops_edits_its_comment(
     result = run_cli("plan", "publish", "ado:1234", "--body-file", str(body_file(PLAN)))
 
     assert result.code == 0, result.err
-    assert [method_and_url(call) for call in az_stub.inputs] == [("patch", f"{COMMENTS}/501")]
+    assert [method_and_url(call) for call in az_stub.inputs] == [
+        ("patch", f"{COMMENTS}/501")
+    ]
     assert az_stub.inputs[0]["input"] == {"text": f"sdlc-plan\n\n{PLAN}"}
 
 
@@ -255,12 +303,70 @@ def test_a_journal_entry_on_a_ticket_with_an_unpublished_local_plan_publishes_th
         comment(901, f"sdlc-plan\n\n{PLAN}"),
         comment(902, POSTED_ENTRY),
     )
-    gh_stub.respond("graphql", {"data": {"pinIssueComment": {"issueComment": {"isPinned": True}}}})
+    gh_stub.respond(
+        "graphql", {"data": {"pinIssueComment": {"issueComment": {"isPinned": True}}}}
+    )
 
-    result = run_cli("journal", "post", "github:1234", "--body-file", str(body_file(POSTED_ENTRY)))
+    result = run_cli(
+        "journal", "post", "github:1234", "--body-file", str(body_file(POSTED_ENTRY))
+    )
 
     assert result.code == 0, result.err
     assert [call["input"]["body"] for call in gh_stub.inputs] == [
         f"sdlc-plan\n\n{PLAN}",
         POSTED_ENTRY,
     ]
+
+
+def test_a_plan_is_not_published_over_a_plan_edited_elsewhere(
+    run_cli, bound, stub_issue, gh_stub, body_file
+):
+    stub_issue(comments=[comment(901, "sdlc-plan\n\nold plan\n")])
+    assert run_cli("fetch", "github:1234").code == 0
+    stub_issue(comments=[comment(901, "sdlc-plan\n\nanother machine's plan\n")])
+
+    result = run_cli(
+        "plan", "publish", "github:1234", "--body-file", str(body_file(PLAN))
+    )
+
+    assert result.code == 1
+    assert "plan_changed" in result.err
+    assert gh_stub.inputs == []
+
+
+def test_a_plan_can_be_published_right_after_a_journal_post_opened_the_plan_comment(
+    run_cli, bound, stub_issue, gh_stub, body_file
+):
+    stub_issue()
+    assert run_cli("fetch", "github:1234").code == 0
+    gh_stub.respond_writing_in_turn(
+        f"POST {BASE}/comments",
+        f"{BASE}/comments",
+        comment(901, "sdlc-plan\n\nNo plan yet.\n"),
+        comment(902, POSTED_ENTRY),
+    )
+    gh_stub.respond(
+        "graphql", {"data": {"pinIssueComment": {"issueComment": {"isPinned": True}}}}
+    )
+    assert (
+        run_cli(
+            "journal",
+            "post",
+            "github:1234",
+            "--body-file",
+            str(body_file(POSTED_ENTRY)),
+        ).code
+        == 0
+    )
+    gh_stub.respond_writing(
+        "PATCH repos/acme/billing-app/issues/comments/901",
+        f"{BASE}/comments",
+        comment(901, f"sdlc-plan\n\n{PLAN}"),
+    )
+
+    result = run_cli(
+        "plan", "publish", "github:1234", "--body-file", str(body_file(PLAN))
+    )
+
+    assert result.code == 0, result.err
+    assert result.json["comment"] == {"id": 901, "action": "edited"}
