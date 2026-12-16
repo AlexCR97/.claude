@@ -70,5 +70,6 @@ A phase still failing after one fix attempt, or a skill that stopped, ends the r
 - Never writes to a protected branch: the guard's refusals hold unchanged under `ship`, and a refusal ends the run.
 - Never changes the upstream ticket's state: no closing, reopening, relabelling, reassigning or editing it. `checkpoint`'s journal comments are all the run posts on it.
 - Nothing merges into a protected branch and nothing reaches a production environment without an explicit yes given at that hard stop.
+- A script runs with `--apply` against an environment other than `local` only after an explicit yes given at that hard stop ([ADR 0019](../../docs/adr/0019-scripts-are-standalone-and-gated-by-apply.md)).
 - A connection is used only when the invocation or the ticket names it, or it is a member of the end-point environment, for a proof; never an inferred one: a read-only call on a non-production connection runs unattended, and any write and any touch of a production connection is a hard stop that waits as Waiting says. After a deployment the run proves only through those members ([ADR 0010](../../docs/adr/0010-connections-keep-the-runner-thin.md), [ADR 0014](../../docs/adr/0014-a-ship-run-proves-after-deploying.md)).
 - No co-author trailer naming Claude or any AI, in any commit or pull request.
