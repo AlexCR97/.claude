@@ -1,6 +1,6 @@
 # Store
 
-The layout of the SDLC home and the keys of a ticket's `ticket.json`. Terms are in [`GLOSSARY.md`](../GLOSSARY.md). An archive carries this layout as is: [archive.md](archive.md).
+The layout of the SDLC home and the keys of a ticket's `ticket.json`. Terms are in [`GLOSSARY.md`](../GLOSSARY.md). For a remote ticket the tracker is authoritative: everything here but `ticket.json`'s `type` and `origin` can be rebuilt from it by `fetch`, so an archive carries a remote ticket as its `ticket.json` alone ([archive.md](archive.md)).
 
 ## Layout
 
@@ -17,7 +17,6 @@ The layout of the SDLC home and the keys of a ticket's `ticket.json`. Terms are 
                 plan.md
                 journal/
                 artifacts/
-                pulls.md
 ```
 
 | Path                                          | Holds                                                                                                                            | Format                                                                                                       |
@@ -27,10 +26,9 @@ The layout of the SDLC home and the keys of a ticket's `ticket.json`. Terms are 
 | `{id}`                                        | the source's id; a local ticket's is a slug of its title                                                                         |                                                                                                              |
 | `ticket.json`                                 | the ticket's record                                                                                                              | below                                                                                                        |
 | `raw/`                                        | a remote ticket: `raw.json` (the mirror) and the attachments downloaded beside it. A local ticket: `ticket.md` (the ticket file) | [providers/github.md](providers/github.md), [providers/ado.md](providers/ado.md), [adoption.md](adoption.md) |
-| `plan.md`                                     | the plan                                                                                                                         | [plan.md](plan.md)                                                                                           |
+| `plan.md`                                     | the plan; a remote ticket's is the mirror of its `sdlc-plan` comment, written only by `fetch`, until then its local plan          | [plan.md](plan.md)                                                                                           |
 | `journal/`                                    | one file per journal entry; a remote ticket's is part of its mirror, written only by `fetch`                                     | [journal.md](journal.md)                                                                                     |
-| `pulls.md`                                    | the pull request record                                                                                                          | [journal.md](journal.md)                                                                                     |
-| `artifacts/`                                  | probes and their captures, and spike findings                                                                                    | [artifacts.md](artifacts.md)                                                                                 |
+| `artifacts/`                                  | a session cache of probes and their captures; what lasts goes into the journal or the plan                                       | [artifacts.md](artifacts.md)                                                                                 |
 
 ## ticket.json
 

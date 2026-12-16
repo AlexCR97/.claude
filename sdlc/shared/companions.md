@@ -29,5 +29,5 @@ The README's cycle names these as steps the developer takes; no sdlc skill runs 
 ## Using a companion skill
 
 - **Installed** means the skill is in the session's list of available skills. Run it with the Skill tool by the name in the table.
-- **sdlc keeps its state**: the plan's statuses, the journal and the pull request record stay the sdlc skill's to write. The companion skill supplies the method, and its result is reported the way the sdlc skill reports its own work.
+- **sdlc keeps its state**: the plan's statuses, the journal and the plan's pull requests stay the sdlc skill's to write. The companion skill supplies the method, and its result is reported the way the sdlc skill reports its own work.
 - **Missing**: do what the table's last column says. The first time in a session an sdlc skill needs a companion skill that is not installed, its report says once which one is missing, what it would have done, and the install command above. It never blocks and never asks.

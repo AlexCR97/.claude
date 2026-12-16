@@ -264,7 +264,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     syncing = verbs.add_parser(
         "sync",
-        help="refresh a ticket's mirror when it changed upstream, and its pull request record",
+        help="refresh a ticket's mirror when it changed upstream, and read its pull requests' statuses",
     )
     syncing.add_argument("ref", help="the ticket's reference, as github:1234")
     syncing.add_argument(

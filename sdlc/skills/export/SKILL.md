@@ -23,9 +23,9 @@ Write an archive of what `$ARGUMENTS` names. Run scripts as `python "${CLAUDE_PL
 
 ## Report
 
-One short message: the zip's path, the scope (`home`, or its kind and reference) and how many tickets it holds. Then one line: carry the zip by hand, and merge it on the other machine with `/sdlc:import`.
+One short message: the zip's path, the scope (`home`, or its kind and reference) and how many tickets it holds, saying that a remote ticket travels as its record only, since the other machine fetches the rest. Then one line: carry the zip by hand, and merge it on the other machine with `/sdlc:import`.
 
 ## Invariants
 
 - Reads the SDLC home and writes one new zip outside it. Never changes, moves or deletes anything in the home, and never overwrites a file.
-- Upload, send or commit the zip only when the user asks; an archive holds every journal entry and artifact of its scope.
+- Upload, send or commit the zip only when the user asks; an archive holds every local ticket's journal entries and artifacts in its scope.

@@ -1,14 +1,14 @@
 # Sync
 
-How a skill keeps a ticket's mirror and its pull request record current itself, so neither waits for `/sdlc:intake` or `/sdlc:checkpoint`. `resume`, `plan`, `implement`, `checkpoint`, `pr` and `deploy` sync at their start, `commit` after it pushes, and `submit` when its revision check finds the mirror behind an edit. Terms are in [`GLOSSARY.md`](../GLOSSARY.md); the record's format is [`journal.md`](journal.md) "Pull request record".
+How a skill keeps a ticket's mirror current and reads the status of the pull requests that deliver it, so neither waits for `/sdlc:intake` or `/sdlc:checkpoint`. `resume`, `plan`, `implement`, `checkpoint`, `pr` and `deploy` sync at their start, `commit` after it pushes, and `submit` when its revision check finds the mirror behind an edit. Terms are in [`GLOSSARY.md`](../GLOSSARY.md); the plan's `## Pull requests` section is in [`plan.md`](plan.md).
 
 ## The verb
 
-`python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" sync <reference> [--pull <url> ...]`, adding `--context {namespace}[/{product}]` when the session has one. It writes only the local mirror and `pulls.md`, so it asks nothing, under the ship flag or not.
+`python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" sync <reference> [--pull <url> ...]`, adding `--context {namespace}[/{product}]` when the session has one. It asks nothing, under the ship flag or not: it writes the local mirror, and the plan's `## Pull requests` section when it finds a pull request the section lacks.
 
-1. `fetch --check`; when anything besides this machine's own journal posts changed (any `status` but `unchanged`, `journal_only` and `local`), the mirror is refreshed as `fetch` refreshes it, journal entries included.
-2. The pull requests whose head is a branch in the Worktrees table of the plan's Workspace, on GitHub or Azure Repos by the worktree's `origin`; a protected branch, a directory not on this machine and another host are skipped. Every pull request already in `pulls.md`, and each `--pull` URL, joins them: `--pull` is how a pull request opened or named in the session is added.
-3. Every status is read anew, together, and `pulls.md` is rewritten under one time, lines in their old order with new ones after.
+1. `fetch --check`; when anything besides this machine's own journal posts changed (any `status` but `unchanged`, `journal_only` and `local`), the mirror is refreshed as `fetch` refreshes it, journal entries and `plan.md` included.
+2. The pull requests that deliver the ticket are gathered: the URLs the plan's `## Pull requests` section lists; those whose head is a branch in the Worktrees table of the plan's Workspace, on GitHub or Azure Repos by the `origin` of the row's path, or of a clone named after its repository directly under the product's `scan_roots` when the row has no path on this machine (a protected branch, a repository with no clone here and another host are skipped); those the ticket links natively (an Azure DevOps `ArtifactLink` relation, a GitHub pull request linked to close the issue, never one that only mentions it); and each `--pull` URL, which is how a pull request opened or named in the session is added.
+3. Every status is read live, together; none is stored. A pull request the section does not list yet is added to it: through the plan comment, as `plan publish` writes it, when the plan is published; in `plan.md` itself when it is not (a local ticket, or a remote one before the one-off migration publishes its plan).
 
 It prints:
 
@@ -31,14 +31,15 @@ It prints:
 }
 ```
 
-- **`changed`** is true when the mirror was refreshed or a line of `pulls.md` differs from before.
-- **`upstream.status`** is `fetch --check`'s ([`journal.md`](journal.md) "Mirrored entry"); `local` for a local ticket.
-- **`upstream.fields`** names what the refresh changed, in the ticket's terms: `title`, `state`, `description`, `acceptance_criteria`, `comments` (journal entries left out), and `labels`, `parent`, `sub_issues`, `blocked_by`, `blocking` on GitHub, `tags`, `relations` and any other field by its reference name (`System.AssignedTo`) on Azure DevOps. GitHub's criteria are the body's `Acceptance Criteria` section; a bug's reproduction steps count as its description. Empty for a mirror refreshed from none.
+- **`changed`** is true when the mirror was refreshed or a pull request was added to the plan's section.
+- **`pulls.lines`** holds every pull request, the section's first, each with its live status; a URL the section lists that no host recognises is reported as `not on GitHub or Azure Repos`.
+- **`upstream.status`** is `fetch --check`'s ([`journal.md`](journal.md) "Mirrored entry"), `plan_changed` when the plan comment was edited elsewhere; `local` for a local ticket.
+- **`upstream.fields`** names what the refresh changed, in the ticket's terms: `title`, `state`, `description`, `acceptance_criteria`, `comments` (journal entries and the plan comment left out), and `labels`, `parent`, `sub_issues`, `blocked_by`, `blocking` on GitHub, `tags`, `relations` and any other field by its reference name (`System.AssignedTo`) on Azure DevOps. GitHub's criteria are the body's `Acceptance Criteria` section; a bug's reproduction steps count as its description. Empty for a mirror refreshed from none.
 - **`upstream.journal`** names the entries the refresh mirrored: posted from another machine or by another person.
 
 ## Reporting
 
 - **Nothing changed** (`changed` false): say nothing.
-- **Something changed**: one line naming the fields, the journal entries and the pull requests whose status moved. It stops nothing, with one exception:
+- **Something changed**: one line naming the fields, the journal entries, a plan edited elsewhere and the pull requests added. It stops nothing, with one exception:
 - **`description` or `acceptance_criteria` changed under an existing `plan.md`**: the plan may no longer fit the ticket. Name the fields and ask whether to revise the plan through `/sdlc:plan` or carry on. Under the ship flag, carry on: state it as an `(assumed)` decision (the fields that changed, and that the run kept the plan), so `checkpoint` records it, and `pr` names the change in a Pre-merge line of the pull request body.
-- **A failure** (signed out, offline, refused) exits non-zero with its error. Report the error in one line and carry on: a failed sync never blocks the skill. The mirror and `pulls.md` stay as they were, and an existing `pulls.md` gains `Refresh failed: {reason}.`, which the next successful sync drops.
+- **A failure** (signed out, offline, refused) exits non-zero with its error. Report the error in one line and carry on: a failed sync never blocks the skill. The mirror and the plan stay as they were.

@@ -1,6 +1,6 @@
 ---
 name: resume
-description: Briefs a fresh session on a ticket (what the work is, where it stopped, the live state of the code and what changed upstream), ending in the single next action. Writes nothing but the sync of its mirror and pull request record. Use when asked to resume or pick back up a ticket.
+description: Briefs a fresh session on a ticket (what the work is, where it stopped, the live state of the code and what changed upstream), ending in the single next action. Writes nothing but what its sync writes. Use when asked to resume or pick back up a ticket.
 argument-hint: "[<ticket reference>]"
 ---
 
@@ -23,7 +23,7 @@ Sync first: `sync <reference>`, with `--context` as above. Its result feeds read
 3. **The latest journal entry only**, read in full: the last file in `journal/`. Sync mirrored any posted from another machine or by another person (its `upstream.journal`): name such an entry's source as upstream, else the mirror. A failed sync leaves the entries it could not mirror unread; say so. The entry stands alone, so never read an older one, not even to look something up. No entry: say so, reconstruct where the work stopped from the plan and the code, label it a reconstruction, and recommend `/sdlc:checkpoint`.
 4. **The code**: in each worktree of the plan's Workspace, git reads only (branch, HEAD, uncommitted and untracked files, stashes, commits ahead of the base branch). Compare the invocation directory and the entry's **Where** with the Workspace and say plainly when they differ: every plan target is relative to a worktree. The base branch's movement is as of the last fetch; this skill does not fetch.
 5. **Artifacts** the plan cites for the in-flight or next step, and `planning/`: their `README.md` files. Never run a script under `artifacts/`, even a read-only one.
-6. **Pull requests**, from `pulls.md` as sync left it, with the time of its statuses.
+6. **Pull requests**, with the live statuses its sync read.
 7. **Upstream**, from the sync: `upstream.status` (defined in `journal.md`, "Mirrored entry") and `upstream.fields`.
    - Nothing refreshed: nothing to say.
    - Refreshed (a `never_mirrored` ticket was mirrored now; say so): say what kind of change each field is from the refreshed mirror: title, state, labels or tags, description, acceptance criteria, new comments (author, age, a snippet), relations. A journal entry is no new comment: read 3 covers it. A new comment answering an open question of the journal is the most valuable finding. A changed description or acceptance criteria under the plan is asked about as `sync.md` says.
@@ -37,7 +37,7 @@ When the session has no context, adopt the ticket's namespace and product for th
 
 ## Invariants
 
-- Writes nothing but what sync writes (the mirror and `pulls.md`): no code, no entry, no plan. The one other exception is an adoption the user confirmed. Starts nothing: no plan, no implementation.
+- Writes nothing but what sync writes (the mirror, and a pull request it adds to the plan): no code, no entry, no plan edit of its own. The one other exception is an adoption the user confirmed. Starts nothing: no plan, no implementation.
 - Git, `gh` and `az` are used to read. Never commit, stash, fetch, check out or push.
 - Label every reconstruction; never present an inference as a record.
 - The ticket's content comes from the mirror or `raw/ticket.md`, never from a derived summary.

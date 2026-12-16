@@ -1,6 +1,6 @@
 # Journal
 
-The format of a ticket's journal (`journal/`), of a journal entry posted upstream, and of the pull request record (`pulls.md`). `checkpoint` writes a local ticket's entries and posts a remote ticket's; `fetch` alone writes a remote ticket's `journal/`, as its mirror; `resume` reads the latest entry. `sync` rewrites the pull request record ([`sync.md`](sync.md)). Terms are in [`GLOSSARY.md`](../GLOSSARY.md).
+The format of a ticket's journal (`journal/`), of a journal entry posted upstream, and of the pull request statuses `sync` reports ([`sync.md`](sync.md)). `checkpoint` writes a local ticket's entries and posts a remote ticket's; `fetch` alone writes a remote ticket's `journal/`, as its mirror; `resume` reads the latest entry. Terms are in [`GLOSSARY.md`](../GLOSSARY.md).
 
 ## Entry file
 
@@ -95,7 +95,7 @@ An entry in this shape:
 
 ## Posted entry
 
-A remote ticket's journal lives upstream: `checkpoint` posts every new entry as one comment on the GitHub issue or Azure DevOps work item, and writes no file of its own. Once the comment lands, it runs `fetch --journal`, which mirrors the entry into `journal/` as upstream holds it ([Mirrored entry](#mirrored-entry)). A local ticket's entries are files on disk only. Only entries go upstream; the plan, the pull request record and artifacts stay local.
+A remote ticket's journal lives upstream: `checkpoint` posts every new entry as one comment on the GitHub issue or Azure DevOps work item with `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" journal post <ref> --body-file <path>` (adding `--context` when the session has one), and writes no file of its own. The verb posts the plan comment first when the ticket has none ([`plan.md`](plan.md) "Upstream"), then the entry, then mirrors the journal into `journal/` as upstream holds it ([Mirrored entry](#mirrored-entry)). A local ticket's entries are files on disk only. The journal and the plan go upstream; artifacts stay local, as a session cache ([`artifacts.md`](artifacts.md)).
 
 ````markdown
 sdlc-journal-entry `2026-11-23T14-05-09Z.md`
@@ -105,15 +105,15 @@ sdlc-journal-entry `2026-11-23T14-05-09Z.md`
 ````
 
 - **Marker.** The comment's first line is exactly `` sdlc-journal-entry `{entry file name}` ``, the name the entry takes in `journal/`. It matches ``^sdlc-journal-entry `(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z\.md)`$``, and the capture is the file name. A comment whose first line does not match is not a journal entry, whatever else it says. The backticks keep a renderer from linking the name as a `.md` domain.
-- **Posted form.** The marker line, one blank line, then the entry verbatim: the full entry, never a summary. Both sources take Markdown; how each is posted is in its provider note (`providers/github.md`, `providers/ado.md`).
+- **Posted form.** The marker line, one blank line, then the entry verbatim: the full entry, never a summary. Both sources take Markdown, and `journal post` posts it as such; its provider notes (`providers/github.md`, `providers/ado.md`) say how.
 - **Posted once, never edited or deleted**, like the file. A correction is a new entry, posted as its own comment.
 - **A failed post is not kept.** `checkpoint` warns that the entry was not posted, with the error, and does nothing else: no file, no backlog, no retry. A checkpoint runs only where the ticket was just synced, so a failed post is rare, and losing its entry is an accepted risk ([ADR 0017](../docs/adr/0017-a-remote-tickets-journal-is-written-only-by-its-mirror.md)).
-- **A failed read-back loses nothing.** When the post landed but `fetch --journal` failed, the entry is upstream, and the next sync mirrors it.
+- **A failed read-back loses nothing.** When the post landed but the mirror read after it failed, the entry is upstream, and the next sync mirrors it.
 - **Not backfilled.** Entries written before a ticket's journal was posted stay in `journal/`; the next entry carries forward what is open.
 
 ## Mirrored entry
 
-A remote ticket's `journal/` is part of its mirror, and only `fetch` writes it. `fetch`, run by `intake` and `sync`, and `fetch --journal`, run by `checkpoint` after its post, write each marked comment upstream as the file its marker names, holding the entry as posted: the comment after the marker line and the blank line. A file already in `journal/` is never overwritten, so a mirror only gains entries. Its report's `fetched.journal` lists the names `written` and those `kept`; `fetch --journal` reports the same as `journal`, and writes nothing else: `raw/` and `ticket.json` stay as they were.
+A remote ticket's `journal/` is part of its mirror, and only `fetch` writes it. `fetch`, run by `intake` and `sync`, and `fetch --journal`, run by `journal post` after its post, write each marked comment upstream as the file its marker names, holding the entry as posted: the comment after the marker line and the blank line. A file already in `journal/` is never overwritten, so a mirror only gains entries. Its report's `fetched.journal` lists the names `written` and those `kept`; `fetch --journal` reports the same as `journal`, and writes nothing else: `raw/` and `ticket.json` stay as they were.
 
 - **Read tolerantly.** Whitespace, a BOM and CRLF around the marker line do not hide it. A name posted twice counts once, as first posted.
 - **The latest entry** is the greatest name among `journal/` and the entries upstream: names sort in time order on every machine. An entry another machine posted is upstream only until the next sync.
@@ -123,24 +123,15 @@ A remote ticket's `journal/` is part of its mirror, and only `fetch` writes it. 
     - `unchanged`: the revision has not moved, and `journal/` holds every entry upstream.
     - `journal_only`: nothing but journal entries differs from the mirror, all of them already in `journal/` (this machine's own posts).
     - `journal_unmirrored`: nothing but journal entries differs from the mirror, and `journal.unmirrored` lists some `journal/` lacks.
-    - `changed`: something besides journal entries differs.
+    - `plan_changed`: nothing but sdlc's own comments differs, and the plan comment is among them: it was edited, or first posted, elsewhere. `sync` refreshes `plan.md`; `plan publish` refuses until it has.
+    - `changed`: something besides journal entries and the plan comment differs.
     - `never_mirrored`, `stale_mirror` and `local` are answered before upstream is asked, as the provider notes say.
 
-## Pull request record
+## Pull request status
 
-`pulls.md` in the ticket directory. Unlike an entry, it is rewritten in full on each refresh.
+`sync` reports one line per pull request that delivers the ticket, read live and never stored; the plan's `## Pull requests` section lists their URLs ([`plan.md`](plan.md)).
 
-```markdown
-# Pull requests
-
-Status as of {YYYY-MM-DD HH:MM} UTC.
-
-- [{label}]({url}) - {status}
-```
-
-- **A record with no pull request yet** has the line `No pull requests deliver this ticket yet.` in place of the list.
-- **One line per pull request that delivers this ticket's work**, linked by its URL. The label is `{owner}/{repository}#{number}` for GitHub and `{project}/{repository}!{number}` for Azure DevOps.
+- **The label** is `{owner}/{repository}#{number}` for GitHub and `{project}/{repository}!{number}` for Azure DevOps.
 - **The status** is the host's own: `draft`, `open`, `merged` or `closed`, then optionally the checks (`checks passing`, `checks failing`, `checks pending`) and the review state (`approved`, `changes requested`, `waiting for author`, `rejected`), comma-separated.
-- **The time is the time of the refresh** and covers every line: refresh all statuses together. When a refresh fails, keep the previous statuses and time and add the line `Refresh failed: {reason}.`
-- **A pull request that delivers two tickets is in both records**; a record knows nothing of another ticket.
-- **A pull request belongs to the ticket** when it was opened for it in the session, the user said so, or its head is a branch the plan's Workspace section lists. A branch whose name resembles the ticket is never enough.
+- **A pull request that delivers two tickets is in both plans**; a plan knows nothing of another ticket.
+- **A pull request belongs to the ticket** when it was opened for it in the session, the user said so, its head is a branch the plan's Workspace section lists, or the ticket links it natively. A branch whose name resembles the ticket is never enough.

@@ -17,7 +17,7 @@ Merge the archive `$ARGUMENTS` names into the SDLC home. Run scripts as `python 
 
 `archive import <zip>` prints the report as JSON and writes nothing; exit 1 refuses the archive: report the error and its hint, and stop.
 
-Show the whole report in one message, every key `archive.md` lists, missing workspace paths included (`plan` relocates them before `implement`). Done when the user has seen it and answered: with no conflicts, one yes or no to apply; with conflicts, keep-mine or take-theirs per ticket, chosen after seeing what differs in each file (the home's file against the archive's entry).
+Show the whole report in one message, every key `archive.md` lists, missing workspace paths included (`plan` relocates them before `implement`) and the remote-ticket files `left_out` (such a file may hold a plan never published: say so, so the user can keep the archive). Done when the user has seen it and answered: with no conflicts, one yes or no to apply; with conflicts, keep-mine or take-theirs per ticket, chosen after seeing what differs in each file (the home's file against the archive's entry).
 
 ## 2. Apply
 
@@ -27,7 +27,7 @@ Only after the user confirmed: `archive import <zip> --apply --digest <the repor
 
 ## Report
 
-One short message: how many files and tickets were added, the tickets merged and how each conflict was resolved, and the tickets whose workspace paths need relocating with `/sdlc:plan`.
+One short message: how many files and tickets were added, the tickets merged and how each conflict was resolved, the tickets whose workspace paths need relocating with `/sdlc:plan`, and that each new remote ticket is mirrored by its next sync.
 
 ## Invariants
 
