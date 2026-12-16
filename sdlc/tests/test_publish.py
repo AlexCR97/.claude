@@ -370,3 +370,127 @@ def test_a_plan_can_be_published_right_after_a_journal_post_opened_the_plan_comm
 
     assert result.code == 0, result.err
     assert result.json["comment"] == {"id": 901, "action": "edited"}
+
+
+OLD_PLAN = """# Implementation Plan - github:1234
+
+## Workspace
+
+### Scan roots
+
+- `C:/src` - default scan root
+
+### Worktrees
+
+| Repository  | Branch       | Kind   | Path              |
+| ----------- | ------------ | ------ | ----------------- |
+| billing-app | feat/1234-ok | linked | `C:/src/b-1234`   |
+
+### Plain directories
+
+| Plain directory | Path       |
+| --------------- | ---------- |
+| notes           | `C:/notes` |
+
+## Phase 1: Cache
+
+### Step 1.1
+
+**Status:** Pending
+"""
+
+PUBLISHED_OLD_PLAN = """# Implementation Plan - github:1234
+
+## Workspace
+
+### Worktrees
+
+| Repository | Branch | Kind |
+| --- | --- | --- |
+| billing-app | feat/1234-ok | linked |
+
+## Pull requests
+
+- https://github.com/acme/billing-app/pull/12
+
+## Phase 1: Cache
+
+### Step 1.1
+
+**Status:** Pending
+"""
+
+OLD_PULLS = "# Pull requests\n\n- [acme/billing-app#12](https://github.com/acme/billing-app/pull/12) - open\n"
+
+
+def test_an_old_local_plan_goes_up_without_this_machines_paths_and_with_its_pull_requests(
+    run_cli, bound, stub_issue, gh_stub, body_file, sdlc_home
+):
+    stub_issue()
+    assert run_cli("fetch", "github:1234").code == 0
+    (sdlc_home / GITHUB / "plan.md").write_text(OLD_PLAN, encoding="utf-8")
+    (sdlc_home / GITHUB / "pulls.md").write_text(OLD_PULLS, encoding="utf-8")
+    gh_stub.respond_writing_in_turn(
+        f"POST {BASE}/comments",
+        f"{BASE}/comments",
+        comment(901, f"sdlc-plan\n\n{PUBLISHED_OLD_PLAN}"),
+        comment(902, POSTED_ENTRY),
+    )
+    gh_stub.respond(
+        "graphql", {"data": {"pinIssueComment": {"issueComment": {"isPinned": True}}}}
+    )
+
+    result = run_cli(
+        "journal", "post", "github:1234", "--body-file", str(body_file(POSTED_ENTRY))
+    )
+
+    assert result.code == 0, result.err
+    assert gh_stub.inputs[0]["input"]["body"] == f"sdlc-plan\n\n{PUBLISHED_OLD_PLAN}"
+    assert not (sdlc_home / GITHUB / "pulls.md").exists()
+
+
+def test_a_published_plan_never_carries_this_machines_paths(
+    run_cli, bound, stub_issue, gh_stub, body_file
+):
+    stub_issue()
+    assert run_cli("fetch", "github:1234").code == 0
+    gh_stub.respond_writing(
+        f"POST {BASE}/comments",
+        f"{BASE}/comments",
+        comment(901, "sdlc-plan\n\nx"),
+    )
+    gh_stub.respond(
+        "graphql", {"data": {"pinIssueComment": {"issueComment": {"isPinned": True}}}}
+    )
+
+    result = run_cli(
+        "plan", "publish", "github:1234", "--body-file", str(body_file(OLD_PLAN))
+    )
+
+    assert result.code == 0, result.err
+    body = gh_stub.inputs[0]["input"]["body"]
+    assert "C:/" not in body and "### Scan roots" not in body
+    assert "| billing-app | feat/1234-ok | linked |" in body
+
+
+def test_a_journal_entry_on_an_azure_devops_item_without_a_plan_posts_a_placeholder_plan_first(
+    run_cli, bound, stub_work_item, az_stub, body_file
+):
+    stub_work_item()
+    az_stub.respond(f"{ITEM}?fields=System.Rev", {"rev": 7})
+    assert run_cli("fetch", "ado:1234", *ADO_BOTH).code == 0
+    az_stub.respond(f"{COMMENTS}?format=markdown", {"id": 501, "version": 1})
+
+    result = run_cli(
+        "journal", "post", "ado:1234", "--body-file", str(body_file(POSTED_ENTRY))
+    )
+
+    assert result.code == 0, result.err
+    assert [method_and_url(call) for call in az_stub.inputs] == [
+        ("post", COMMENTS),
+        ("post", COMMENTS),
+    ]
+    assert [call["input"]["text"] for call in az_stub.inputs] == [
+        "sdlc-plan\n\nNo plan yet.\n",
+        POSTED_ENTRY,
+    ]

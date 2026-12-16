@@ -3,6 +3,7 @@ A remote ticket's plan upstream: one comment whose first line is the marker
 `sdlc-plan`, followed by a blank line and the plan verbatim (`plan.md`).
 """
 
+import re
 from typing import TypeVar
 
 from . import journal
@@ -59,3 +60,58 @@ def body_of(text: str) -> str:
         if rest.startswith(blank):
             return rest[len(blank) :]
     return rest
+
+
+# The Workspace tables that hold nothing but this machine's absolute paths.
+MACHINE_TABLES = ("### Scan roots", "### Plain directories")
+
+
+def without_paths(text: str) -> str:
+    """
+    The plan with no absolute path of this machine in its Workspace.
+
+    Paths differ between machines and a remote ticket's plan is read on all of
+    them, often in public, so the Scan roots and Plain directories tables go
+    and the Worktrees table loses its Path column; each machine finds the
+    worktree by repository and branch.
+    """
+    workspace = re.search(
+        r"^## Workspace[ \t]*$(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL
+    )
+    if workspace is None:
+        return text
+    inner = workspace.group(1)
+    for heading in MACHINE_TABLES:
+        inner = re.sub(
+            rf"^{re.escape(heading)}[ \t]*$.*?(?=^#{{2,3}} |\Z)",
+            "",
+            inner,
+            flags=re.MULTILINE | re.DOTALL,
+        )
+    worktrees = re.search(
+        r"^### Worktrees[ \t]*$(.*?)(?=^#{2,3} |\Z)", inner, re.MULTILINE | re.DOTALL
+    )
+    if worktrees is not None:
+        lines = worktrees.group(1).split("\n")
+        table = [i for i, line in enumerate(lines) if line.lstrip().startswith("|")]
+        header = (
+            [cell.strip() for cell in lines[table[0]].strip().strip("|").split("|")]
+            if table
+            else []
+        )
+        if "Path" in header:
+            column = header.index("Path")
+            for i in table:
+                cells = [
+                    cell.strip() for cell in lines[i].strip().strip("|").split("|")
+                ]
+                del cells[column]
+                if all(set(cell) <= set("-:") and cell for cell in cells):
+                    cells = ["---"] * len(cells)
+                lines[i] = "| " + " | ".join(cells) + " |"
+            inner = (
+                inner[: worktrees.start(1)]
+                + "\n".join(lines)
+                + inner[worktrees.end(1) :]
+            )
+    return text[: workspace.start(1)] + inner + text[workspace.end(1) :]

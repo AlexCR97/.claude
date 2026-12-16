@@ -654,6 +654,34 @@ def test_a_pull_request_found_for_a_ticket_with_an_unpublished_plan_is_added_loc
     assert plan_pulls(sdlc_home / GITHUB) == [closing]
 
 
+def test_a_workspace_row_without_a_path_is_found_as_the_ticket_worktree_under_worktree_root(
+    run_cli, github_ticket, make_repository, gh_stub, write_config, tmp_path
+):
+    (tmp_path / "worktrees" / "billing-app").mkdir(parents=True)
+    worktree = make_repository(f"worktrees/billing-app/{BRANCH.replace('/', '-')}")
+    worktree.git(
+        "remote", "set-url", "origin", "https://github.com/acme/billing-app.git"
+    )
+    write_config(
+        "acme/billing-app/product.json",
+        {
+            "sources": {
+                "github": {"repository": "billing-app"},
+                "ado": {"project": "billing-app"},
+            },
+            "worktree_root": str(tmp_path / "worktrees"),
+        },
+    )
+    write_plan(github_ticket, ("billing-app", BRANCH, ""))
+    gh_stub.respond(f"pr list acme/billing-app {BRANCH}", [pull()])
+
+    result = run_cli("sync", "github:1234")
+
+    assert result.code == 0, result.err
+    assert [line["url"] for line in result.json["pulls"]["lines"]] == [PULL]
+    assert result.json["pulls"]["skipped"] == []
+
+
 def test_a_workspace_row_without_a_path_is_found_by_its_repository_under_the_scan_roots(
     run_cli, github_ticket, make_repository, gh_stub, write_config
 ):

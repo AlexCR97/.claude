@@ -33,8 +33,8 @@ def with_urls(plan_text: str, urls: list[str]) -> str:
     """
     The plan with `urls` added to the end of its `## Pull requests` section.
 
-    A plan without the section gets one before its first phase, where the
-    plan template puts it.
+    A plan without the section gets one before its Decisions, Prerequisites
+    or first phase, where the plan template puts it.
     """
     added = [f"- {url}" for url in urls]
     found = SECTION.search(plan_text)
@@ -48,10 +48,22 @@ def with_urls(plan_text: str, urls: list[str]) -> str:
             "\n" + rest if rest else ""
         )
     block = "## Pull requests\n\n" + "\n".join(added) + "\n\n"
-    phase = re.search(r"^## Phase ", plan_text, re.MULTILINE)
-    if phase:
-        return plan_text[: phase.start()] + block + plan_text[phase.start() :]
+    after = re.search(
+        r"^## (?:Decisions|Prerequisites|Phase )", plan_text, re.MULTILINE
+    )
+    if after:
+        return plan_text[: after.start()] + block + plan_text[after.start() :]
     return plan_text.rstrip("\n") + "\n\n" + block.rstrip("\n") + "\n"
+
+
+RECORDED = re.compile(r"\]\((https?://[^)\s]+)\)")
+
+
+def recorded(pulls_md: Path) -> list[str]:
+    """The pull request URLs of a `pulls.md` from before plans listed them, in order, once each."""
+    if not pulls_md.is_file():
+        return []
+    return list(dict.fromkeys(RECORDED.findall(pulls_md.read_text(encoding="utf-8"))))
 
 
 def listed(plan: Path) -> list[str]:
@@ -80,16 +92,16 @@ def workspace_branches(plan: Path) -> list[Row]:
     """
     if not plan.is_file():
         return []
-    section = re.search(
+    worktrees = re.search(
         r"^### Worktrees\s*$(.*?)(?=^#{1,3} |\Z)",
         plan.read_text(encoding="utf-8"),
         re.MULTILINE | re.DOTALL,
     )
-    if not section:
+    if not worktrees:
         return []
     rows = [
         [cell.strip().strip("`").strip() for cell in match.group(1).split("|")]
-        for match in map(TABLE_ROW.match, section.group(1).splitlines())
+        for match in map(TABLE_ROW.match, worktrees.group(1).splitlines())
         if match
     ]
     if not rows:

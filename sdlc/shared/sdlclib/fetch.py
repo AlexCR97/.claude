@@ -138,7 +138,7 @@ def discoverer(
 
 def upstream_coordinates(config: Config, found: resolve.Found) -> dict[str, str]:
     ticket = found.ticket
-    if not providers.load_manifest(ticket.source)["capabilities"]["fetch"]:
+    if not providers.is_remote(ticket.source):
         raise SdlcError(
             f"{ticket.ref} is a {ticket.source} ticket, which has no upstream to fetch from"
         )
@@ -315,7 +315,7 @@ def assess(config: Config, found: resolve.Found) -> tuple[CheckReport, dict | No
         "status": "local",
     }
 
-    if not providers.load_manifest(ticket.source)["capabilities"]["fetch"]:
+    if not providers.is_remote(ticket.source):
         report["reason"] = (
             f"a {ticket.source} ticket has no upstream, so nothing can change under it"
         )

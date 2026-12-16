@@ -29,6 +29,11 @@ def load_manifest(source: str) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def is_remote(source: str) -> bool:
+    """Whether the source's tickets live upstream: it fetches them, where a local source has none."""
+    return load_manifest(source)["capabilities"]["fetch"]
+
+
 def source_for_prefix(prefix: str) -> str | None:
     for source in list_sources():
         if prefix in load_manifest(source)["prefixes"]:

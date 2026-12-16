@@ -86,7 +86,7 @@ def get_json(
 
 
 def send(
-    url: str, method: str, params: list[str], api_version: str, payload: dict
+    url: str, *, method: str, params: list[str], api_version: str, payload: dict
 ) -> dict:
     """
     The decoded answer of an `az rest` call that writes, sending `payload` as its body.
@@ -111,10 +111,10 @@ def comments_url(coordinates: dict, ticket_id: str) -> str:
 def post_comment(ticket_id: str, coordinates: dict, text: str) -> dict:
     posted = send(
         comments_url(coordinates, ticket_id),
-        "post",
-        ["format=markdown"],
-        COMMENTS_API_VERSION,
-        {"text": text},
+        method="post",
+        params=["format=markdown"],
+        api_version=COMMENTS_API_VERSION,
+        payload={"text": text},
     )
     return {"id": posted["id"]}
 
@@ -122,10 +122,10 @@ def post_comment(ticket_id: str, coordinates: dict, text: str) -> dict:
 def edit_comment(ticket_id: str, coordinates: dict, comment_id: int, text: str) -> None:
     send(
         f"{comments_url(coordinates, ticket_id)}/{comment_id}",
-        "patch",
-        ["format=markdown"],
-        COMMENTS_API_VERSION,
-        {"text": text},
+        method="patch",
+        params=["format=markdown"],
+        api_version=COMMENTS_API_VERSION,
+        payload={"text": text},
     )
 
 

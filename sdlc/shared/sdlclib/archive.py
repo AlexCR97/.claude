@@ -222,18 +222,13 @@ def export(
     files = [path for path in scope.config_files if path.is_file()]
     # A remote ticket's mirror, plan and journal live upstream and are fetched
     # anew on import: only its coordinates travel.
-    remote = [
-        found.dir
-        for found in scope.tickets
-        if providers.load_manifest(found.source)["capabilities"]["fetch"]
-    ]
+    remote = [found.dir for found in scope.tickets if providers.is_remote(found.source)]
     for directory in scope.directories:
         files.extend(
             path
             for path in files_under(directory)
             if not any(path.is_relative_to(ticket) for ticket in remote)
-            or path.parent in remote
-            and path.name == "ticket.json"
+            or (path.parent in remote and path.name == "ticket.json")
         )
     write_zip(target, home, files, manifest)
     return {

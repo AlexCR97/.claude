@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import NotRequired, TypedDict
 
 from . import config as configuration
-from . import fetch, journal, layout, plan, providers, resolve
+from . import fetch, journal, layout, plan, providers, pulls, resolve
 from .errors import SdlcError
 
 
@@ -113,6 +113,15 @@ def plan_comment(
     )
 
 
+def open_plan_comment(
+    fetcher, ticket: layout.TicketDirectory, coordinates: dict[str, str], body: str
+) -> dict:
+    """Post the ticket's first plan comment, pinned where the source can pin."""
+    text = within_limit(fetcher, ticket.source, plan.posted(plan.without_paths(body)))
+    posted = fetcher.post_comment(ticket.id, coordinates, text)
+    return {"id": posted["id"], "action": "created", **pin(fetcher, posted)}
+
+
 def write_plan(found: resolve.Found, coordinates: dict[str, str], body: str) -> dict:
     """
     Post or edit the ticket's plan comment to hold `body`; the caller fetches the ticket back.
@@ -122,17 +131,17 @@ def write_plan(found: resolve.Found, coordinates: dict[str, str], body: str) -> 
     """
     ticket = found.ticket
     fetcher = providers.load_fetcher(ticket.source)
-    text = within_limit(fetcher, ticket.source, plan.posted(body))
     existing = plan_comment(fetcher, found, publishing=True)
     if existing is None:
-        posted = fetcher.post_comment(ticket.id, coordinates, text)
-        return {"id": posted["id"], "action": "created", **pin(fetcher, posted)}
+        return open_plan_comment(fetcher, ticket, coordinates, body)
+    text = within_limit(fetcher, ticket.source, plan.posted(plan.without_paths(body)))
     fetcher.edit_comment(ticket.id, coordinates, existing, text)
     return {"id": existing, "action": "edited"}
 
 
 def publish_plan(
     reference_text: str,
+    *,
     body_path: str,
     coordinate_arguments: list[str],
     context_text: str | None,
@@ -163,6 +172,7 @@ class JournalPostReport(TypedDict):
 
 def post_journal(
     reference_text: str,
+    *,
     body_path: str,
     coordinate_arguments: list[str],
     context_text: str | None,
@@ -194,21 +204,20 @@ def post_journal(
     }
     if plan_comment(fetcher, found) is None:
         # A plan written before plans lived upstream goes up in the placeholder's
-        # place: the fetch back makes the plan comment the only source of `plan.md`.
+        # place, with the pull requests its `pulls.md` recorded: the fetch back
+        # makes the plan comment the only source of `plan.md`.
         local = ticket.dir / "plan.md"
-        first = (
-            local.read_text(encoding="utf-8") if local.is_file() else plan.PLACEHOLDER
-        )
-        opened = fetcher.post_comment(
-            ticket.id,
-            coordinates,
-            within_limit(fetcher, ticket.source, plan.posted(first)),
-        )
-        report["plan"] = {
-            "id": opened["id"],
-            "action": "created",
-            **pin(fetcher, opened),
-        }
+        first = plan.PLACEHOLDER
+        if local.is_file():
+            first = local.read_text(encoding="utf-8")
+            unlisted = [
+                url
+                for url in pulls.recorded(ticket.dir / "pulls.md")
+                if url not in pulls.listed(local)
+            ]
+            if unlisted:
+                first = pulls.with_urls(first, unlisted)
+        report["plan"] = open_plan_comment(fetcher, ticket, coordinates, first)
     report["comment"] = {"id": fetcher.post_comment(ticket.id, coordinates, body)["id"]}
     if "plan" in report:
         # The plan comment is new to the mirror, so the whole ticket is read
@@ -217,6 +226,7 @@ def post_journal(
         report["journal"] = fetch.fetch(
             reference_text, coordinate_arguments, context_text, cwd
         )["fetched"]["journal"]
+        (ticket.dir / "pulls.md").unlink(missing_ok=True)
     else:
         report["journal"] = fetch.mirror_journal(
             reference_text, coordinate_arguments, context_text, cwd

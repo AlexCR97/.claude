@@ -19,7 +19,6 @@ from sdlclib.pulls import Line
 
 GH_HINT = "Install the GitHub CLI and run `gh auth login`, then try again."
 
-# GitHub refuses a longer issue comment; it counts characters, not bytes (verified 2026-12-16).
 # The top-level keys of `raw/raw.json` this provider reads; a mirror lacking one is in an older layout.
 MIRROR_KEYS = (
     "issue",
@@ -30,6 +29,7 @@ MIRROR_KEYS = (
     "blocking",
     "attachments",
 )
+# GitHub refuses a longer issue comment; it counts characters, not bytes (verified 2026-12-16).
 MAX_COMMENT_LENGTH = 65536
 
 

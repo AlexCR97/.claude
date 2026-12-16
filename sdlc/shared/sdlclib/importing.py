@@ -314,10 +314,6 @@ def merge_record(merge: Merge, ticket: TicketDirectory, name: str) -> None:
         )
 
 
-def is_remote(ticket: TicketDirectory) -> bool:
-    return providers.load_manifest(ticket.source)["capabilities"]["fetch"]
-
-
 def without_revision(merge: Merge, name: str) -> None:
     """A remote ticket's record as it travels: its coordinates and the developer's keys, no revision."""
     record = layout.parse_json_object(name, merge.entries[name])
@@ -444,7 +440,7 @@ def build(manifest: Manifest, entries: dict[str, bytes]) -> Merge:
             merge_file(merge, name)
     in_order = sorted(tickets.items(), key=lambda item: item[0].qualified)
     for ticket, files in in_order:
-        if is_remote(ticket):
+        if providers.is_remote(ticket.source):
             # Only a remote ticket's coordinates travel: its mirror, plan and
             # journal live upstream, and an older archive's copies are stale.
             merge.left_out += [
@@ -460,7 +456,7 @@ def build(manifest: Manifest, entries: dict[str, bytes]) -> Merge:
         else:
             merge.add_ticket(ticket, list(files.values()))
     for ticket, files in in_order:
-        plan = None if is_remote(ticket) else files.get(ASKED_FILES[0])
+        plan = None if providers.is_remote(ticket.source) else files.get(ASKED_FILES[0])
         missing = missing_workspace_paths(entries[plan]) if plan else []
         if missing:
             merge.report_missing_paths(ticket, missing)

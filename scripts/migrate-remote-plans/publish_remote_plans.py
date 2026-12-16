@@ -252,7 +252,7 @@ def publish(cli: Cli, ticket: Ticket) -> str:
             ]
         )
     (ticket.directory / "pulls.md").unlink(missing_ok=True)
-    return report.get("action", "published")
+    return report.get("comment", {}).get("action", "published")
 
 
 def fix(cli: Cli, drift: Drift) -> str:
@@ -346,9 +346,13 @@ def main(context: Context) -> str | tuple[Exit, str]:
     if not drifts:
         return "no drift: every remote plan is published"
     if not context.apply:
+        stale = sum(d.kind == "different" for d in drifts)
         return (
             Exit.FAILED,
-            f"{len(drifts)} plan(s) to publish; re-run with --apply to publish them",
+            (
+                f"{len(drifts) - stale} plan(s) to publish and {stale} mirror(s) "
+                "to sync first; re-run with --apply"
+            ),
         )
     return f"published {len(drifts)} plan(s)"
 

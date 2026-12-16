@@ -57,7 +57,7 @@ def hosts() -> list[ModuleType]:
     loaded = [
         providers.load_fetcher(source)
         for source in providers.list_sources()
-        if providers.load_manifest(source)["capabilities"]["fetch"]
+        if providers.is_remote(source)
     ]
     return [module for module in loaded if hasattr(module, "pulls_headed_by")]
 
@@ -107,6 +107,16 @@ def locate(
     return NotLocated("its origin is not on GitHub or Azure Repos")
 
 
+def ticket_worktree(
+    repository: str, branch: str, worktree_root: str | None
+) -> Path | None:
+    """The ticket worktree `guard.md` names for `branch` under `worktree_root`, when it exists."""
+    if not worktree_root:
+        return None
+    candidate = Path(worktree_root) / repository / branch.replace("/", "-")
+    return candidate if (candidate / ".git").exists() else None
+
+
 def clone_of(repository: str, roots: list[str]) -> Path | None:
     """A git repository named `repository` that is a scan root or directly under one."""
     for root in map(Path, roots):
@@ -127,24 +137,24 @@ def found_in_workspace(
     found: list[pulls.Line] = []
     skipped: list[Skipped] = []
     product = ticket.product
-    roots = (
-        configuration.load()
-        .effective(product.namespace, product.name)
-        .get("scan_roots")
-        or []
-    )
+    effective = configuration.load().effective(product.namespace, product.name)
+    roots = effective.get("scan_roots") or []
+    worktree_root = effective.get("worktree_root")
     for row in pulls.workspace_branches(ticket.dir / "plan.md"):
         branch = row["branch"]
         listed = Path(row["path"]) if row["path"] else None
         directory = (
-            listed if listed and listed.is_dir() else clone_of(row["repository"], roots)
+            listed
+            if listed and listed.is_dir()
+            else ticket_worktree(row["repository"], branch, worktree_root)
+            or clone_of(row["repository"], roots)
         )
         if directory is None:
             skipped.append(
                 {
                     "path": row["path"] or row["repository"],
                     "branch": branch,
-                    "reason": f"no clone of {row['repository']} under this machine's scan roots",
+                    "reason": f"no clone of {row['repository']} under this machine's scan roots or worktree root",
                 }
             )
             continue
@@ -167,10 +177,9 @@ def linked_to(found: resolve.Found, latest: dict | None) -> list[pulls.Line]:
     if latest is None:
         return []
     fetcher = providers.load_fetcher(found.ticket.source)
-    pulls_linked = getattr(fetcher, "pulls_linked", None)
-    if pulls_linked is None:
-        return []
-    return pulls_linked(latest, fetch.upstream_coordinates(configuration.load(), found))
+    return fetcher.pulls_linked(
+        latest, fetch.upstream_coordinates(configuration.load(), found)
+    )
 
 
 def refresh_pulls(
@@ -297,14 +306,16 @@ def sync(
         # A mirror write that fails partway must report like any other failed sync.
         raise SdlcError(f"could not write the mirror: {error}") from error
     added = [line["url"] for line in after if line["url"] not in before]
-    pulls_changed = bool(added) and list_in_plan(
-        found,
-        added,
-        reference_text=reference_text,
-        coordinate_arguments=coordinate_arguments,
-        context_text=context_text,
-        cwd=cwd,
-    )
+    pulls_changed = False
+    if added:
+        pulls_changed = list_in_plan(
+            found,
+            added,
+            reference_text=reference_text,
+            coordinate_arguments=coordinate_arguments,
+            context_text=context_text,
+            cwd=cwd,
+        )
     return {
         "ref": checked["ref"],
         "ticket_dir": checked["ticket_dir"],

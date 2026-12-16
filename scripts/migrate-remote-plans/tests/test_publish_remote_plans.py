@@ -88,7 +88,7 @@ class FakeCli:
             self.bodies.append(
                 Path(args[args.index("--body-file") + 1]).read_text(encoding="utf-8")
             )
-            return {"action": "created"}
+            return {"comment": {"action": "created"}}
         return {}
 
 
@@ -215,3 +215,10 @@ def test_a_failed_publish_is_reported_and_the_rest_still_run(tmp_path):
     ]
     assert (first / "pulls.md").exists()
     assert cli.calls[-1][:3] == ["plan", "publish", "github:9"]
+
+
+def test_the_fix_reports_the_action_the_verb_took(tmp_path):
+    ticket(tmp_path)
+    found = next(script.remote_tickets(tmp_path))
+
+    assert script.fix(FakeCli({}), script.Drift(found, "missing", "", "")) == "created"

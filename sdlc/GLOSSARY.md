@@ -166,7 +166,7 @@ The confirmed workspace, the pull requests that deliver the ticket, and the work
 _Avoid_: Implementation plan, plan file, digest
 
 **Plan comment**:
-The one comment on a remote ticket, first among sdlc's, whose first line is the marker `sdlc-plan` and which holds the plan verbatim. Written only through `plan publish`; pinned on GitHub.
+The one comment on a remote ticket, first among sdlc's, whose first line is the marker `sdlc-plan` and which holds the plan verbatim. Written only by the `sdlc.py` verbs: `plan publish` posts or edits it, `journal post` opens it when a journal entry comes first, and `sync` edits it to list a new pull request; pinned on GitHub.
 _Avoid_: Plan pointer, plan attachment
 
 **Phase**:

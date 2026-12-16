@@ -113,7 +113,11 @@ def verb_sync(args: argparse.Namespace) -> int:
 def verb_plan(args: argparse.Namespace) -> int:
     emit(
         publish.publish_plan(
-            args.ref, args.body_file, args.coordinate, args.context, Path.cwd()
+            args.ref,
+            body_path=args.body_file,
+            coordinate_arguments=args.coordinate,
+            context_text=args.context,
+            cwd=Path.cwd(),
         )
     )
     return EXIT_OK
@@ -122,7 +126,11 @@ def verb_plan(args: argparse.Namespace) -> int:
 def verb_journal(args: argparse.Namespace) -> int:
     emit(
         publish.post_journal(
-            args.ref, args.body_file, args.coordinate, args.context, Path.cwd()
+            args.ref,
+            body_path=args.body_file,
+            coordinate_arguments=args.coordinate,
+            context_text=args.context,
+            cwd=Path.cwd(),
         )
     )
     return EXIT_OK

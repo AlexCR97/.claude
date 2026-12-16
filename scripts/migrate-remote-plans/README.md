@@ -2,6 +2,8 @@
 
 Publishes each remote ticket's local plan as its `sdlc-plan` comment, once per ticket, so the plan lives upstream ([ADR 0021](../../sdlc/docs/adr/0021-a-remote-ticket-lives-upstream.md)). Run it on every machine that has an SDLC home, after installing an sdlc that has `plan publish`, until it reports no drift. Then delete this folder.
 
+Unlike other scripts ([`script.md`](../../sdlc/shared/script.md)), it reads the SDLC home and runs the sdlc plugin's `sdlc.py`. That is deliberate: the SDLC home is the system it migrates, and `plan publish` is the only writer of a plan comment.
+
 ```powershell
 uv run scripts/migrate-remote-plans/publish_remote_plans.py --profile local
 ```
@@ -26,7 +28,7 @@ One level, the environment: `local`, the SDLC home on this machine. Every settin
 | Name          | Code | Meaning                                                           |
 | ------------- | ---- | ----------------------------------------------------------------- |
 | `OK`          | 0    | No drift, or every drift fixed                                    |
-| `FAILED`      | 1    | Drift found without `--apply`, or a ticket could not be checked or published |
+| `FAILED`      | 1    | Drift found without `--apply` (it counts the plans to publish and the mirrors to sync first), or a ticket could not be checked or published |
 | `USAGE`       | 2    | Bad flags, a placeholder left in a setting, an unknown profile key |
 | `UNREACHABLE` | 3    | No SDLC home, no `sdlc.py`, or one without `plan publish`         |
 | `REFUSED`     | 4    | The production guard stopped it                                   |
