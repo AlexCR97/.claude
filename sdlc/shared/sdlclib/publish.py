@@ -54,6 +54,17 @@ def locate_remote(
     return found, fetch.upstream_coordinates(config, found)
 
 
+def within_limit(fetcher, source: str, text: str) -> str:
+    """The plan comment's text, refused before any write when the source would refuse it."""
+    limit = getattr(fetcher, "MAX_COMMENT_LENGTH", None)
+    if limit is not None and len(text) > limit:
+        raise SdlcError(
+            f"the plan is {len(text)} characters as posted; {source} accepts at most {limit} in a comment",
+            hint="Shorten the plan's step bodies, then publish again.",
+        )
+    return text
+
+
 def pin(fetcher, posted: dict) -> dict:
     """
     Pin a new plan comment where the source can, so it stays on top of the comments.
@@ -115,13 +126,7 @@ def publish_plan(
     )
     ticket = found.ticket
     fetcher = providers.load_fetcher(ticket.source)
-    text = plan.posted(body)
-    limit = getattr(fetcher, "MAX_COMMENT_LENGTH", None)
-    if limit is not None and len(text) > limit:
-        raise SdlcError(
-            f"the plan is {len(text)} characters as posted; {ticket.source} accepts at most {limit} in a comment",
-            hint="Shorten the plan's step bodies, then publish again.",
-        )
+    text = within_limit(fetcher, ticket.source, plan.posted(body))
     existing = plan_comment(fetcher, found, publishing=True)
     if existing is None:
         posted = fetcher.post_comment(ticket.id, coordinates, text)
@@ -157,8 +162,9 @@ def post_journal(
     """
     Post one journal entry, in its posted form, and mirror it back into `journal/`.
 
-    A ticket with no plan comment yet gets a placeholder one first, so the
-    plan is the first sdlc comment on the ticket whichever skill writes first.
+    A ticket with no plan comment yet gets one first, holding its local plan or
+    else a placeholder, so the plan is the first sdlc comment on the ticket
+    whichever skill writes first.
     """
     body = read_body(body_path)
     if journal.parse(journal.Comment(text=body, author=None)) is None:
@@ -178,13 +184,17 @@ def post_journal(
         "journal": {"written": [], "kept": []},
     }
     if plan_comment(fetcher, found) is None:
-        placeholder = fetcher.post_comment(
-            ticket.id, coordinates, plan.posted(plan.PLACEHOLDER)
+        # A plan written before plans lived upstream goes up in the placeholder's
+        # place: the fetch back makes the plan comment the only source of `plan.md`.
+        local = ticket.dir / "plan.md"
+        first = local.read_text(encoding="utf-8") if local.is_file() else plan.PLACEHOLDER
+        opened = fetcher.post_comment(
+            ticket.id, coordinates, within_limit(fetcher, ticket.source, plan.posted(first))
         )
         report["plan"] = {
-            "id": placeholder["id"],
+            "id": opened["id"],
             "action": "created",
-            **pin(fetcher, placeholder),
+            **pin(fetcher, opened),
         }
     report["comment"] = {"id": fetcher.post_comment(ticket.id, coordinates, body)["id"]}
     report["journal"] = fetch.mirror_journal(

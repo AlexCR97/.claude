@@ -23,3 +23,12 @@ def find(texts: list[str], ids: list) -> object | None:
     """The id of the plan comment: the oldest one marked, should a second ever have been posted."""
     marked = [comment_id for text, comment_id in zip(texts, ids, strict=True) if is_plan(text)]
     return min(marked) if marked else None
+
+
+def body_of(text: str) -> str:
+    """The plan a plan comment holds: everything after the marker line and the blank line under it."""
+    rest = text.lstrip("\ufeff \t\r\n").partition("\n")[2]
+    for blank in ("\r\n", "\n"):
+        if rest.startswith(blank):
+            return rest[len(blank) :]
+    return rest

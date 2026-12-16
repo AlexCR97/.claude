@@ -143,10 +143,10 @@ The inner level wins. [GLOSSARY.md](GLOSSARY.md) defines the terms, [shared/conv
 Skills call `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>`. There are eleven verbs, each for work that must come out identical every time:
 
 - `resolve`: report the ticket directory for a reference, or where a new ticket would be filed; read-only.
-- `fetch`: mirror an issue or work item into `raw/`, and its journal entries into `journal/`; `--check` compares revisions without writing, and says when only journal entries moved; `--journal` mirrors only the journal entries, as `checkpoint` does after posting.
+- `fetch`: mirror an issue or work item into `raw/`, its journal entries into `journal/`, and its `sdlc-plan` comment into `plan.md` (a ticket with no plan comment keeps its local `plan.md`); `--check` compares revisions without writing, and says when only journal entries moved; `--journal` mirrors only the journal entries, as `checkpoint` does after posting.
 - `sync`: refresh a ticket's mirror when it changed upstream beyond this machine's journal posts, and rewrite its pull request record from the plan's Workspace branches; which skills run it, and when, is in [shared/sync.md](shared/sync.md).
 - `plan publish`: write a remote ticket's plan upstream as its one `sdlc-plan` comment, posted (and pinned on GitHub) the first time and edited in place after, then fetch the ticket back; it refuses when the ticket changed upstream beyond sdlc's own comments, and a plan longer than GitHub's comment limit.
-- `journal post`: post a journal entry, in its posted form, on a remote ticket, first posting a placeholder `sdlc-plan` comment when the ticket has none, then mirror the journal back.
+- `journal post`: post a journal entry, in its posted form, on a remote ticket, first posting an `sdlc-plan` comment when the ticket has none, holding its local `plan.md` or else a placeholder, then mirror the journal back.
 - `guard`: answer whether an operation on a repository or branch is allowed under the protected-branch policy.
 - `effect`: vet a script's side effects (including a `sensitive` target) before it runs.
 - `archive export`: write the SDLC home, or one namespace, product or ticket of it, to a zip with a manifest; never writes inside the home.

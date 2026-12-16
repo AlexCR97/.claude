@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
 from . import config as configuration
+from . import plan as plans
 from . import filing, journal, layout, providers, resolve
 from .config import Config, describe
 from .errors import EXIT_AMBIGUOUS, SdlcError
@@ -178,6 +179,7 @@ def fetch(
     )
 
     mirrored_journal = journal.mirror(mirrored["comments"], ticket.dir / "journal")
+    mirror_plan(providers.load_fetcher(ticket.source), ticket.dir)
 
     record_path = ticket.dir / "ticket.json"
     record = layout.read_json_object(record_path)
@@ -196,6 +198,27 @@ def fetch(
         ),
         fetched={**mirrored["report"], "journal": mirrored_journal},
     )
+
+
+def mirror_plan(fetcher, ticket_dir: Path) -> None:
+    """
+    Write `plan.md` from the ticket's plan comment, as the mirror holds it.
+
+    A remote ticket's plan lives upstream, so this is the only writer of its
+    `plan.md`. With no plan comment, a local `plan.md` is left alone: it is a
+    plan not yet published, and the one-off migration publishes it.
+    """
+    mirror = read_mirror(ticket_dir / "raw" / "raw.json")
+    comments = fetcher.comments_of(mirror)
+    found = plans.find([comment["text"] for comment in comments], fetcher.comment_ids(mirror))
+    if found is None:
+        return
+    text = next(
+        comment["text"]
+        for comment, comment_id in zip(comments, fetcher.comment_ids(mirror), strict=True)
+        if comment_id == found
+    )
+    layout.replace_file(ticket_dir / "plan.md", plans.body_of(text).encode("utf-8"))
 
 
 class JournalReport(TypedDict):

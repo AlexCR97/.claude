@@ -357,3 +357,17 @@ def test_fetch_journal_needs_a_mirror_to_read_against(run_cli, bound, source):
 
     assert result.code != 0
     assert "no mirror" in result.err
+
+
+def test_the_plan_comment_is_not_mirrored_into_the_journal(
+    run_cli, bound, github_with_comments, sdlc_home
+):
+    github_with_comments(
+        "sdlc-plan\n\n# Implementation Plan - github:1234\n",
+        posted("2026-11-23T14-05-00Z.md"),
+    )
+
+    result = run_cli("fetch", "github:1234")
+
+    assert result.code == 0, result.err
+    assert journal_of(sdlc_home, GITHUB) == {"2026-11-23T14-05-00Z.md": ENTRY}

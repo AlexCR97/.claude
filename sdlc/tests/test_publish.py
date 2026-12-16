@@ -241,3 +241,26 @@ def test_publishing_a_plan_again_on_azure_devops_edits_its_comment(
     assert result.code == 0, result.err
     assert [method_and_url(call) for call in az_stub.inputs] == [("patch", f"{COMMENTS}/501")]
     assert az_stub.inputs[0]["input"] == {"text": f"sdlc-plan\n\n{PLAN}"}
+
+
+def test_a_journal_entry_on_a_ticket_with_an_unpublished_local_plan_publishes_that_plan(
+    run_cli, bound, stub_issue, gh_stub, body_file, sdlc_home
+):
+    stub_issue()
+    assert run_cli("fetch", "github:1234").code == 0
+    (sdlc_home / GITHUB / "plan.md").write_text(PLAN, encoding="utf-8")
+    gh_stub.respond_writing_in_turn(
+        f"POST {BASE}/comments",
+        f"{BASE}/comments",
+        comment(901, f"sdlc-plan\n\n{PLAN}"),
+        comment(902, POSTED_ENTRY),
+    )
+    gh_stub.respond("graphql", {"data": {"pinIssueComment": {"issueComment": {"isPinned": True}}}})
+
+    result = run_cli("journal", "post", "github:1234", "--body-file", str(body_file(POSTED_ENTRY)))
+
+    assert result.code == 0, result.err
+    assert [call["input"]["body"] for call in gh_stub.inputs] == [
+        f"sdlc-plan\n\n{PLAN}",
+        POSTED_ENTRY,
+    ]
