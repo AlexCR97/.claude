@@ -28,7 +28,7 @@ The layout of the SDLC home and the keys of a ticket's `ticket.json`. Terms are 
 | `raw/`                                        | a remote ticket: `raw.json` (the mirror) and the attachments downloaded beside it. A local ticket: `ticket.md` (the ticket file) | [providers/github.md](providers/github.md), [providers/ado.md](providers/ado.md), [adoption.md](adoption.md) |
 | `plan.md`                                     | the plan; a remote ticket's is the mirror of its `sdlc-plan` comment, written only by `fetch`, until then its local plan          | [plan.md](plan.md)                                                                                           |
 | `journal/`                                    | one file per journal entry; a remote ticket's is part of its mirror, written only by `fetch`                                     | [journal.md](journal.md)                                                                                     |
-| `artifacts/`                                  | a session cache of probes and their captures; what lasts goes into the journal or the plan                                       | [artifacts.md](artifacts.md)                                                                                 |
+| `artifacts/`                                  | a session cache of scouts and their captures; what lasts goes into the journal or the plan                                       | [artifacts.md](artifacts.md)                                                                                 |
 
 ## ticket.json
 

@@ -33,8 +33,8 @@ An environment is a directory of its own in the SDLC home, shared by every produ
 Decide each run, from the installed skills and what the repository holds, and say the method and why in one line. The method most specific to this repository and environment wins:
 
 - **A delegate**, chosen and run as [Delegates](../../shared/conventions.md#delegates) says: an installed skill whose description deploys this repository to this environment. Invoke it with the Skill tool and pass what it takes. An approval flag that waives the merge of a promotion pull request into a protected branch waives a hard stop, so it is never passed. A production deploy skill is often user-only: the user types it.
-- **A project command**: a script, Make target, package script or workflow (`gh workflow run`) the repository provides for this environment. Run it after the yes or confirmation Hard stops and confirmations asks for.
-- **Manual steps**: the deployment is a runbook or exists only in the user's head. Give one step at a time, exactly what to do and where, and wait for the user to say it is done before the next. A long procedure that captures values (secrets, dashboards) can become a script with `mattpocock-skills:wizard`; offer it.
+- **A project command**: a script, Make target, package script or workflow (`gh workflow run`) the repository provides for this environment, including a `migrate` or `provision` command the plan names ([`script.md`](../../shared/script.md)), run with the environment's profile and `--apply` (and `--confirm-production` on production). Run it after the yes or confirmation Hard stops and confirmations asks for.
+- **Manual steps**: the deployment is a runbook or exists only in the user's head. Give one step at a time, exactly what to do and where, and wait for the user to say it is done before the next. A long procedure that captures values (secrets, dashboards) can become a `wizard` script with `/sdlc:script`; offer it, and hand the user its command to run in their terminal.
 
 ## Hard stops and confirmations
 

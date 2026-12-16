@@ -58,7 +58,7 @@ The plan is shown once, before the first write, with one block per claim that wr
 - **Surfaces**, **connections** and **proof identity**: the entry-point and consumer surfaces, the connection that reaches each in this environment, and whose credential acts.
 - **Steps**: the calls or the pages, in order, in a few words each.
 - **Writes**: every record created, changed or deleted, and every message, email, notification or webhook a step triggers. A write whose extent the proof cannot know beforehand (an asynchronous operation that deletes whatever is stale) names its bound.
-- **Cleanup**: the steps that undo each write, or what stays behind.
+- **Cleanup**: the steps that undo each write, or what stays behind. A `teardown` script that removes exactly what the writes created may be a cleanup step, its `--apply` run listed in the plan.
 
 - **One yes covers exactly the plan**, and only for this run. Anything else is a no: the claims that needed the writes are reported unproven.
 - **A deviation stops the run.** About to write what the plan does not list, a different record, an unexpected submit, a write that came from a retry: stop, show the plan amended, and ask again.
@@ -66,6 +66,10 @@ The plan is shown once, before the first write, with one block per claim that wr
 - **Writes go through the proof identity** of the environment, never a stronger credential the connection might also hold.
 - **Cleanup runs even when a claim fails**, and a cleanup that fails is reported with what it left.
 - **Under a [ship run](conventions.md#ship-runs)** a plan that writes is a hard stop: checkpoint, notify, and wait for the yes.
+
+## Scripts
+
+A committed `probe` script ([`script.md`](script.md)) that covers a claim proves it without a new check. Run it with the environment's profile and `--json <path>` into the proof's directory, under its own gate: unprompted on a non-production profile, with a read approval on production. Its groups map onto claims: a group's `PASS` proves its claim, `FAIL` disproves it, `ERROR` or `SKIPPED` leaves it inconclusive. The evidence is the JSON file, cited in the report. Its tier is the tier of what it reaches: T5 through the claim's entry point and consumer surface, T4 from inside, as for any check.
 
 ## Production
 
