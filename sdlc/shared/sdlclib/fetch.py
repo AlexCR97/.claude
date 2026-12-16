@@ -57,6 +57,11 @@ class CheckReport(TypedDict):
     journal: NotRequired[journal.Comparison]
 
 
+def in_current_layout(fetcher, mirror: dict) -> bool:
+    """Whether `mirror` has every top-level key the source's provider reads."""
+    return all(key in mirror for key in fetcher.MIRROR_KEYS)
+
+
 def read_mirror(path: Path) -> dict:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
@@ -342,7 +347,7 @@ def assess(config: Config, found: resolve.Found) -> tuple[CheckReport, dict | No
 
     mirror = read_mirror(ticket.dir / "raw" / "raw.json")
     fetcher = providers.load_fetcher(ticket.source)
-    if any(key not in mirror for key in fetcher.MIRROR_KEYS):
+    if not in_current_layout(fetcher, mirror):
         report.update(changed=True, status="stale_mirror", recorded=recorded)
         report["reason"] = (
             f"the mirror of {ticket.ref} is in an older layout than this sdlc reads; "

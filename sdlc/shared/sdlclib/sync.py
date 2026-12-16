@@ -225,9 +225,11 @@ def refresh_mirror(
     fetched = fetch.fetch(reference_text, coordinate_arguments, context_text, cwd)
     upstream["refreshed"] = True
     upstream["journal"] = fetched["fetched"]["journal"]["written"]
-    if before is not None:
-        fields_of = providers.load_fetcher(fetched["source"]).fields
-        old, new = fields_of(before), fields_of(fetch.read_mirror(mirror))
+    fetcher = providers.load_fetcher(fetched["source"])
+    # A mirror in an older layout cannot be compared field by field; its
+    # refresh is reported as a stale mirror, with no field named.
+    if before is not None and fetch.in_current_layout(fetcher, before):
+        old, new = fetcher.fields(before), fetcher.fields(fetch.read_mirror(mirror))
         upstream["fields"] = [
             name for name in {**new, **old} if old.get(name) != new.get(name)
         ]

@@ -137,6 +137,24 @@ def test_a_ticket_changed_upstream_is_refreshed_and_names_the_fields_that_change
     assert edit.get("title", "Cache the ledger lookup") in record
 
 
+def test_a_mirror_in_an_older_layout_is_refreshed_without_naming_fields(
+    run_cli, bound, stub_issue, sdlc_home
+):
+    stub_issue()
+    run_cli("fetch", "github:1234")
+    raw = sdlc_home / GITHUB / "raw" / "raw.json"
+    raw.write_text('{"meta": {}, "issue": {}, "comments": []}', encoding="utf-8")
+
+    result = run_cli("sync", "github:1234")
+
+    assert result.code == 0, result.err
+    upstream = result.json["upstream"]
+    assert upstream["status"] == "stale_mirror"
+    assert upstream["refreshed"] is True
+    assert upstream["fields"] == []
+    assert '"parent"' in raw.read_text(encoding="utf-8")
+
+
 def test_a_new_comment_upstream_is_named_as_a_changed_field(run_cli, bound, stub_issue):
     stub_issue()
     run_cli("fetch", "github:1234")
