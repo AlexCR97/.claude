@@ -1,0 +1,3 @@
+# Profiles hold this machine's settings and may hold credentials: only the example is committed.
+profiles/*
+!profiles/.env.example

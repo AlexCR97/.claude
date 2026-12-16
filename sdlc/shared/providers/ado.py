@@ -28,6 +28,8 @@ SIGN_IN_HINT = f"Sign in with `az login --scope {RESOURCE}/.default`, then try a
 API_VERSION = "7.1"
 BATCH_SIZE = 200  # the most work item ids one request accepts
 COMMENTS_API_VERSION = "7.1-preview.4"
+# The top-level keys of `raw/raw.json` this provider reads; a mirror lacking one is in an older layout.
+MIRROR_KEYS = ("work_item", "comments")
 
 
 def az_rest(

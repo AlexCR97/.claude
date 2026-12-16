@@ -281,8 +281,8 @@ def check(
     `journal.md`. `changed` is true for a ticket never mirrored too: with no
     recorded revision there is nothing to vouch that the mirror matches
     upstream, which is the safe answer for a caller about to write upstream.
-    `stale_mirror` is a recorded revision with no `raw/raw.json` (what a
-    mirror from before that shape lacks); it is answered without asking
+    `stale_mirror` is a recorded revision with no `raw/raw.json`, or one in
+    an older layout than the provider reads; it is answered without asking
     upstream.
     """
     config = configuration.load()
@@ -341,8 +341,15 @@ def assess(config: Config, found: resolve.Found) -> tuple[CheckReport, dict | No
         return report, None
 
     mirror = read_mirror(ticket.dir / "raw" / "raw.json")
-    coordinates = upstream_coordinates(config, found)
     fetcher = providers.load_fetcher(ticket.source)
+    if any(key not in mirror for key in fetcher.MIRROR_KEYS):
+        report.update(changed=True, status="stale_mirror", recorded=recorded)
+        report["reason"] = (
+            f"the mirror of {ticket.ref} is in an older layout than this sdlc reads; "
+            f"refresh it with `/sdlc:intake {ticket.ref}`"
+        )
+        return report, None
+    coordinates = upstream_coordinates(config, found)
     answer = fetcher.check(ticket.id, coordinates, mirror)
     live = answer["fingerprint"]
     upstream = answer.get("upstream")
