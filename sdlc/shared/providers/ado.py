@@ -30,7 +30,15 @@ BATCH_SIZE = 200  # the most work item ids one request accepts
 COMMENTS_API_VERSION = "7.1-preview.4"
 
 
-def az_rest(url: str, params: list[str], api_version: str, output: Path) -> None:
+def az_rest(
+    url: str,
+    params: list[str],
+    api_version: str,
+    output: Path,
+    *,
+    method: str = "get",
+    body: Path | None = None,
+) -> None:
     executable = shutil.which("az")
     if not executable:
         raise SdlcError("the Azure CLI ('az') was not found on PATH", hint=AZ_HINT)
@@ -42,7 +50,7 @@ def az_rest(url: str, params: list[str], api_version: str, output: Path) -> None
         "--resource",
         RESOURCE,
         "--method",
-        "get",
+        method,
         "--url",
         url,
         "--output-file",
@@ -51,6 +59,8 @@ def az_rest(url: str, params: list[str], api_version: str, output: Path) -> None
         *params,
         f"api-version={api_version}",
     ]
+    if body is not None:
+        command += ["--body", f"@{body}", "--headers", "Content-Type=application/json"]
     result = process.run(command)
     if result.returncode != 0:
         detail = result.stderr.decode("utf-8", "replace").strip()
@@ -71,6 +81,52 @@ def get_json(
         output = Path(scratch) / "response.json"
         az_rest(url, params or [], api_version, output)
         return json.loads(output.read_text(encoding="utf-8"))
+
+
+def send(url: str, method: str, params: list[str], api_version: str, payload: dict) -> dict:
+    """
+    The decoded answer of an `az rest` call that writes, sending `payload` as its body.
+
+    Never retried, like every call here: a write whose answer was lost may have landed.
+    """
+    with tempfile.TemporaryDirectory() as scratch:
+        body = Path(scratch) / "body.json"
+        body.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        output = Path(scratch) / "response.json"
+        az_rest(url, params, api_version, output, method=method, body=body)
+        return json.loads(output.read_text(encoding="utf-8"))
+
+
+def comments_url(coordinates: dict, ticket_id: str) -> str:
+    return (
+        f"https://dev.azure.com/{coordinates['organization']}"
+        f"/{quote(coordinates['project'], safe='')}/_apis/wit/workItems/{ticket_id}/comments"
+    )
+
+
+def post_comment(ticket_id: str, coordinates: dict, text: str) -> dict:
+    posted = send(
+        comments_url(coordinates, ticket_id),
+        "post",
+        ["format=markdown"],
+        COMMENTS_API_VERSION,
+        {"text": text},
+    )
+    return {"id": posted["id"]}
+
+
+def edit_comment(ticket_id: str, coordinates: dict, comment_id: int, text: str) -> None:
+    send(
+        f"{comments_url(coordinates, ticket_id)}/{comment_id}",
+        "patch",
+        ["format=markdown"],
+        COMMENTS_API_VERSION,
+        {"text": text},
+    )
+
+
+def comment_ids(raw: dict) -> list[int]:
+    return [comment["id"] for comment in raw["comments"]]
 
 
 RELATION_LABELS = {

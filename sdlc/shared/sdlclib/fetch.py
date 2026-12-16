@@ -270,6 +270,17 @@ def check(
         context,
         cwd,
     )
+    return assess(config, found)[0]
+
+
+def assess(config: Config, found: resolve.Found) -> tuple[CheckReport, dict | None]:
+    """
+    The revision check of `check`, with the ticket as upstream holds it now.
+
+    The second value is the live read when the revision moved, the mirror when
+    it did not, and None when there is no mirror to compare: what a writer
+    reads the ticket's comments from without asking upstream twice.
+    """
     ticket = found.ticket
     report: CheckReport = {
         "ref": ticket.ref,
@@ -284,7 +295,7 @@ def check(
         report["reason"] = (
             f"a {ticket.source} ticket has no upstream, so nothing can change under it"
         )
-        return report
+        return report, None
 
     record = layout.read_json_object(ticket.dir / "ticket.json") if found.exists else {}
     recorded = record.get("fingerprint")
@@ -293,7 +304,7 @@ def check(
         report["reason"] = (
             f"{ticket.ref} has never been fetched, so there is no recorded revision to compare"
         )
-        return report
+        return report, None
 
     if not (ticket.dir / "raw" / "raw.json").is_file():
         # A mirror from before the current shape holds a revision that still
@@ -303,7 +314,7 @@ def check(
             f"the mirror of {ticket.ref} is in an older shape that lacks raw/raw.json; "
             f"refresh it with `/sdlc:intake {ticket.ref}`"
         )
-        return report
+        return report, None
 
     mirror = read_mirror(ticket.dir / "raw" / "raw.json")
     coordinates = upstream_coordinates(config, found)
@@ -332,4 +343,4 @@ def check(
     report["coordinates"] = coordinates
     report["last_fetched_at"] = record.get("last_fetched_at")
     report["journal"] = entries
-    return report
+    return report, upstream or mirror

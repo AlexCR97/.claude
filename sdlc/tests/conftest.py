@@ -223,7 +223,7 @@ GH_STUB = textwrap.dedent(
         for argument in rest:
             if skip:
                 skip = False
-            elif argument == "-H":
+            elif argument in ("-H", "-X", "--method", "--input"):
                 skip = True
             elif not argument.startswith("-"):
                 return argument
@@ -231,6 +231,11 @@ GH_STUB = textwrap.dedent(
 
     def flag(name):
         return args[args.index(name) + 1] if name in args else ""
+
+    if "--input" in args:
+        sent = Path(flag("--input")).read_text(encoding="utf-8")
+        with (here / "inputs.jsonl").open("a", encoding="utf-8") as log:
+            log.write(json.dumps({"args": args, "input": json.loads(sent)}) + chr(10))
 
     if args[:2] == ["auth", "status"]:
         route = routes.get("auth status", {"stderr": "Logged in to github.com"})
@@ -240,6 +245,9 @@ GH_STUB = textwrap.dedent(
         route = routes.get(path, {"stderr": "stub has no route for " + path, "code": 1})
     elif args[:1] == ["api"]:
         path = endpoint(args)
+        method = flag("-X") or flag("--method")
+        if method and method + " " + path in routes:
+            path = method + " " + path
         route = routes.get(path, {"stderr": "stub has no route for " + path, "code": 1})
     else:
         route = {"stderr": "stub does not handle: " + " ".join(args), "code": 1}
@@ -247,11 +255,22 @@ GH_STUB = textwrap.dedent(
     if isinstance(route, list):
         counter = here / "counter.json"
         seen = json.loads(counter.read_text()) if counter.exists() else {}
-        key = endpoint(args)
+        key = path if args[:1] == ["api"] else endpoint(args)
         index = seen.get(key, 0)
         seen[key] = index + 1
         counter.write_text(json.dumps(seen))
         route = route[min(index, len(route) - 1)]
+
+    if "into" in route and route.get("code", 0) == 0:
+        # A write that lands changes what the listing it belongs to answers next.
+        listing = routes[route["into"]]
+        items = json.loads(listing["stdout"])
+        written = json.loads(route["stdout"])
+        items = [item for item in items if item.get("id") != written.get("id")]
+        items.append(written)
+        items.sort(key=lambda item: item.get("id", 0))
+        listing["stdout"] = json.dumps(items)
+        (here / "routes.json").write_text(json.dumps(routes), encoding="utf-8")
 
     time.sleep(route.get("sleep", 0))
     body = route.get("stdout", "")
@@ -272,6 +291,8 @@ class GhStub:
     A fake `gh` on PATH: answers `api <path>` from registered routes and logs every call.
 
     `pr list` is routed as `pr list {--repo} {--head}`, and `pr view <url>` as `pr view {url}`.
+    A call with `-X <method>` takes the route `{method} {path}` when one is registered,
+    and the JSON body of a call with `--input` is logged for `inputs`.
     """
 
     def __init__(self, directory: Path):
@@ -309,6 +330,31 @@ class GhStub:
     def hang(self, path: str, seconds: float) -> None:
         self.routes[path] = {"sleep": seconds}
         self.save()
+
+    def respond_writing(self, route: str, listing: str, payload: dict) -> None:
+        """Answer `route` with `payload`, and from then on list it under `listing`, replacing an item with its id."""
+        self.routes[route] = {"stdout": json.dumps(payload), "into": listing}
+        self.save()
+
+    def respond_writing_in_turn(self, route: str, listing: str, *payloads: dict) -> None:
+        """As `respond_writing`, answering each call with the next payload."""
+        self.routes[route] = [
+            {"stdout": json.dumps(payload), "into": listing} for payload in payloads
+        ]
+        self.save()
+
+    def respond_in_turn(self, path: str, *payloads: object) -> None:
+        """Answer each call with the next payload, repeating the last one."""
+        self.routes[path] = [{"stdout": json.dumps(payload)} for payload in payloads]
+        self.save()
+
+    @property
+    def inputs(self) -> list[dict]:
+        """Each `--input` body a call sent, with the call's arguments, in order."""
+        log = self.directory / "inputs.jsonl"
+        if not log.is_file():
+            return []
+        return [json.loads(line) for line in log.read_text("utf-8").splitlines()]
 
     def fail_then_respond(self, path: str, message: str, payload: object) -> None:
         self.routes[path] = [
@@ -395,6 +441,12 @@ AZ_STUB = textwrap.dedent(
         sys.stderr.write("stub does not handle: " + " ".join(args))
         sys.exit(1)
 
+    body = values("--body")
+    if body and body[0].startswith("@"):
+        sent = json.loads(Path(body[0][1:]).read_text(encoding="utf-8"))
+        with (here / "inputs.jsonl").open("a", encoding="utf-8") as log:
+            log.write(json.dumps({"args": args, "input": sent}) + chr(10))
+
     url = values("--url")[0]
     params = sorted(p for p in values("--url-parameters") if not p.startswith("api-version="))
     key = url + ("?" + "&".join(params) if params else "")
@@ -419,6 +471,7 @@ class AzStub:
 
     A route is the URL plus its sorted `--url-parameters` (without `api-version`),
     written `url?a=1&b=2`; the answer is written to `--output-file`, as `az` does.
+    The JSON a call sends with `--body @file` is logged for `inputs`.
     """
 
     def __init__(self, directory: Path):
@@ -466,6 +519,14 @@ class AzStub:
 
     def asked_for(self, fragment: str) -> bool:
         return any(fragment in " ".join(call) for call in self.calls)
+
+    @property
+    def inputs(self) -> list[dict]:
+        """Each `--body @file` a call sent, with the call's arguments, in order."""
+        log = self.directory / "inputs.jsonl"
+        if not log.is_file():
+            return []
+        return [json.loads(line) for line in log.read_text("utf-8").splitlines()]
 
 
 @pytest.fixture

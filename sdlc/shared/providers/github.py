@@ -8,6 +8,7 @@ import json
 import re
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlparse
@@ -17,6 +18,9 @@ from sdlclib.errors import EXIT_NOT_FOUND, SdlcError
 from sdlclib.pulls import Line
 
 GH_HINT = "Install the GitHub CLI and run `gh auth login`, then try again."
+
+# GitHub refuses a longer issue comment; it counts characters, not bytes (verified 2026-12-16).
+MAX_COMMENT_LENGTH = 65536
 
 
 def gh(args: list[str]) -> subprocess.CompletedProcess:
@@ -72,6 +76,62 @@ def api(path: str, paginate: bool = False) -> Any:
     if paginate:
         return [item for page in payload for item in page]
     return payload
+
+
+def send(path: str, method: str, payload: dict) -> Any:
+    """
+    The decoded JSON of a `gh api` call that writes, sending `payload` as its body.
+
+    Never retried: a write whose answer was lost may have landed, and sending
+    it again would post a comment twice.
+    """
+    with tempfile.TemporaryDirectory() as scratch:
+        body = Path(scratch) / "body.json"
+        body.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        result = gh(
+            ["api", path, "-X", method, "-H", "Accept: application/vnd.github+json", "--input", str(body)]
+        )
+    if result.returncode != 0:
+        detail = failure_of(result)
+        signed_out = any(marker in detail for marker in SIGNED_OUT_MARKERS)
+        raise SdlcError(
+            f"`gh api -X {method} {path}` failed: {detail}",
+            hint=GH_HINT if signed_out else "",
+        )
+    return json.loads(result.stdout)
+
+
+def repository_of(coordinates: dict) -> str:
+    return f"{coordinates['owner']}/{coordinates['repository']}"
+
+
+def post_comment(ticket_id: str, coordinates: dict, text: str) -> dict:
+    posted = send(
+        f"repos/{repository_of(coordinates)}/issues/{ticket_id}/comments",
+        "POST",
+        {"body": text},
+    )
+    return {"id": posted["id"], "node_id": posted.get("node_id")}
+
+
+def edit_comment(ticket_id: str, coordinates: dict, comment_id: int, text: str) -> None:
+    send(
+        f"repos/{repository_of(coordinates)}/issues/comments/{comment_id}",
+        "PATCH",
+        {"body": text},
+    )
+
+
+PIN = "mutation($id:ID!){pinIssueComment(input:{issueCommentId:$id}){issueComment{isPinned}}}"
+
+
+def pin_comment(posted: dict) -> None:
+    """Pin the plan to the top of the issue; GitHub pins one comment per issue, by its node id."""
+    gh_json(["api", "graphql", "-f", f"query={PIN}", "-f", f"id={posted['node_id']}"])
+
+
+def comment_ids(raw: dict) -> list[int]:
+    return [comment["id"] for comment in raw["comments"]]
 
 
 URL = re.compile(r"https://[^\s)\]>\"'<]+")
