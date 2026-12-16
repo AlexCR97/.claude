@@ -62,9 +62,6 @@ def test_with_no_scope_the_whole_home_is_archived(run_cli, home: Path, tmp_path:
         "acme/namespace.json",
         "acme/billing-app/product.json",
         "acme/billing-app/github/1234/ticket.json",
-        "acme/billing-app/github/1234/raw/raw.json",
-        "acme/billing-app/github/1234/journal/2026-11-20T10-00-00Z.md",
-        "acme/billing-app/github/1234/plan.md",
         "acme/billing-app/local/retry-exports/ticket.json",
         "acme/notes-app/product.json",
         "acme/notes-app/github/7/ticket.json",
@@ -117,9 +114,6 @@ def test_a_namespace_narrows_the_archive_to_it_and_the_home_config(
         "acme/namespace.json",
         "acme/billing-app/product.json",
         "acme/billing-app/github/1234/ticket.json",
-        "acme/billing-app/github/1234/raw/raw.json",
-        "acme/billing-app/github/1234/journal/2026-11-20T10-00-00Z.md",
-        "acme/billing-app/github/1234/plan.md",
         "acme/billing-app/local/retry-exports/ticket.json",
         "acme/notes-app/product.json",
         "acme/notes-app/github/7/ticket.json",
@@ -160,9 +154,6 @@ def test_a_ticket_reference_narrows_the_archive_to_it_and_its_config(
         "acme/namespace.json",
         "acme/billing-app/product.json",
         "acme/billing-app/github/1234/ticket.json",
-        "acme/billing-app/github/1234/raw/raw.json",
-        "acme/billing-app/github/1234/journal/2026-11-20T10-00-00Z.md",
-        "acme/billing-app/github/1234/plan.md",
     }
     assert manifest(archive)["scope"] == {
         "kind": "ticket",
@@ -276,3 +267,29 @@ def test_an_archive_is_never_written_inside_the_sdlc_home(
     assert result.code == 1
     assert "inside the SDLC home" in result.err
     assert not (home / "acme" / "acme.zip").exists()
+
+
+def test_a_remote_ticket_travels_as_its_ticket_json_and_a_local_one_whole(
+    run_cli, home: Path, tmp_path: Path
+):
+    local = home / "acme" / "billing-app" / "local" / "retry-exports"
+    (local / "plan.md").write_text("# plan", encoding="utf-8")
+    (local / "journal").mkdir()
+    (local / "journal" / "2026-11-21T10-00-00Z.md").write_text(
+        "# entry", encoding="utf-8"
+    )
+
+    result = run_cli("archive", "export", "acme/billing-app", cwd=tmp_path)
+
+    assert result.code == 0, result.err
+    tickets = {
+        name
+        for name in entries(Path(result.json["archive"]))
+        if "/github/" in name or "/local/" in name
+    }
+    assert tickets == {
+        "acme/billing-app/github/1234/ticket.json",
+        "acme/billing-app/local/retry-exports/ticket.json",
+        "acme/billing-app/local/retry-exports/plan.md",
+        "acme/billing-app/local/retry-exports/journal/2026-11-21T10-00-00Z.md",
+    }

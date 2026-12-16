@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import TypedDict
 
 from . import config as configuration
-from . import layout, paths, resolve
+from . import layout, paths, providers, resolve
 from .errors import EXIT_AMBIGUOUS, SdlcError
 from .layout import Product, TicketDirectory
 
@@ -220,8 +220,21 @@ def export(
         "tickets": tickets,
     }
     files = [path for path in scope.config_files if path.is_file()]
+    # A remote ticket's mirror, plan and journal live upstream and are fetched
+    # anew on import: only its coordinates travel.
+    remote = [
+        found.dir
+        for found in scope.tickets
+        if providers.load_manifest(found.source)["capabilities"]["fetch"]
+    ]
     for directory in scope.directories:
-        files.extend(files_under(directory))
+        files.extend(
+            path
+            for path in files_under(directory)
+            if not any(path.is_relative_to(ticket) for ticket in remote)
+            or path.parent in remote
+            and path.name == "ticket.json"
+        )
     write_zip(target, home, files, manifest)
     return {
         "archive": str(target),
