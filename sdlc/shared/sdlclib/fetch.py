@@ -20,6 +20,7 @@ from typing import Literal, NotRequired, TypedDict
 
 from . import config as configuration
 from . import filing, journal, layout, providers, resolve
+from . import plan as plans
 from .config import Config, describe
 from .errors import EXIT_AMBIGUOUS, SdlcError
 from .layout import Scope
@@ -35,6 +36,7 @@ CheckStatus = Literal[
     "unchanged",
     "journal_only",
     "journal_unmirrored",
+    "plan_changed",
     "changed",
     "never_mirrored",
     "stale_mirror",
@@ -136,7 +138,7 @@ def discoverer(
 
 def upstream_coordinates(config: Config, found: resolve.Found) -> dict[str, str]:
     ticket = found.ticket
-    if not providers.load_manifest(ticket.source)["capabilities"]["fetch"]:
+    if not providers.is_remote(ticket.source):
         raise SdlcError(
             f"{ticket.ref} is a {ticket.source} ticket, which has no upstream to fetch from"
         )
@@ -178,6 +180,7 @@ def fetch(
     )
 
     mirrored_journal = journal.mirror(mirrored["comments"], ticket.dir / "journal")
+    mirror_plan(providers.load_fetcher(ticket.source), ticket.dir)
 
     record_path = ticket.dir / "ticket.json"
     record = layout.read_json_object(record_path)
@@ -196,6 +199,27 @@ def fetch(
         ),
         fetched={**mirrored["report"], "journal": mirrored_journal},
     )
+
+
+def plan_text(fetcher, raw: dict) -> str | None:
+    return plans.text_of(
+        [comment["text"] for comment in fetcher.comments_of(raw)],
+        fetcher.comment_ids(raw),
+    )
+
+
+def mirror_plan(fetcher, ticket_dir: Path) -> None:
+    """
+    Write `plan.md` from the ticket's plan comment, as the mirror holds it.
+
+    A remote ticket's plan lives upstream, so this is the only writer of its
+    `plan.md`. With no plan comment, a local `plan.md` is left alone: it is a
+    plan not yet published, and the one-off migration publishes it.
+    """
+    text = plan_text(fetcher, read_mirror(ticket_dir / "raw" / "raw.json"))
+    if text is None:
+        return
+    layout.replace_file(ticket_dir / "plan.md", plans.body_of(text).encode("utf-8"))
 
 
 class JournalReport(TypedDict):
@@ -257,8 +281,8 @@ def check(
     `journal.md`. `changed` is true for a ticket never mirrored too: with no
     recorded revision there is nothing to vouch that the mirror matches
     upstream, which is the safe answer for a caller about to write upstream.
-    `stale_mirror` is a recorded revision with no `raw/raw.json` (what a
-    mirror from before that shape lacks); it is answered without asking
+    `stale_mirror` is a recorded revision with no `raw/raw.json`, or one in
+    an older layout than the provider reads; it is answered without asking
     upstream.
     """
     config = configuration.load()
@@ -270,6 +294,17 @@ def check(
         context,
         cwd,
     )
+    return assess(config, found)[0]
+
+
+def assess(config: Config, found: resolve.Found) -> tuple[CheckReport, dict | None]:
+    """
+    The revision check of `check`, with the ticket as upstream holds it now.
+
+    The second value is the live read when the revision moved, the mirror when
+    it did not, and None when there is no mirror to compare: what a writer
+    reads the ticket's comments from without asking upstream twice.
+    """
     ticket = found.ticket
     report: CheckReport = {
         "ref": ticket.ref,
@@ -280,11 +315,11 @@ def check(
         "status": "local",
     }
 
-    if not providers.load_manifest(ticket.source)["capabilities"]["fetch"]:
+    if not providers.is_remote(ticket.source):
         report["reason"] = (
             f"a {ticket.source} ticket has no upstream, so nothing can change under it"
         )
-        return report
+        return report, None
 
     record = layout.read_json_object(ticket.dir / "ticket.json") if found.exists else {}
     recorded = record.get("fingerprint")
@@ -293,7 +328,7 @@ def check(
         report["reason"] = (
             f"{ticket.ref} has never been fetched, so there is no recorded revision to compare"
         )
-        return report
+        return report, None
 
     if not (ticket.dir / "raw" / "raw.json").is_file():
         # A mirror from before the current shape holds a revision that still
@@ -303,11 +338,18 @@ def check(
             f"the mirror of {ticket.ref} is in an older shape that lacks raw/raw.json; "
             f"refresh it with `/sdlc:intake {ticket.ref}`"
         )
-        return report
+        return report, None
 
     mirror = read_mirror(ticket.dir / "raw" / "raw.json")
-    coordinates = upstream_coordinates(config, found)
     fetcher = providers.load_fetcher(ticket.source)
+    if any(key not in mirror for key in fetcher.MIRROR_KEYS):
+        report.update(changed=True, status="stale_mirror", recorded=recorded)
+        report["reason"] = (
+            f"the mirror of {ticket.ref} is in an older layout than this sdlc reads; "
+            f"refresh it with `/sdlc:intake {ticket.ref}`"
+        )
+        return report, None
+    coordinates = upstream_coordinates(config, found)
     answer = fetcher.check(ticket.id, coordinates, mirror)
     live = answer["fingerprint"]
     upstream = answer.get("upstream")
@@ -315,15 +357,20 @@ def check(
     entries = journal.compare(
         fetcher.comments_of(upstream or mirror), ticket.dir / "journal"
     )
-    # Every checkpoint posts a comment, which moves the revision; telling that
-    # apart keeps `resume` and `submit` from calling for a refresh after each one.
-    only_journal = not changed or (
+    # Every checkpoint and plan edit posts a comment, which moves the revision;
+    # telling those apart keeps `resume` and `submit` from calling for a
+    # refresh of the ticket's content after each one.
+    only_sdlc = not changed or (
         upstream is not None
         and fetcher.signature(upstream) == fetcher.signature(mirror)
     )
     status: CheckStatus
-    if not only_journal:
+    if not only_sdlc:
         status = "changed"
+    elif upstream is not None and plan_text(fetcher, upstream) != plan_text(
+        fetcher, mirror
+    ):
+        status = "plan_changed"
     elif entries["unmirrored"]:
         status = "journal_unmirrored"
     else:
@@ -332,4 +379,4 @@ def check(
     report["coordinates"] = coordinates
     report["last_fetched_at"] = record.get("last_fetched_at")
     report["journal"] = entries
-    return report
+    return report, upstream or mirror

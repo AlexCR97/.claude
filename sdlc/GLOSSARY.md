@@ -57,11 +57,11 @@ Choosing the product a ticket not yet on disk is placed under: first which produ
 _Avoid_: Routing, moving, ticket-move
 
 **Ticket directory**:
-One ticket's directory, at `{namespace}/{product}/{source}/{id}` in the SDLC home: `ticket.json`, `plan.md`, `journal/`, `pulls.md`, `raw/` and `artifacts/`. Its layout is in `shared/store.md`.
+One ticket's directory, at `{namespace}/{product}/{source}/{id}` in the SDLC home: `ticket.json`, `plan.md`, `journal/`, `raw/` and `artifacts/`. Its layout is in `shared/store.md`. A remote ticket's directory is a cache: `fetch` rebuilds all of it but `ticket.json`'s own keys.
 _Avoid_: Ticket folder
 
 **Archive**:
-A zip of the SDLC home, or of one namespace, product or ticket in it, made to carry that work to another of the developer's machines.
+A zip of the SDLC home, or of one namespace, product or ticket in it, made to carry that work to another of the developer's machines. It carries a remote ticket as its `ticket.json` alone, since the other machine fetches the rest.
 _Avoid_: Backup, snapshot, bundle
 
 **Export**:
@@ -82,7 +82,7 @@ One unit of work with a title, a description and acceptance criteria, identified
 _Avoid_: Issue, work item, task (a task is one ticket type)
 
 **Remote ticket**:
-A ticket whose source is GitHub or Azure DevOps. The source is the truth; the SDLC home holds a mirror of it.
+A ticket whose source is GitHub or Azure DevOps. The source is the truth for all of it, the plan and the journal included; the SDLC home holds a mirror of it that any machine can rebuild.
 
 **Local ticket**:
 A ticket whose only home is the SDLC home. It has no mirror: its ticket file is the single source of truth.
@@ -93,7 +93,7 @@ The file `raw/ticket.md` of a local ticket, holding its title, description and a
 _Avoid_: Digest, ticket.md (on its own)
 
 **Mirror**:
-The non-authoritative, refreshable cache of a remote ticket in its `raw/` directory: its fields, comments, attachments, parent, blockers and labels as the source last reported them.
+The non-authoritative, refreshable cache of a remote ticket in its `raw/` directory: its fields, comments, attachments, parent, blockers and labels as the source last reported them. Its journal (`journal/`) and plan (`plan.md`) are mirrored from their comments beside it.
 _Avoid_: Digest, snapshot, copy, ticket-fetch
 
 **Revision**:
@@ -101,7 +101,7 @@ The marker a source gives for a ticket's current state, such as an Azure DevOps 
 _Avoid_: Version, drift
 
 **Sync**:
-Bringing a ticket's mirror and its pull request record up to date: refreshing the mirror when the ticket changed upstream beyond this machine's own journal posts, and reading every pull request's status anew. The skills run it themselves, through the `sync` script verb.
+Bringing a ticket's mirror up to date and reading its pull requests: refreshing the mirror when the ticket changed upstream beyond this machine's own journal posts, reading every pull request's status live, and adding one it finds to the plan's Pull requests section. The skills run it themselves, through the `sync` script verb.
 _Avoid_: Import (that merges an archive)
 
 **Intake**:
@@ -162,8 +162,12 @@ _Avoid_: Sandbox, environment (that names a place work is deployed)
 ### Planning the work
 
 **Plan**:
-The ticket directory's `plan.md`: the confirmed workspace and the work as phases of steps, with each step's status. One plan per ticket.
+The confirmed workspace, the pull requests that deliver the ticket, and the work as phases of steps, with each step's status. One plan per ticket. A local ticket's plan is its `plan.md`. A remote ticket's is its plan comment upstream, which `plan.md` mirrors.
 _Avoid_: Implementation plan, plan file, digest
+
+**Plan comment**:
+The one comment on a remote ticket, first among sdlc's, whose first line is the marker `sdlc-plan` and which holds the plan verbatim. Written only by the `sdlc.py` verbs: `plan publish` posts or edits it, `journal post` opens it when a journal entry comes first, and `sync` edits it to list a new pull request; pinned on GitHub.
+_Avoid_: Plan pointer, plan attachment
 
 **Phase**:
 A part of a plan with one activity, a scope and the projects it touches. Its status is derived from its steps.
@@ -227,7 +231,7 @@ A `Testing` phase that creates the test project a TDD phase needs, where none ca
 ### Research and running scripts
 
 **Artifact**:
-A file a run produces that is not a change to the workspace: a scout, its captured output, or a note of what was found. Kept under the ticket directory's `artifacts/`, as a record of how the ticket was investigated, never as a deliverable.
+A file a run produces that is not a change to the workspace: a scout, its captured output, or a note of what was found. Kept under the ticket directory's `artifacts/`, as a record of how the ticket was investigated, never as a deliverable. A session cache of the machine that made it: what must last goes into the journal or the plan.
 _Avoid_: Output, attachment, deliverable
 
 **Scout**:
@@ -274,12 +278,12 @@ _Avoid_: Log, journal.md
 One session's self-contained account of itself, carrying forward whatever is still open. The latest is the one a resume reads.
 _Avoid_: Checkpoint (that names the act of writing one), note
 
-**Pull request record**:
-The ticket directory's `pulls.md`: one link to each pull request that delivers the ticket's work, each with the status it had when the record was last refreshed, and the time of that refresh.
+**Pull requests section**:
+The plan's `## Pull requests` section: the URL of each pull request that delivers the ticket's work, and nothing else. Statuses are read live by `sync`, never stored.
 _Avoid_: PR list
 
 **Checkpoint**:
-The act of recording a session on a ticket: writing a new journal entry, as a file on a local ticket or as a comment upstream on a remote one, correcting the plan's stale step statuses and refreshing the pull request record. Run by `/sdlc:checkpoint`.
+The act of recording a session on a ticket: writing a new journal entry, as a file on a local ticket or as a comment upstream on a remote one, and correcting the plan's stale step statuses, published upstream on a remote ticket. Run by `/sdlc:checkpoint`.
 _Avoid_: Save, snapshot
 
 ### Delivering the work

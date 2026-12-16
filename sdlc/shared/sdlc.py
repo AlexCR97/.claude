@@ -10,6 +10,10 @@ Usage:
                            [--coordinate name=value ...]
     python sdlc.py sync <ref> [--pull <url> ...] [--context namespace[/product]]
                           [--coordinate name=value ...]
+    python sdlc.py plan publish <ref> --body-file <path> [--context namespace[/product]]
+                                [--coordinate name=value ...]
+    python sdlc.py journal post <ref> --body-file <path> [--context namespace[/product]]
+                                [--coordinate name=value ...]
     python sdlc.py guard check --op <operation> [--repo <dir>] [--branch <name>]
                                [--context namespace[/product]]
     python sdlc.py guard protected [--repo <dir>] [--branch <name>] [--context namespace[/product]]
@@ -57,6 +61,7 @@ from sdlclib import (
     fetch,
     guard,
     importing,
+    publish,
     resolve,
     surfaces,
     sync,
@@ -97,6 +102,32 @@ def verb_sync(args: argparse.Namespace) -> int:
         sync.sync(
             args.ref,
             pull_urls=args.pull,
+            coordinate_arguments=args.coordinate,
+            context_text=args.context,
+            cwd=Path.cwd(),
+        )
+    )
+    return EXIT_OK
+
+
+def verb_plan(args: argparse.Namespace) -> int:
+    emit(
+        publish.publish_plan(
+            args.ref,
+            body_path=args.body_file,
+            coordinate_arguments=args.coordinate,
+            context_text=args.context,
+            cwd=Path.cwd(),
+        )
+    )
+    return EXIT_OK
+
+
+def verb_journal(args: argparse.Namespace) -> int:
+    emit(
+        publish.post_journal(
+            args.ref,
+            body_path=args.body_file,
             coordinate_arguments=args.coordinate,
             context_text=args.context,
             cwd=Path.cwd(),
@@ -241,7 +272,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     syncing = verbs.add_parser(
         "sync",
-        help="refresh a ticket's mirror when it changed upstream, and its pull request record",
+        help="refresh a ticket's mirror when it changed upstream, and read its pull requests' statuses",
     )
     syncing.add_argument("ref", help="the ticket's reference, as github:1234")
     syncing.add_argument(
@@ -263,6 +294,50 @@ def build_parser() -> argparse.ArgumentParser:
         help="where the ticket lives upstream, once per coordinate",
     )
     syncing.set_defaults(handler=verb_sync)
+
+    planning = verbs.add_parser(
+        "plan", help="write a remote ticket's plan upstream, then read it back"
+    )
+    planning.add_argument("action", choices=["publish"])
+    planning.add_argument("ref", help="the ticket's reference, as github:1234")
+    planning.add_argument(
+        "--body-file", required=True, help="the plan, as plan.md holds it"
+    )
+    planning.add_argument(
+        "--context",
+        help="the session's namespace[/product]; it prefers, and never moves a filed ticket",
+    )
+    planning.add_argument(
+        "--coordinate",
+        action="append",
+        default=[],
+        metavar="NAME=VALUE",
+        help="where the ticket lives upstream, once per coordinate",
+    )
+    planning.set_defaults(handler=verb_plan)
+
+    journaling = verbs.add_parser(
+        "journal", help="post a journal entry on a remote ticket, then mirror it back"
+    )
+    journaling.add_argument("action", choices=["post"])
+    journaling.add_argument("ref", help="the ticket's reference, as github:1234")
+    journaling.add_argument(
+        "--body-file",
+        required=True,
+        help="the entry in its posted form, marker line first",
+    )
+    journaling.add_argument(
+        "--context",
+        help="the session's namespace[/product]; it prefers, and never moves a filed ticket",
+    )
+    journaling.add_argument(
+        "--coordinate",
+        action="append",
+        default=[],
+        metavar="NAME=VALUE",
+        help="where the ticket lives upstream, once per coordinate",
+    )
+    journaling.set_defaults(handler=verb_journal)
 
     guarding = verbs.add_parser(
         "guard", help="ask whether an operation may run on a branch"

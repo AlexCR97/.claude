@@ -29,13 +29,6 @@ class KeptMine(TypedDict):
 KeptBoth = TypedDict("KeptBoth", {"path": str, "as": str})
 
 
-class MirrorChoice(TypedDict):
-    ticket: str
-    mine: dict | None
-    theirs: dict | None
-    taken: bool
-
-
 class KeyChange(TypedDict):
     path: str
     keys: list[str]
@@ -56,8 +49,8 @@ class Summary(TypedDict):
     new_tickets: list[str]
     kept_mine: list[KeptMine]
     kept_both: list[KeptBoth]
-    mirrors: list[MirrorChoice]
     merges: list[KeyChange]
+    left_out: list[str]
     not_imported: list[KeyChange]
     missing_workspace_paths: list[MissingPaths]
     conflicts: list[Conflict]
@@ -161,8 +154,8 @@ class Merge:
     new_tickets: list[str] = field(default_factory=list)
     kept_mine: list[KeptMine] = field(default_factory=list)
     kept_both: list[KeptBoth] = field(default_factory=list)
-    mirrors: list[MirrorChoice] = field(default_factory=list)
     merges: list[KeyChange] = field(default_factory=list)
+    left_out: list[str] = field(default_factory=list)
     not_imported: list[KeyChange] = field(default_factory=list)
     missing_workspace_paths: list[MissingPaths] = field(default_factory=list)
     conflicts: dict[str, list[str]] = field(default_factory=dict)
@@ -213,18 +206,6 @@ class Merge:
         self.kept_both.append({"path": name, "as": beside})
         self.writes.append(Write(beside, content, is_new=True))
 
-    def choose_mirror(
-        self, ticket: TicketDirectory, *, theirs: dict, mine: dict, taken: bool
-    ) -> None:
-        self.mirrors.append(
-            {
-                "ticket": ticket.qualified,
-                "mine": mine.get("fingerprint"),
-                "theirs": theirs.get("fingerprint"),
-                "taken": taken,
-            }
-        )
-
     def leave_out(self, name: str, keys: list[str]) -> None:
         self.not_imported.append({"path": name, "keys": keys})
 
@@ -246,8 +227,8 @@ class Merge:
                 self.kept_mine, key=lambda kept: (kept["path"], kept["reason"])
             ),
             "kept_both": self.kept_both,
-            "mirrors": self.mirrors,
             "merges": self.merges,
+            "left_out": sorted(self.left_out),
             "not_imported": self.not_imported,
             "missing_workspace_paths": self.missing_workspace_paths,
             "conflicts": [
@@ -271,10 +252,13 @@ class Merge:
         return hashlib.sha256(text.encode()).hexdigest()
 
 
-ASKED_FILES = ("plan.md", "pulls.md")
+ASKED_FILES = ("plan.md",)
 RECORD = "ticket.json"
-# The `ticket.json` keys `fetch` writes with the mirror, so they follow whichever mirror is kept.
-MIRROR_KEYS = ("title", "state", "url", "fingerprint", "last_fetched_at", "coordinates")
+# The `ticket.json` keys that vouch for a mirror; a remote ticket arrives
+# without them, so the next `fetch --check` reports it never mirrored.
+REVISION_KEYS = ("fingerprint", "last_fetched_at")
+# The `ticket.json` keys `fetch` writes with the mirror: this home's own mirror wrote its values.
+MIRROR_KEYS = ("title", "state", "url", *REVISION_KEYS, "coordinates")
 
 
 def merge_file(merge: Merge, name: str) -> None:
@@ -287,7 +271,7 @@ def merge_file(merge: Merge, name: str) -> None:
 
 
 def merge_ticket_file(
-    merge: Merge, ticket: TicketDirectory, within: str, name: str, *, is_local: bool
+    merge: Merge, ticket: TicketDirectory, within: str, name: str
 ) -> None:
     mine = merge.mine(name)
     if mine is None:
@@ -296,55 +280,13 @@ def merge_ticket_file(
         return
     elif within.startswith("journal/"):
         merge.keep_mine(name, "a journal entry of the same name is already here")
-    elif within in ASKED_FILES or (is_local and within.startswith("raw/")):
+    elif within in ASKED_FILES or within.startswith("raw/"):
         merge.conflict(ticket, within, Write(name, merge.entries[name], is_new=False))
     else:
         merge.keep_both(name)
 
 
-def is_newer(theirs: dict, mine: dict) -> bool:
-    their_print, my_print = theirs.get("fingerprint"), mine.get("fingerprint")
-    if their_print == my_print:
-        return False
-    their_rev = (their_print or {}).get("rev")
-    my_rev = (my_print or {}).get("rev")
-    if isinstance(their_rev, int) and isinstance(my_rev, int):
-        return their_rev > my_rev
-    # A content hash has no order, so the later fetch is the later revision.
-    return str(theirs.get("last_fetched_at") or "") > str(
-        mine.get("last_fetched_at") or ""
-    )
-
-
-def merge_mirror(
-    merge: Merge, ticket: TicketDirectory, raw: list[str], *, theirs: dict, mine: dict
-) -> bool:
-    """Take the archive's `raw/` whole when it is newer; returns whether it was taken."""
-    if not any(merge.mine(name) is not None for name in raw):
-        for name in raw:
-            merge.add(name)
-        return True
-    differing = [name for name in raw if merge.mine(name) != merge.entries[name]]
-    if not differing:
-        return False
-    taken = is_newer(theirs, mine)
-    merge.choose_mirror(ticket, theirs=theirs, mine=mine, taken=taken)
-    for name in differing if taken else []:
-        if merge.mine(name) is None:
-            merge.add(name)
-        else:
-            merge.replace(name, merge.entries[name])
-    return taken
-
-
-def merge_record(
-    merge: Merge,
-    ticket: TicketDirectory,
-    files: dict[str, str],
-    *,
-    mirror_taken: bool,
-) -> None:
-    name = files[RECORD]
+def merge_record(merge: Merge, ticket: TicketDirectory, name: str) -> None:
     mine_bytes = merge.mine(name)
     if mine_bytes is None:
         merge.add(name)
@@ -354,8 +296,6 @@ def merge_record(
     mine = layout.parse_json_object(name, mine_bytes)
     theirs = layout.parse_json_object(name, merge.entries[name])
     merged = dict(mine)
-    if mirror_taken:
-        merged.update({key: theirs[key] for key in MIRROR_KEYS if key in theirs})
     asked = []
     for key, value in theirs.items():
         if key in MIRROR_KEYS:
@@ -374,21 +314,21 @@ def merge_record(
         )
 
 
+def without_revision(merge: Merge, name: str) -> None:
+    """A remote ticket's record as it travels: its coordinates and the developer's keys, no revision."""
+    record = layout.parse_json_object(name, merge.entries[name])
+    if any(key in record for key in REVISION_KEYS):
+        kept = {key: value for key, value in record.items() if key not in REVISION_KEYS}
+        merge.entries[name] = layout.json_bytes(kept)
+
+
 def merge_ticket(merge: Merge, ticket: TicketDirectory, files: dict[str, str]) -> None:
     """Merge a ticket this home has too; `files` maps each entry's path inside the ticket to its name."""
-    is_local = not providers.load_manifest(ticket.source)["capabilities"]["fetch"]
-    record = files.get(RECORD)
-    theirs = layout.parse_json_object(record, merge.entries[record]) if record else {}
-    mine = layout.read_json_object(ticket.dir / RECORD)
-    raw = [name for within, name in files.items() if within.startswith("raw/")]
-    mirror_taken = False
-    if raw and not is_local:
-        mirror_taken = merge_mirror(merge, ticket, raw, theirs=theirs, mine=mine)
     for within, name in files.items():
         if within == RECORD:
-            merge_record(merge, ticket, files, mirror_taken=mirror_taken)
-        elif is_local or name not in raw:
-            merge_ticket_file(merge, ticket, within, name, is_local=is_local)
+            merge_record(merge, ticket, name)
+        else:
+            merge_ticket_file(merge, ticket, within, name)
 
 
 CONFIG_NAMES = (
@@ -500,12 +440,23 @@ def build(manifest: Manifest, entries: dict[str, bytes]) -> Merge:
             merge_file(merge, name)
     in_order = sorted(tickets.items(), key=lambda item: item[0].qualified)
     for ticket, files in in_order:
+        if providers.is_remote(ticket.source):
+            # Only a remote ticket's coordinates travel: its mirror, plan and
+            # journal live upstream, and an older archive's copies are stale.
+            merge.left_out += [
+                name for within, name in files.items() if within != RECORD
+            ]
+            files = {RECORD: files[RECORD]} if RECORD in files else {}
+            if RECORD in files:
+                without_revision(merge, files[RECORD])
+        if not files:
+            continue
         if ticket.dir.is_dir():
             merge_ticket(merge, ticket, files)
         else:
             merge.add_ticket(ticket, list(files.values()))
     for ticket, files in in_order:
-        plan = files.get(ASKED_FILES[0])
+        plan = None if providers.is_remote(ticket.source) else files.get(ASKED_FILES[0])
         missing = missing_workspace_paths(entries[plan]) if plan else []
         if missing:
             merge.report_missing_paths(ticket, missing)

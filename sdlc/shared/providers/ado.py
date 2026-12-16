@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import TypedDict
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from sdlclib import journal, layout, process
+from sdlclib import journal, layout, plan, process
 from sdlclib.errors import EXIT_NOT_FOUND, SdlcError
 from sdlclib.pulls import Line
 
@@ -28,9 +28,19 @@ SIGN_IN_HINT = f"Sign in with `az login --scope {RESOURCE}/.default`, then try a
 API_VERSION = "7.1"
 BATCH_SIZE = 200  # the most work item ids one request accepts
 COMMENTS_API_VERSION = "7.1-preview.4"
+# The top-level keys of `raw/raw.json` this provider reads; a mirror lacking one is in an older layout.
+MIRROR_KEYS = ("work_item", "comments")
 
 
-def az_rest(url: str, params: list[str], api_version: str, output: Path) -> None:
+def az_rest(
+    url: str,
+    params: list[str],
+    api_version: str,
+    output: Path,
+    *,
+    method: str = "get",
+    body: Path | None = None,
+) -> None:
     executable = shutil.which("az")
     if not executable:
         raise SdlcError("the Azure CLI ('az') was not found on PATH", hint=AZ_HINT)
@@ -42,7 +52,7 @@ def az_rest(url: str, params: list[str], api_version: str, output: Path) -> None
         "--resource",
         RESOURCE,
         "--method",
-        "get",
+        method,
         "--url",
         url,
         "--output-file",
@@ -51,6 +61,8 @@ def az_rest(url: str, params: list[str], api_version: str, output: Path) -> None
         *params,
         f"api-version={api_version}",
     ]
+    if body is not None:
+        command += ["--body", f"@{body}", "--headers", "Content-Type=application/json"]
     result = process.run(command)
     if result.returncode != 0:
         detail = result.stderr.decode("utf-8", "replace").strip()
@@ -71,6 +83,54 @@ def get_json(
         output = Path(scratch) / "response.json"
         az_rest(url, params or [], api_version, output)
         return json.loads(output.read_text(encoding="utf-8"))
+
+
+def send(
+    url: str, *, method: str, params: list[str], api_version: str, payload: dict
+) -> dict:
+    """
+    The decoded answer of an `az rest` call that writes, sending `payload` as its body.
+
+    Never retried, like every call here: a write whose answer was lost may have landed.
+    """
+    with tempfile.TemporaryDirectory() as scratch:
+        body = Path(scratch) / "body.json"
+        body.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        output = Path(scratch) / "response.json"
+        az_rest(url, params, api_version, output, method=method, body=body)
+        return json.loads(output.read_text(encoding="utf-8"))
+
+
+def comments_url(coordinates: dict, ticket_id: str) -> str:
+    return (
+        f"https://dev.azure.com/{coordinates['organization']}"
+        f"/{quote(coordinates['project'], safe='')}/_apis/wit/workItems/{ticket_id}/comments"
+    )
+
+
+def post_comment(ticket_id: str, coordinates: dict, text: str) -> dict:
+    posted = send(
+        comments_url(coordinates, ticket_id),
+        method="post",
+        params=["format=markdown"],
+        api_version=COMMENTS_API_VERSION,
+        payload={"text": text},
+    )
+    return {"id": posted["id"]}
+
+
+def edit_comment(ticket_id: str, coordinates: dict, comment_id: int, text: str) -> None:
+    send(
+        f"{comments_url(coordinates, ticket_id)}/{comment_id}",
+        method="patch",
+        params=["format=markdown"],
+        api_version=COMMENTS_API_VERSION,
+        payload={"text": text},
+    )
+
+
+def comment_ids(raw: dict) -> list[int]:
+    return [comment["id"] for comment in raw["comments"]]
 
 
 RELATION_LABELS = {
@@ -306,7 +366,7 @@ REVISION_FIELDS = frozenset(
 
 
 def signature(raw: dict) -> dict:
-    """The work item's content without its journal entries or revision bookkeeping, so a post alone does not read as a change."""
+    """The work item's content without its journal entries, plan or revision bookkeeping, so sdlc's own comments do not read as a change."""
     work_item = raw["work_item"]
     return {
         "fields": {
@@ -320,7 +380,7 @@ def signature(raw: dict) -> dict:
         ),
         "comments": [
             (comment["id"], comment.get("text") or "")
-            for comment in journal.without_entries(raw["comments"], comments_of(raw))
+            for comment in plan.without_sdlc(raw["comments"], comments_of(raw))
         ],
     }
 
@@ -545,3 +605,35 @@ def pull_at(url: str) -> Line | None:
         repository=unquote(match["repository"]),
     )
     return pull_line(place, get_json(f"{pulls_url(place)}/{match['number']}"))
+
+
+PULL_LINK = re.compile(
+    r"vstfs:///Git/PullRequestId/[^/%]+%2F[^/%]+%2F(?P<number>\d+)", re.IGNORECASE
+)
+
+
+def pulls_linked(raw: dict, coordinates: dict) -> list[Line]:
+    """
+    The pull requests the work item links to natively (its `ArtifactLink` relations).
+
+    A link names the project and repository by id only, so each pull request is
+    read by its number at the organization, which names both.
+    """
+    organization = coordinates["organization"]
+    lines: list[Line] = []
+    for relation in raw["work_item"].get("relations") or []:
+        match = PULL_LINK.fullmatch(relation.get("url") or "")
+        if relation.get("rel") != "ArtifactLink" or not match:
+            continue
+        pull = get_json(
+            f"https://dev.azure.com/{quote(organization, safe='')}"
+            f"/_apis/git/pullrequests/{match['number']}"
+        )
+        repository = pull["repository"]
+        place = Place(
+            organization=organization,
+            project=repository["project"]["name"],
+            repository=repository["name"],
+        )
+        lines.append(pull_line(place, pull))
+    return lines

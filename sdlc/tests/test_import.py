@@ -5,8 +5,10 @@ from pathlib import Path
 
 import pytest
 
-TICKET = "acme/billing-app/github/1234"
-REF = "acme/billing-app/github:1234"
+TICKET = "acme/billing-app/local/retry-exports"
+REF = "acme/billing-app/local:retry-exports"
+REMOTE = "acme/billing-app/github/1234"
+REMOTE_REF = "acme/billing-app/github:1234"
 
 
 def put(home: Path, relative: str, content: str | dict) -> Path:
@@ -44,15 +46,13 @@ def source_home(tmp_path: Path) -> Path:
         home,
         f"{TICKET}/ticket.json",
         {
-            "source": "github",
-            "id": "1234",
+            "source": "local",
+            "id": "retry-exports",
             "title": "Retry exports",
             "type": "task",
-            "fingerprint": {"sha256": "aaa"},
-            "last_fetched_at": "2026-11-20T10:00:00Z",
         },
     )
-    put(home, f"{TICKET}/raw/raw.json", '{"title": "Retry exports"}')
+    put(home, f"{TICKET}/raw/ticket.md", "# Retry exports")
     put(home, f"{TICKET}/journal/2026-11-20T10-00-00Z.md", "# entry one")
     put(home, f"{TICKET}/plan.md", "# plan")
     put(home, f"{TICKET}/artifacts/probe.py", "print(1)")
@@ -118,11 +118,11 @@ def test_the_report_into_an_empty_home_lists_every_file_as_an_add_and_writes_not
     assert result.code == 0, result.err
     report = result.json
     assert report["adds"] == [
-        "acme/billing-app/github/1234/artifacts/probe.py",
-        "acme/billing-app/github/1234/journal/2026-11-20T10-00-00Z.md",
-        "acme/billing-app/github/1234/plan.md",
-        "acme/billing-app/github/1234/raw/raw.json",
-        "acme/billing-app/github/1234/ticket.json",
+        "acme/billing-app/local/retry-exports/artifacts/probe.py",
+        "acme/billing-app/local/retry-exports/journal/2026-11-20T10-00-00Z.md",
+        "acme/billing-app/local/retry-exports/plan.md",
+        "acme/billing-app/local/retry-exports/raw/ticket.md",
+        "acme/billing-app/local/retry-exports/ticket.json",
         "acme/billing-app/product.json",
         "acme/namespace.json",
         "sdlc.json",
@@ -267,16 +267,15 @@ def test_applying_after_the_home_changed_since_the_report_is_refused_and_writes_
     assert not (same_home / TICKET / "journal" / "2026-11-21T09-00-00Z.md").exists()
 
 
-@pytest.mark.parametrize("name", ["plan.md", "pulls.md"])
-def test_a_differing_plan_or_pull_request_record_is_a_conflict_of_its_ticket(
-    import_archive, export, source_home: Path, same_home: Path, name: str
+def test_a_differing_plan_is_a_conflict_of_its_ticket(
+    import_archive, export, source_home: Path, same_home: Path
 ):
-    put(source_home, f"{TICKET}/{name}", "# theirs")
-    put(same_home, f"{TICKET}/{name}", "# mine")
+    put(source_home, f"{TICKET}/plan.md", "# theirs")
+    put(same_home, f"{TICKET}/plan.md", "# mine")
 
     report = import_archive(export()).json
 
-    assert report["conflicts"] == [{"ticket": REF, "files": [name]}]
+    assert report["conflicts"] == [{"ticket": REF, "files": ["plan.md"]}]
 
 
 @pytest.mark.parametrize(
@@ -297,7 +296,10 @@ def test_a_conflict_is_resolved_by_the_choice_made_for_its_ticket(
     ("choices", "named"),
     [
         ([], REF),
-        (["--take-theirs", "acme/billing-app/github:99"], "acme/billing-app/github:99"),
+        (
+            ["--take-theirs", "acme/billing-app/local:other"],
+            "acme/billing-app/local:other",
+        ),
         (["--take-theirs", REF, "--keep-mine", REF], REF),
     ],
 )
@@ -355,99 +357,85 @@ def test_importing_the_same_archive_twice_changes_nothing_the_second_time(
     assert files_of(same_home) == before
 
 
-ADO = "acme/billing-app/ado/77"
-ADO_REF = "acme/billing-app/ado:77"
-
-
-def ado_ticket(home: Path, rev: int, title: str) -> None:
+def remote_ticket(home: Path, **record) -> None:
     put(
         home,
-        f"{ADO}/ticket.json",
+        f"{REMOTE}/ticket.json",
         {
-            "source": "ado",
-            "id": "77",
-            "title": title,
-            "type": "bug",
-            "fingerprint": {"rev": rev},
-            "last_fetched_at": f"2026-11-{10 + rev:02d}T00:00:00Z",
-        },
-    )
-    put(home, f"{ADO}/raw/raw.json", json.dumps({"rev": rev, "title": title}))
-
-
-def test_a_mirror_with_a_newer_revision_replaces_this_homes_and_its_record_follows(
-    apply, import_archive, export, source_home: Path, same_home: Path
-):
-    ado_ticket(source_home, 5, "Fix export")
-    put(source_home, f"{ADO}/raw/screenshot.png", "png")
-    ado_ticket(same_home, 3, "Fix exports")
-    archive = export()
-
-    report = import_archive(archive).json
-    apply(archive)
-
-    assert report["mirrors"] == [
-        {"ticket": ADO_REF, "mine": {"rev": 3}, "theirs": {"rev": 5}, "taken": True}
-    ]
-    assert report["conflicts"] == []
-    assert json.loads(read(same_home, f"{ADO}/raw/raw.json"))["rev"] == 5
-    assert read(same_home, f"{ADO}/raw/screenshot.png") == "png"
-    record = json.loads(read(same_home, f"{ADO}/ticket.json"))
-    assert record["fingerprint"] == {"rev": 5}
-    assert record["title"] == "Fix export"
-    assert record["last_fetched_at"] == "2026-11-15T00:00:00Z"
-
-
-def test_a_mirror_with_an_older_revision_leaves_this_homes_untouched(
-    apply, import_archive, export, source_home: Path, same_home: Path
-):
-    ado_ticket(source_home, 2, "Fix export")
-    put(source_home, f"{ADO}/raw/screenshot.png", "png")
-    ado_ticket(same_home, 3, "Fix exports")
-    before = files_of(same_home)
-    archive = export()
-
-    report = import_archive(archive).json
-    apply(archive)
-
-    assert report["mirrors"] == [
-        {"ticket": ADO_REF, "mine": {"rev": 3}, "theirs": {"rev": 2}, "taken": False}
-    ]
-    assert report["conflicts"] == []
-    assert files_of(same_home) == before
-
-
-def test_a_mirror_without_a_revision_number_is_newer_when_it_was_fetched_later(
-    apply, import_archive, export, source_home: Path, same_home: Path
-):
-    record = json.loads(read(source_home, f"{TICKET}/ticket.json"))
-    put(
-        source_home,
-        f"{TICKET}/ticket.json",
-        {
+            "source": "github",
+            "id": "1234",
+            "title": "Cache the ledger",
+            "type": "task",
+            "coordinates": {"owner": "acme", "repository": "billing-app"},
+            "fingerprint": {"sha256": "aaa"},
+            "last_fetched_at": "2026-11-20T10:00:00Z",
             **record,
-            "fingerprint": {"sha256": "bbb"},
-            "last_fetched_at": "2026-11-22T00:00:00Z",
         },
     )
-    put(source_home, f"{TICKET}/raw/raw.json", '{"title": "newer"}')
-    archive = export()
+
+
+def test_a_remote_ticket_arrives_as_its_record_without_a_revision_so_it_is_fetched_anew(
+    run_cli, apply, export, source_home: Path, sdlc_home: Path
+):
+    remote_ticket(source_home)
+    put(source_home, f"{REMOTE}/raw/raw.json", "{}")
+    put(source_home, f"{REMOTE}/plan.md", "# plan")
+
+    apply(export())
+
+    assert sorted(p.name for p in (sdlc_home / REMOTE).iterdir()) == ["ticket.json"]
+    record = record_of(sdlc_home, REMOTE)
+    assert "fingerprint" not in record and "last_fetched_at" not in record
+    assert record["coordinates"] == {"owner": "acme", "repository": "billing-app"}
+    assert run_cli("fetch", REMOTE_REF, "--check").json["status"] == "never_mirrored"
+
+
+def test_a_remote_tickets_files_in_an_older_archive_are_left_out_and_named(
+    apply, import_archive, tmp_path: Path, sdlc_home: Path
+):
+    archive = make_zip(
+        tmp_path / "old.zip",
+        {
+            "manifest.json": {**MANIFEST, "tickets": [REMOTE_REF]},
+            f"{REMOTE}/ticket.json": {"source": "github", "id": "1234"},
+            f"{REMOTE}/plan.md": "# plan",
+            f"{REMOTE}/raw/raw.json": "{}",
+        },
+    )
 
     report = import_archive(archive).json
     apply(archive)
 
-    assert report["mirrors"] == [
+    assert report["left_out"] == [f"{REMOTE}/plan.md", f"{REMOTE}/raw/raw.json"]
+    assert sorted(p.name for p in (sdlc_home / REMOTE).iterdir()) == ["ticket.json"]
+
+
+def test_a_remote_ticket_both_homes_hold_merges_only_its_record(
+    apply, import_archive, tmp_path: Path, same_home: Path
+):
+    remote_ticket(same_home, fingerprint={"sha256": "mine"})
+    put(same_home, f"{REMOTE}/plan.md", "# mine")
+    archive = make_zip(
+        tmp_path / "old.zip",
         {
-            "ticket": REF,
-            "mine": {"sha256": "aaa"},
-            "theirs": {"sha256": "bbb"},
-            "taken": True,
-        }
-    ]
-    assert read(same_home, f"{TICKET}/raw/raw.json") == '{"title": "newer"}'
-    assert json.loads(read(same_home, f"{TICKET}/ticket.json"))["fingerprint"] == {
-        "sha256": "bbb"
-    }
+            "manifest.json": {**MANIFEST, "tickets": [REMOTE_REF]},
+            f"{REMOTE}/ticket.json": {
+                "source": "github",
+                "id": "1234",
+                "fingerprint": {"sha256": "theirs"},
+                "estimate": 3,
+            },
+            f"{REMOTE}/plan.md": "# theirs",
+        },
+    )
+
+    report = import_archive(archive).json
+    apply(archive)
+
+    assert report["conflicts"] == []
+    assert report["merges"] == [{"path": f"{REMOTE}/ticket.json", "keys": ["estimate"]}]
+    assert record_of(same_home, REMOTE)["fingerprint"] == {"sha256": "mine"}
+    assert read(same_home, f"{REMOTE}/plan.md") == "# mine"
 
 
 def record_of(home: Path, ticket: str = TICKET) -> dict:
@@ -509,7 +497,6 @@ def test_a_differing_ticket_file_of_a_local_ticket_is_a_conflict_of_its_ticket(
     assert report["conflicts"] == [
         {"ticket": "acme/billing-app/local:retry-exports", "files": ["raw/ticket.md"]}
     ]
-    assert report["mirrors"] == []
     assert read(same_home, f"{local}/raw/ticket.md") == "# theirs"
 
 
@@ -659,9 +646,9 @@ def test_the_report_lists_the_workspace_paths_of_a_plan_missing_on_this_machine(
 def test_nothing_in_this_home_is_deleted(
     apply, export, source_home: Path, same_home: Path
 ):
-    ado_ticket(source_home, 5, "Fix export")
-    ado_ticket(same_home, 3, "Fix export")
-    put(same_home, f"{ADO}/raw/old-attachment.png", "old")
+    remote_ticket(source_home, fingerprint={"sha256": "theirs"})
+    remote_ticket(same_home)
+    put(same_home, f"{REMOTE}/raw/old-attachment.png", "old")
     put(same_home, "personal/default/local/learn-rust/ticket.json", "{}")
     put(same_home, f"{TICKET}/artifacts/mine-only.md", "mine")
     before = set(files_of(same_home))
@@ -669,7 +656,6 @@ def test_nothing_in_this_home_is_deleted(
     apply(export())
 
     assert before <= set(files_of(same_home))
-    assert json.loads(read(same_home, f"{ADO}/raw/raw.json"))["rev"] == 5
 
 
 @pytest.mark.parametrize(

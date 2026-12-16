@@ -13,13 +13,14 @@ The scope is what `archive export` is given, and decides what the zip holds:
 | `{namespace}/{product}` | `product`   | `sdlc.json`, the namespace's `namespace.json` and the product directory                 |
 | a ticket reference      | `ticket`    | `sdlc.json`, the `namespace.json` and `product.json` above it, and the ticket directory |
 
-- **A directory travels whole**: every file under it, as it sits in the home. A config file above the scope travels so the scope's effective config travels with it; one that does not exist is left out.
+- **A directory travels whole**: every file under it, as it sits in the home, except a remote ticket's. A config file above the scope travels so the scope's effective config travels with it; one that does not exist is left out.
+- **A remote ticket travels as its `ticket.json` alone.** Its mirror, plan and journal live upstream, so the importing home fetches them anew; its artifacts are a session cache and stay behind ([ADR 0021](../docs/adr/0021-a-remote-ticket-lives-upstream.md)). A local ticket travels whole.
 - **A bare name is a namespace when one exists**, else a ticket reference. A name that is both is ambiguous (exit 3): name the ticket as `source:id` or by its qualified reference.
 - A ticket reference resolves as `resolve` resolves an existing ticket, nearest the `--context` first. One on disk nowhere is an error: export never files a ticket.
 
 ## Zip
 
-- **Entries are paths relative to the SDLC home, with `/`**: `sdlc.json`, `acme/namespace.json`, `acme/billing-app/github/1234/plan.md`. Files only; an empty directory does not travel.
+- **Entries are paths relative to the SDLC home, with `/`**: `sdlc.json`, `acme/namespace.json`, `acme/billing-app/local/retry-exports/plan.md`. Files only; an empty directory does not travel.
 - **`manifest.json` at the root**, beside `sdlc.json`. No namespace can take the name: a namespace name has no `.`.
 - **Named `sdlc-{scope}-{YYYY-MM-DD}T{HH-MM-SS}Z.zip`**, the scope being `home` or its reference slugged (`acme-billing-app-github-1234`), the time the UTC time of export. Written in the invocation directory, or where `--out` says: a file, or an existing directory to write the named zip in.
 - **Never overwrites a file, and never lands inside the SDLC home**, where the next export would carry it.
@@ -63,9 +64,9 @@ Nothing in the home is deleted. A file identical on both sides is left alone.
 | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A file or ticket the home lacks                      | Added.                                                                                                                                                                                              |
 | A journal entry                                      | A union by file name. An entry of the same name keeps the home's copy.                                                                                                                              |
-| A remote ticket's mirror (`raw/`)                    | Taken whole when the archive's revision is newer: a higher `rev`, else, for a hash, a later `last_fetched_at`. Otherwise the home's mirror stays untouched.                                         |
-| `ticket.json`                                        | The mirror's keys (`title`, `state`, `url`, `fingerprint`, `last_fetched_at`, `coordinates`) follow the mirror kept. A key only the archive has is added. A key both set differently is a conflict. |
-| `plan.md`, `pulls.md`, a local ticket's `raw/` files | A conflict.                                                                                                                                                                                         |
+| A remote ticket                                      | Only its `ticket.json` is read, without `fingerprint` and `last_fetched_at`, so a ticket new to the home is fetched anew on its next `sync`. Any other file of it, as an older archive may hold, is left out and named. |
+| `ticket.json`                                        | The keys `fetch` writes (`title`, `state`, `url`, `fingerprint`, `last_fetched_at`, `coordinates`) stay the home's. A key only the archive has is added. A key both set differently is a conflict. |
+| A local ticket's `plan.md` or `raw/` files           | A conflict.                                                                                                                                                                                         |
 | A conflict                                           | Asked once per ticket: `--take-theirs` writes the archive's side of every conflicting file, `--keep-mine` keeps the home's.                                                                         |
 | Any other file, such as an artifact                  | Both kept: the archive's copy is written beside the home's as `{stem}.imported-{created_at}{suffix}`, the time with `-` for `:`.                                                                    |
 | A config file                                        | Merged key by key, the home's value winning where both set one: bindings (`sources`) and defaults add what is missing; `protected_branches` and `sensitive` are a union.                            |
@@ -79,8 +80,8 @@ Nothing in the home is deleted. A file identical on both sides is left alone.
 | `new_tickets`             | the qualified reference of every ticket the home lacks                                                 |
 | `kept_mine`               | `path` and `reason` of each difference the home's side wins without asking                             |
 | `kept_both`               | `path` of each differing file and `as`, the name the archive's copy is written under                   |
-| `mirrors`                 | each remote ticket whose mirrors differ: `ticket`, `mine` and `theirs` (the fingerprints), and `taken` |
 | `merges`                  | `path` and `keys` of each `ticket.json` and config file merged without asking                          |
+| `left_out`                | the files of a remote ticket the archive holds besides its `ticket.json`, relative to the home         |
 | `not_imported`            | `path` and `keys` of each config file whose `scan_roots` or `worktree_root` stay behind                |
 | `missing_workspace_paths` | each ticket whose archived plan names workspace paths that do not exist here: `ticket` and `paths`     |
 | `conflicts`               | each ticket to ask about: `ticket` and `files`, relative to the ticket directory                       |

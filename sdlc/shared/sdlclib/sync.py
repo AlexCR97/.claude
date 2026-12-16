@@ -1,26 +1,27 @@
 """
-`sync`: bring a ticket's mirror and its pull request record up to date, in one
-call every skill makes at its start.
+`sync`: bring a ticket's mirror up to date and read the status of the pull
+requests that deliver it, in one call every skill makes at its start.
 
 The mirror is refreshed only when `fetch --check` finds something besides this
 machine's own journal posts, so the call is cheap on an unchanged ticket.
 Every pull request is read before anything is written, and a failure leaves
-the mirror and `pulls.md` as they were, with the record saying the refresh failed.
+the mirror as it was.
 """
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
 from types import ModuleType
 from typing import TypedDict
 
 from . import config as configuration
-from . import fetch, guard, layout, providers, pulls, resolve
+from . import fetch, guard, layout, providers, publish, pulls, resolve
 from .errors import SdlcError
 
 # `journal_only` is left out: it is this machine's own posts, already in `journal/`.
-STALE = frozenset({"journal_unmirrored", "changed", "never_mirrored", "stale_mirror"})
+STALE = frozenset(
+    {"journal_unmirrored", "plan_changed", "changed", "never_mirrored", "stale_mirror"}
+)
 
 
 class Upstream(TypedDict):
@@ -56,7 +57,7 @@ def hosts() -> list[ModuleType]:
     loaded = [
         providers.load_fetcher(source)
         for source in providers.list_sources()
-        if providers.load_manifest(source)["capabilities"]["fetch"]
+        if providers.is_remote(source)
     ]
     return [module for module in loaded if hasattr(module, "pulls_headed_by")]
 
@@ -92,8 +93,6 @@ def locate(
     directory: Path, branch: str, product: layout.Product
 ) -> Located | NotLocated:
     """Where the worktree's pull requests live, or why no host is asked about them."""
-    if not directory.is_dir():
-        return NotLocated("the directory is not on this machine")
     if guard.git(directory, "rev-parse", "--git-dir")[0] != 0:
         return NotLocated("the directory is not in a git repository")
     if guard.protected_branches(str(directory), branch, product.ref)["protected"]:
@@ -108,14 +107,58 @@ def locate(
     return NotLocated("its origin is not on GitHub or Azure Repos")
 
 
+def ticket_worktree(
+    repository: str, branch: str, worktree_root: str | None
+) -> Path | None:
+    """The ticket worktree `guard.md` names for `branch` under `worktree_root`, when it exists."""
+    if not worktree_root:
+        return None
+    candidate = Path(worktree_root) / repository / branch.replace("/", "-")
+    return candidate if (candidate / ".git").exists() else None
+
+
+def clone_of(repository: str, roots: list[str]) -> Path | None:
+    """A git repository named `repository` that is a scan root or directly under one."""
+    for root in map(Path, roots):
+        candidates = [root, *(sorted(root.iterdir()) if root.is_dir() else [])]
+        for candidate in candidates:
+            if (
+                candidate.name.casefold() == repository.casefold()
+                and (candidate / ".git").exists()
+            ):
+                return candidate
+    return None
+
+
 def found_in_workspace(
     ticket: layout.TicketDirectory,
 ) -> tuple[list[pulls.Line], list[Skipped]]:
     """The pull requests whose head is a branch the plan's Workspace lists."""
     found: list[pulls.Line] = []
     skipped: list[Skipped] = []
-    for directory, branch in pulls.workspace_branches(ticket.dir / "plan.md"):
-        located = locate(directory, branch, ticket.product)
+    product = ticket.product
+    effective = configuration.load().effective(product.namespace, product.name)
+    roots = effective.get("scan_roots") or []
+    worktree_root = effective.get("worktree_root")
+    for row in pulls.workspace_branches(ticket.dir / "plan.md"):
+        branch = row["branch"]
+        listed = Path(row["path"]) if row["path"] else None
+        directory = (
+            listed
+            if listed and listed.is_dir()
+            else ticket_worktree(row["repository"], branch, worktree_root)
+            or clone_of(row["repository"], roots)
+        )
+        if directory is None:
+            skipped.append(
+                {
+                    "path": row["path"] or row["repository"],
+                    "branch": branch,
+                    "reason": f"no clone of {row['repository']} under this machine's scan roots or worktree root",
+                }
+            )
+            continue
+        located = locate(directory, branch, product)
         if isinstance(located, NotLocated):
             skipped.append(
                 {"path": str(directory), "branch": branch, "reason": located.reason}
@@ -125,20 +168,35 @@ def found_in_workspace(
     return found, skipped
 
 
+# What a URL in the plan that no host recognises reports: someone wrote it there by hand.
+UNKNOWN_HOST = "not on GitHub or Azure Repos"
+
+
+def linked_to(found: resolve.Found, latest: dict | None) -> list[pulls.Line]:
+    """The pull requests the ticket links to natively upstream, read from `latest`."""
+    if latest is None:
+        return []
+    fetcher = providers.load_fetcher(found.ticket.source)
+    return fetcher.pulls_linked(
+        latest, fetch.upstream_coordinates(configuration.load(), found)
+    )
+
+
 def refresh_pulls(
-    ticket: layout.TicketDirectory, named: list[str]
-) -> tuple[list[pulls.Line], list[pulls.Line], list[Skipped]]:
-    """The record's lines before and after, every status read anew; nothing is written."""
-    before = pulls.read(ticket.dir / "pulls.md")
-    found, skipped = found_in_workspace(ticket)
-    by_url = {line["url"]: line for line in found}
+    found: resolve.Found, latest: dict | None, named: list[str]
+) -> tuple[list[str], list[pulls.Line], list[Skipped]]:
+    """The URLs the plan lists, and every pull request's line, each status read anew; nothing is written."""
+    ticket = found.ticket
+    before = pulls.listed(ticket.dir / "plan.md")
+    found_lines, skipped = found_in_workspace(ticket)
+    found_lines += linked_to(found, latest)
+    by_url = {line["url"]: line for line in found_lines}
     after: list[pulls.Line] = []
-    for url in dict.fromkeys([line["url"] for line in before] + named + list(by_url)):
+    for url in dict.fromkeys(before + named + list(by_url)):
         line = by_url.get(url) or next(
             (read for host in hosts() if (read := host.pull_at(url))), None
         )
-        # A line whose URL no host recognises was written by hand: it stays as it is.
-        after.append(line or next(old for old in before if old["url"] == url))
+        after.append(line or pulls.Line(label=url, url=url, status=UNKNOWN_HOST))
     return before, after, skipped
 
 
@@ -176,6 +234,43 @@ def refresh_mirror(
     return upstream
 
 
+def list_in_plan(
+    found: resolve.Found,
+    urls: list[str],
+    *,
+    reference_text: str,
+    coordinate_arguments: list[str],
+    context_text: str | None,
+    cwd: Path,
+) -> bool:
+    """
+    Add `urls` to the plan's `## Pull requests` section; whether there was a plan to add them to.
+
+    A published plan lives upstream, so it is edited there and fetched back. A
+    plan not yet published (a local ticket's, or a remote one's before the
+    migration) is edited in place.
+    """
+    ticket = found.ticket
+    path = ticket.dir / "plan.md"
+    if not path.is_file():
+        return False
+    text = pulls.with_urls(path.read_text(encoding="utf-8"), urls)
+    mirror = ticket.dir / "raw" / "raw.json"
+    if (
+        mirror.is_file()
+        and fetch.plan_text(
+            providers.load_fetcher(ticket.source), fetch.read_mirror(mirror)
+        )
+        is not None
+    ):
+        coordinates = fetch.upstream_coordinates(configuration.load(), found)
+        publish.write_plan(found, coordinates, text)
+        fetch.fetch(reference_text, coordinate_arguments, context_text, cwd)
+    else:
+        layout.replace_file(path, text.encode("utf-8"))
+    return True
+
+
 def sync(
     reference_text: str,
     *,
@@ -185,21 +280,21 @@ def sync(
     cwd: Path,
 ) -> SyncReport:
     """
-    Refreshes the ticket's mirror and its pull request record, adding
-    `pull_urls` to the record; see the module docstring for what a failure keeps.
+    Refreshes the ticket's mirror and reads its pull requests' statuses,
+    `pull_urls` among them; see the module docstring for what a failure keeps.
     """
     require_pull_urls(pull_urls)
-    ticket = resolve.locate_existing(
-        configuration.load(),
+    config = configuration.load()
+    found = resolve.locate_existing(
+        config,
         resolve.parse_reference(reference_text),
         coordinate_arguments,
         layout.parse_context(context_text),
         cwd,
-    ).ticket
-    record = ticket.dir / "pulls.md"
+    )
     try:
-        checked = fetch.check(reference_text, coordinate_arguments, context_text, cwd)
-        before, after, skipped = refresh_pulls(ticket, pull_urls)
+        checked, latest = fetch.assess(config, found)
+        before, after, skipped = refresh_pulls(found, latest, pull_urls)
         upstream = refresh_mirror(
             checked,
             reference_text,
@@ -207,16 +302,20 @@ def sync(
             context_text=context_text,
             cwd=cwd,
         )
-    except SdlcError as error:
-        pulls.mark_failed(record, error.message)
-        raise
     except (OSError, UnicodeError) as error:
         # A mirror write that fails partway must report like any other failed sync.
-        message = f"could not write the mirror: {error}"
-        pulls.mark_failed(record, message)
-        raise SdlcError(message) from error
-    pulls.write(record, after, datetime.now(UTC))
-    pulls_changed = before != after
+        raise SdlcError(f"could not write the mirror: {error}") from error
+    added = [line["url"] for line in after if line["url"] not in before]
+    pulls_changed = False
+    if added:
+        pulls_changed = list_in_plan(
+            found,
+            added,
+            reference_text=reference_text,
+            coordinate_arguments=coordinate_arguments,
+            context_text=context_text,
+            cwd=cwd,
+        )
     return {
         "ref": checked["ref"],
         "ticket_dir": checked["ticket_dir"],

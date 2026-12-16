@@ -198,25 +198,26 @@ def test_a_refresh_that_fails_while_writing_the_mirror_leaves_it_whole(
     assert result.code != 0
     assert "Traceback" not in result.err
     assert raw_of(sdlc_home, ADO) == mirror
-    assert "Refresh failed" in (sdlc_home / ADO / "pulls.md").read_text(
-        encoding="utf-8"
-    )
+    assert not (sdlc_home / ADO / "pulls.md").exists()
 
 
 BRANCH = "feat/1234-cache-ledger"
 PULL = "https://github.com/acme/billing-app/pull/12"
 
 
-def write_plan(ticket_dir: Path, *worktrees: tuple[str, str, Path]) -> None:
+def write_plan(
+    ticket_dir: Path, *worktrees: tuple[str, str, Path], pulls: tuple[str, ...] = ()
+) -> None:
     rows = "\n".join(
         f"| {repository} | {branch} | linked | `{path}` |"
         for repository, branch, path in worktrees
     )
+    listed = "".join(f"- {url}\n" for url in pulls) or "None yet.\n"
     (ticket_dir / "plan.md").write_text(
         "# Implementation Plan - [github:1234: Cache](https://example.test)\n\n"
         "## Workspace\n\n### Worktrees\n\n"
         "| Repository | Branch | Kind | Path |\n| --- | --- | --- | --- |\n"
-        f"{rows}\n\n## Phase 1: Build\n",
+        f"{rows}\n\n## Pull requests\n\n{listed}\n## Phase 1: Build\n",
         encoding="utf-8",
     )
 
@@ -273,13 +274,7 @@ def test_pull_requests_headed_by_a_workspace_branch_are_recorded_with_their_stat
             "status": "open, checks passing, approved",
         }
     ]
-    assert result.json["changed"] is True
-    record = (github_ticket / "pulls.md").read_text(encoding="utf-8")
-    assert re.fullmatch(
-        r"# Pull requests\n\nStatus as of \d{4}-\d\d-\d\d \d\d:\d\d UTC\.\n\n"
-        rf"- \[acme/billing-app#12\]\({re.escape(PULL)}\) - open, checks passing, approved\n",
-        record,
-    ), record
+    assert not (github_ticket / "pulls.md").exists()
 
 
 @pytest.mark.parametrize(
@@ -336,20 +331,15 @@ def test_a_protected_branch_in_the_workspace_is_not_asked_about(
     assert result.json["pulls"]["lines"] == []
     assert result.json["pulls"]["skipped"][0]["branch"] == "main"
     assert not any(call[:2] == ["pr", "list"] for call in gh_stub.calls)
-    record = (github_ticket / "pulls.md").read_text(encoding="utf-8")
-    assert "No pull requests deliver this ticket yet." in record
 
 
-def test_a_recorded_pull_request_and_one_named_are_refreshed_beside_those_found(
+def test_a_pull_request_in_the_plan_and_one_named_are_read_live_beside_those_found(
     run_cli, github_ticket, on_github, gh_stub
 ):
-    write_plan(github_ticket, ("billing-app", BRANCH, on_github.path))
     recorded = "https://github.com/acme/ledger/pull/3"
     named = "https://github.com/acme/ledger/pull/4"
-    (github_ticket / "pulls.md").write_text(
-        "# Pull requests\n\nStatus as of 2026-11-20 09:00 UTC.\n\n"
-        f"- [acme/ledger#3]({recorded}) - draft\n",
-        encoding="utf-8",
+    write_plan(
+        github_ticket, ("billing-app", BRANCH, on_github.path), pulls=(recorded,)
     )
     gh_stub.respond(f"pr list acme/billing-app {BRANCH}", [pull()])
     gh_stub.respond(f"pr view {recorded}", pull(3, url=recorded, state="MERGED"))
@@ -366,30 +356,10 @@ def test_a_recorded_pull_request_and_one_named_are_refreshed_beside_those_found(
     assert result.json["pulls"]["changed"] is True
 
 
-def test_an_unchanged_record_is_not_reported_as_a_change(
-    run_cli, github_ticket, on_github, gh_stub
-):
-    write_plan(github_ticket, ("billing-app", BRANCH, on_github.path))
-    gh_stub.respond(f"pr list acme/billing-app {BRANCH}", [pull()])
-    assert run_cli("sync", "github:1234").json["changed"] is True
-
-    result = run_cli("sync", "github:1234")
-
-    assert result.json["pulls"]["changed"] is False
-    assert result.json["changed"] is False
-
-
-RECORD = (
-    "# Pull requests\n\nStatus as of 2026-11-20 09:00 UTC.\n\n"
-    f"- [acme/billing-app#12]({PULL}) - draft\n"
-)
-
-
-def test_a_failure_exits_with_its_error_and_leaves_the_mirror_and_the_record_as_they_were(
+def test_a_failure_exits_with_its_error_and_leaves_the_mirror_as_it_was(
     run_cli, github_ticket, on_github, gh_stub, stub_issue, sdlc_home
 ):
     write_plan(github_ticket, ("billing-app", BRANCH, on_github.path))
-    (github_ticket / "pulls.md").write_text(RECORD, encoding="utf-8")
     mirror = raw_of(sdlc_home, GITHUB)
     stub_issue(issue={"title": "Cache every ledger lookup"})
     gh_stub.fail(
@@ -401,39 +371,9 @@ def test_a_failure_exits_with_its_error_and_leaves_the_mirror_and_the_record_as_
     assert result.code == 1
     assert "error connecting to api.github.com" in result.err
     assert raw_of(sdlc_home, GITHUB) == mirror
-    record = (github_ticket / "pulls.md").read_text(encoding="utf-8")
-    assert record.startswith(RECORD)
-    assert re.search(
-        r"^Refresh failed: .*error connecting to api\.github\.com.*\.$",
-        record,
-        re.MULTILINE,
-    )
 
 
-def test_a_signed_out_check_marks_the_record_failed_and_a_later_sync_clears_it(
-    run_cli, github_ticket, gh_stub, stub_issue
-):
-    (github_ticket / "pulls.md").write_text(RECORD, encoding="utf-8")
-    gh_stub.fail("auth status", "You are not logged into any GitHub hosts.")
-
-    failed = run_cli("sync", "github:1234")
-
-    assert failed.code == 1
-    assert "not signed in" in failed.err
-    record = (github_ticket / "pulls.md").read_text(encoding="utf-8")
-    assert record.count("Refresh failed:") == 1
-    assert "draft" in record
-
-    gh_stub.routes.pop("auth status")
-    gh_stub.save()
-    gh_stub.respond(f"pr view {PULL}", pull(isDraft=False))
-    assert run_cli("sync", "github:1234").code == 0
-    record = (github_ticket / "pulls.md").read_text(encoding="utf-8")
-    assert "Refresh failed" not in record
-    assert f"({PULL}) - open" in record
-
-
-def test_a_failure_with_no_record_yet_writes_none(run_cli, github_ticket, gh_stub):
+def test_a_failure_writes_no_record(run_cli, github_ticket, gh_stub):
     gh_stub.fail("auth status", "You are not logged into any GitHub hosts.")
 
     result = run_cli("sync", "github:1234")
@@ -551,3 +491,217 @@ def test_a_local_ticket_has_nothing_upstream_and_still_records_its_pull_requests
         "journal": [],
     }
     assert [line["url"] for line in result.json["pulls"]["lines"]] == [PULL]
+
+
+def test_a_plan_edited_elsewhere_refreshes_plan_md_and_names_no_field(
+    run_cli, bound, stub_issue, sdlc_home
+):
+    plan = lambda text: {
+        "id": 901,
+        "body": f"sdlc-plan\n\n{text}",
+        "user": {"login": "pablo"},
+    }
+    stub_issue(comments=[plan("# Plan\n\nold\n")])
+    run_cli("fetch", "github:1234")
+    stub_issue(comments=[plan("# Plan\n\nnew\n")])
+
+    result = run_cli("sync", "github:1234")
+
+    assert result.code == 0, result.err
+    assert result.json["upstream"]["status"] == "plan_changed"
+    assert result.json["upstream"]["refreshed"] is True
+    assert result.json["upstream"]["fields"] == []
+    assert (sdlc_home / GITHUB / "plan.md").read_text(
+        encoding="utf-8"
+    ) == "# Plan\n\nnew\n"
+
+
+PROJECT_ID = "7c1a0f6e-0000-4000-8000-000000000001"
+REPOSITORY_ID = "9d2b1e7f-0000-4000-8000-000000000002"
+
+
+def test_a_pull_request_linked_to_a_work_item_is_found_from_the_link(
+    run_cli, bound, stub_work_item, az_stub
+):
+    stub_work_item(
+        relations=[
+            {
+                "rel": "ArtifactLink",
+                "url": f"vstfs:///Git/PullRequestId/{PROJECT_ID}%2F{REPOSITORY_ID}%2F31",
+                "attributes": {"name": "Pull Request"},
+            }
+        ]
+    )
+    assert run_cli("fetch", "ado:1234").code == 0
+    probe(az_stub, 7)
+    az_stub.respond(
+        "https://dev.azure.com/acme/_apis/git/pullrequests/31",
+        azure_pull(status="active", reviewers=[{"vote": 10}]),
+    )
+
+    result = run_cli("sync", "ado:1234")
+
+    assert result.code == 0, result.err
+    assert result.json["pulls"]["lines"] == [
+        {
+            "label": "billing-app/ledger!31",
+            "url": "https://dev.azure.com/acme/billing-app/_git/ledger/pullrequest/31",
+            "status": "open, approved",
+        }
+    ]
+
+
+def test_a_pull_request_that_closes_a_github_issue_is_found_from_the_link(
+    run_cli, bound, stub_issue, gh_stub
+):
+    closing = "https://github.com/acme/ledger/pull/5"
+    stub_issue(closed_by=[closing])
+    assert run_cli("fetch", "github:1234").code == 0
+    gh_stub.respond(f"pr view {closing}", pull(5, url=closing))
+
+    result = run_cli("sync", "github:1234")
+
+    assert result.code == 0, result.err
+    assert result.json["pulls"]["lines"] == [
+        {"label": "acme/ledger#5", "url": closing, "status": "open"}
+    ]
+    assert not any("timeline" in " ".join(call) for call in gh_stub.calls)
+
+
+def plan_pulls(ticket_dir: Path) -> list[str]:
+    text = (ticket_dir / "plan.md").read_text(encoding="utf-8")
+    section = text.split("## Pull requests", 1)[1].split("\n## ", 1)[0]
+    return re.findall(r"^- (\S+)$", section, re.MULTILINE)
+
+
+def test_a_pull_request_found_is_added_to_a_local_tickets_plan_once(
+    run_cli, bound, make_ticket, write_config, on_github, gh_stub
+):
+    directory = make_ticket("acme", "billing-app", "local", "cache-ledger")
+    write_config(
+        "acme/billing-app/local/cache-ledger/ticket.json",
+        {"source": "local", "id": "cache-ledger"},
+    )
+    write_plan(directory, ("billing-app", BRANCH, on_github.path))
+    gh_stub.respond(f"pr list acme/billing-app {BRANCH}", [pull()])
+
+    first = run_cli("sync", "local:cache-ledger")
+    second = run_cli("sync", "local:cache-ledger")
+
+    assert first.code == 0, first.err
+    assert first.json["pulls"]["changed"] is True
+    assert plan_pulls(directory) == [PULL]
+    assert "None yet." not in (directory / "plan.md").read_text(encoding="utf-8")
+    assert second.json["pulls"]["changed"] is False
+    assert second.json["changed"] is False
+
+
+def test_a_pull_request_found_for_a_ticket_with_a_plan_comment_is_published_into_it(
+    run_cli, bound, stub_issue, gh_stub, sdlc_home
+):
+    closing = "https://github.com/acme/ledger/pull/5"
+    plan = "# Plan\n\n## Pull requests\n\nNone yet.\n\n## Phase 1: Build\n"
+    base = "repos/acme/billing-app/issues/1234"
+    stub_issue(
+        closed_by=[closing],
+        comments=[
+            {
+                "id": 901,
+                "node_id": "IC_901",
+                "body": f"sdlc-plan\n\n{plan}",
+                "user": {"login": "pablo"},
+            }
+        ],
+    )
+    assert run_cli("fetch", "github:1234").code == 0
+    gh_stub.respond(f"pr view {closing}", pull(5, url=closing))
+    published = plan.replace("None yet.\n", f"- {closing}\n")
+    gh_stub.respond_writing(
+        "PATCH repos/acme/billing-app/issues/comments/901",
+        f"{base}/comments",
+        {
+            "id": 901,
+            "node_id": "IC_901",
+            "body": f"sdlc-plan\n\n{published}",
+            "user": {"login": "pablo"},
+        },
+    )
+
+    result = run_cli("sync", "github:1234")
+
+    assert result.code == 0, result.err
+    assert [call["input"] for call in gh_stub.inputs] == [
+        {"body": f"sdlc-plan\n\n{published}"}
+    ]
+    assert (sdlc_home / GITHUB / "plan.md").read_text(encoding="utf-8") == published
+
+
+def test_a_pull_request_found_for_a_ticket_with_an_unpublished_plan_is_added_locally(
+    run_cli, bound, stub_issue, gh_stub, sdlc_home
+):
+    closing = "https://github.com/acme/ledger/pull/5"
+    stub_issue(closed_by=[closing])
+    assert run_cli("fetch", "github:1234").code == 0
+    (sdlc_home / GITHUB / "plan.md").write_text(
+        "# Plan\n\n## Phase 1: Build\n", encoding="utf-8"
+    )
+    gh_stub.respond(f"pr view {closing}", pull(5, url=closing))
+
+    result = run_cli("sync", "github:1234")
+
+    assert result.code == 0, result.err
+    assert gh_stub.inputs == []
+    assert plan_pulls(sdlc_home / GITHUB) == [closing]
+
+
+def test_a_workspace_row_without_a_path_is_found_as_the_ticket_worktree_under_worktree_root(
+    run_cli, github_ticket, make_repository, gh_stub, write_config, tmp_path
+):
+    (tmp_path / "worktrees" / "billing-app").mkdir(parents=True)
+    worktree = make_repository(f"worktrees/billing-app/{BRANCH.replace('/', '-')}")
+    worktree.git(
+        "remote", "set-url", "origin", "https://github.com/acme/billing-app.git"
+    )
+    write_config(
+        "acme/billing-app/product.json",
+        {
+            "sources": {
+                "github": {"repository": "billing-app"},
+                "ado": {"project": "billing-app"},
+            },
+            "worktree_root": str(tmp_path / "worktrees"),
+        },
+    )
+    write_plan(github_ticket, ("billing-app", BRANCH, ""))
+    gh_stub.respond(f"pr list acme/billing-app {BRANCH}", [pull()])
+
+    result = run_cli("sync", "github:1234")
+
+    assert result.code == 0, result.err
+    assert [line["url"] for line in result.json["pulls"]["lines"]] == [PULL]
+    assert result.json["pulls"]["skipped"] == []
+
+
+def test_a_workspace_row_without_a_path_is_found_by_its_repository_under_the_scan_roots(
+    run_cli, github_ticket, make_repository, gh_stub, write_config
+):
+    clone = make_repository("billing-app")
+    clone.git("remote", "set-url", "origin", "https://github.com/acme/billing-app.git")
+    write_config(
+        "acme/billing-app/product.json",
+        {
+            "sources": {
+                "github": {"repository": "billing-app"},
+                "ado": {"project": "billing-app"},
+            },
+            "scan_roots": [str(clone.path.parent)],
+        },
+    )
+    write_plan(github_ticket, ("billing-app", BRANCH, ""))
+    gh_stub.respond(f"pr list acme/billing-app {BRANCH}", [pull()])
+
+    result = run_cli("sync", "github:1234")
+
+    assert result.code == 0, result.err
+    assert [line["url"] for line in result.json["pulls"]["lines"]] == [PULL]
+    assert result.json["pulls"]["skipped"] == []

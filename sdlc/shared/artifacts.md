@@ -2,6 +2,8 @@
 
 Everything a run produces that is not a change to the workspace lives under the ticket directory's `artifacts/`. An artifact is a record of how the ticket was investigated, never a deliverable: it is not copied into a repository unless a plan step says to. Nothing generated is written directly in the ticket directory.
 
+`artifacts/` is a session cache of this machine: it does not travel with a remote ticket, and is not uploaded anywhere. What must outlast it, a spike's finding, a decision a scout settled, a proof's verdicts, goes inline into the journal entry or the plan, which live upstream for a remote ticket ([ADR 0021](../docs/adr/0021-a-remote-ticket-lives-upstream.md)).
+
 ```
 {ticket directory}/artifacts/
 ├── planning/        research done to build the plan; written by `plan`

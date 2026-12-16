@@ -1,6 +1,6 @@
 # Plan
 
-The format of `plan.md`, the file in a ticket directory that holds the phased plan, and the step status vocabulary every skill that reads or writes it uses. Written by `plan`; its statuses are kept honest by `implement` and `checkpoint`. The types that shape its phases are in [`types.md`](./types.md).
+The format of `plan.md`, the file in a ticket directory that holds the phased plan, and the step status vocabulary every skill that reads or writes it uses. Written by `plan`; its statuses are kept honest by `implement` and `checkpoint`. A remote ticket's plan lives upstream ([Upstream](#upstream)). The types that shape its phases are in [`types.md`](./types.md).
 
 ## Template
 
@@ -29,6 +29,8 @@ The format of `plan.md`, the file in a ticket directory that holds the phased pl
 | ---------- | ------ | ------------- | ---------------------- |
 | {name}     | {name} | main / linked | `{absolute directory}` |
 
+(A remote ticket's plan drops the Path column and the Scan roots and Plain directories tables: [Upstream](#upstream).)
+
 ### Plain directories
 
 | Plain directory | Path                   |
@@ -40,6 +42,10 @@ The format of `plan.md`, the file in a ticket directory that holds the phased pl
 | Project | Lives in                                           | Path                   | Technology   |
 | ------- | -------------------------------------------------- | ---------------------- | ------------ |
 | {name}  | {repository, repository@branch or plain directory} | {relative to Lives in} | {technology} |
+
+## Pull requests
+
+- {URL of a pull request that delivers this ticket}
 
 ## Decisions
 
@@ -91,7 +97,8 @@ The format of `plan.md`, the file in a ticket directory that holds the phased pl
 ## Rules
 
 - **The header links the ticket**: its URL for a remote ticket, `raw/ticket.md` for a local one. A plan never restates the ticket's content, only what the work needs from it.
-- **The Workspace section lists only what the plan works in** (see `conventions.md`). Its paths are absolute; the Projects table's path is relative to the worktree or plain directory in its `Lives in` column. Omit a table with no rows.
+- **The Workspace section lists only what the plan works in** (see `conventions.md`). Its paths are absolute; the Projects table's path is relative to the worktree or plain directory in its `Lives in` column. Omit a table with no rows. A remote ticket's plan holds no absolute path ([Upstream](#upstream)).
+- **Pull requests** lists the URL of each pull request that delivers the ticket, one `- {url}` line each, or `None yet.` when there is none. Only URLs: `sync` reads their statuses live, and adds a pull request it finds that the section lacks ([`sync.md`](sync.md)).
 - **Decisions** is written only by `plan` under the [ship flag](conventions.md#ship-runs): one line per decision it made in place of a question (the workspace, the seams, a test-setup phase, an assumption the plan's shape rests on), which `checkpoint` carries into the journal. Omitted otherwise.
 - **Prerequisites** is omitted when empty.
 - **A phase** has one Activity and one scope sentence.
@@ -104,6 +111,16 @@ The format of `plan.md`, the file in a ticket directory that holds the phased pl
 - **Progress rows link to their phase heading**: the heading's GitHub slug (lowercase, drop everything but letters, digits, spaces and hyphens, spaces to hyphens), as in `#phase-1-build` for `## Phase 1: Build`.
 - **Order of phases**: type-required phases first (see `types.md`), then prerequisites of the work (design, data, backend, shared libraries, frontend), then tests and documentation, then a Code Review phase, then deployment. A Human Review phase sits right after the phase it gates, except one gating the last phase that changes code, which follows the Code Review phase. A Proof phase comes last.
 - **A Proof phase** plans how the work will be proved ([`proofs.md`](proofs.md)): one step per acceptance criterion of a `user-story`, and one for a `bug`'s repro. Each step's `**Target:**` names the claim in a few words, the environment it is proved in (`local`, or an environment of the product) and the tier it aims for, as in `invitation expiry, qa, T5`; its body names the entry-point surface and the consumer surface, each resolved to a connection through the step's environment. An environment that is not set up for proving is named as a prerequisite (`/sdlc:prove-setup`). A ticket with no acceptance criteria gets one step, `criteria to agree`, which `/sdlc:prove` settles with the developer before proving, as [Claims](proofs.md#claims) says; the plan does not grill for them. Under ship, the plan decides the claims instead, from the ticket's description, one step each, each a decision marked not agreed with the developer, and nothing is written to the ticket. `implement` runs the `local` steps through `/sdlc:prove`; a step in a deployed environment stays `Pending` until the work is deployed there, and is proved then by `/sdlc:deploy`'s offer or a ship run. Other types plan none.
+
+## Upstream
+
+A remote ticket's plan is one comment on its GitHub issue or Azure DevOps work item, and its `plan.md` is that comment's mirror ([ADR 0021](../docs/adr/0021-a-remote-ticket-lives-upstream.md)).
+
+- **The comment** opens with the marker line `sdlc-plan`, then one blank line, then the plan verbatim. Its Markdown is both what a reader sees and what `fetch` parses. Should a ticket ever hold two, the oldest is the plan.
+- **First among sdlc's comments.** `plan` posts it; when a journal entry is posted first, `journal post` posts it before the entry, holding the local `plan.md` if there is one (with the pull requests an old `pulls.md` recorded, which it then deletes), else the placeholder `No plan yet.` It is pinned on GitHub where the account can pin; Azure DevOps cannot pin. The ticket's description is never touched.
+- **Written through `plan publish`.** `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" plan publish <ref> --body-file <path>` (adding `--context` when the session has one) posts the comment or edits it in place, then fetches the ticket back. Every change, a step status included, is written to a scratch copy of `plan.md`, published, and read back: never edited in `plan.md` directly. It refuses, writing nothing, over a ticket whose content changed or whose plan was edited elsewhere since the mirror (sync, then revise and publish again), and a plan over GitHub's 65,536-character comment limit. Besides `plan publish`, only `journal post` (opening the comment) and `sync` (adding a pull request to the section) write it. A failed publish leaves `plan.md` as it was: report the error, and change nothing else as though it had landed.
+- **`fetch` is the only writer of a remote ticket's `plan.md`.** A ticket without a plan comment keeps its local `plan.md`: a plan from before plans lived upstream, which the one-off migration publishes.
+- **No absolute path.** Paths differ between machines, so the Workspace names each worktree by repository and branch, and a skill resolves it here: the clone of that repository under the effective `scan_roots`, and its worktree on that branch, or the ticket worktree `guard.md` names under `worktree_root`. The Scan roots and Plain directories tables are left out; a step's target stays relative to its project. Every write of the comment drops them, and the Worktrees table's Path column, from whatever it is given, so a plan from before this rule never takes a machine's paths upstream.
 
 ## Status
 

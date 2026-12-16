@@ -1,3 +1,5 @@
+import json
+
 """`fetch --check` compares a mirrored ticket's recorded revision with the live one and writes nothing."""
 
 import hashlib
@@ -285,3 +287,63 @@ def test_a_remote_ticket_with_an_old_shape_mirror_is_stale_not_unchanged(
     assert result.json["recorded"] == recorded
     assert "/sdlc:intake" in result.json["reason"]
     assert gh_stub.calls == [] and az_stub.calls == []
+
+
+@pytest.mark.parametrize(
+    ("source", "recorded", "arguments"),
+    [("github", {"sha256": "ab" * 32}, []), ("ado", {"rev": 7}, ADO_BOTH)],
+)
+def test_a_raw_json_in_an_older_layout_is_a_stale_mirror(
+    run_cli,
+    bound,
+    make_ticket,
+    write_config,
+    gh_stub,
+    az_stub,
+    source,
+    recorded,
+    arguments,
+):
+    directory = make_ticket("acme", "billing-app", source, "1234")
+    (directory / "raw").mkdir()
+    older = {
+        "github": {"meta": {}, "issue": {}, "comments": []},
+        "ado": {"meta": {}, "tree": {}},
+    }
+    (directory / "raw" / "raw.json").write_text(
+        json.dumps(older[source]), encoding="utf-8"
+    )
+    write_config(
+        f"acme/billing-app/{source}/1234/ticket.json",
+        {"source": source, "id": "1234", "fingerprint": recorded},
+    )
+
+    result = run_cli("fetch", f"{source}:1234", "--check", *arguments)
+
+    assert result.code == 0, result.err
+    assert result.json["status"] == "stale_mirror"
+    assert result.json["changed"] is True
+    assert "/sdlc:intake" in result.json["reason"]
+    assert gh_stub.calls == [] and az_stub.calls == []
+
+
+def test_a_github_issue_whose_only_change_is_its_plan_comment_reports_plan_changed(
+    run_cli, bound, stub_issue
+):
+    stub_issue(
+        comments=[
+            {"id": 901, "body": "sdlc-plan\n\nold plan\n", "user": {"login": "pablo"}}
+        ]
+    )
+    run_cli("fetch", "github:1234")
+    stub_issue(
+        comments=[
+            {"id": 901, "body": "sdlc-plan\n\nnew plan\n", "user": {"login": "pablo"}}
+        ]
+    )
+
+    result = run_cli("fetch", "github:1234", "--check")
+
+    assert result.code == 0, result.err
+    assert result.json["changed"] is True
+    assert result.json["status"] == "plan_changed"

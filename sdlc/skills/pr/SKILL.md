@@ -1,12 +1,12 @@
 ---
 name: pr
-description: Opens a draft pull request for a branch's work, or marks it ready for review, with a body that links the ticket when there is one, and records it in the ticket's pull request record. Use when asked to open, update or ready a pull request for ticket work, or to open one with sdlc.
+description: Opens a draft pull request for a branch's work, or marks it ready for review, with a body that links the ticket when there is one, and lists it in the plan's Pull requests section. Use when asked to open, update or ready a pull request for ticket work, or to open one with sdlc.
 argument-hint: "[<ticket reference>] [ready] [ship] [note]"
 ---
 
 # Pull request
 
-Open the pull request that delivers the work `$ARGUMENTS` points to, with or without a ticket, or mark it ready, then record it. Run scripts as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). Sync follows `${CLAUDE_PLUGIN_ROOT}/shared/sync.md`, the journal and the pull request record `${CLAUDE_PLUGIN_ROOT}/shared/journal.md`, the guard `${CLAUDE_PLUGIN_ROOT}/shared/guard.md`, and each host's commands are under "Pull requests (for `pr`)" in `${CLAUDE_PLUGIN_ROOT}/shared/providers/github.md` and `${CLAUDE_PLUGIN_ROOT}/shared/providers/ado.md`. Terms mean what `${CLAUDE_PLUGIN_ROOT}/GLOSSARY.md` says.
+Open the pull request that delivers the work `$ARGUMENTS` points to, with or without a ticket, or mark it ready, then list it in the ticket's plan. Run scripts as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). Sync follows `${CLAUDE_PLUGIN_ROOT}/shared/sync.md`, the journal and pull request statuses `${CLAUDE_PLUGIN_ROOT}/shared/journal.md`, the plan's Pull requests section `${CLAUDE_PLUGIN_ROOT}/shared/plan.md`, the guard `${CLAUDE_PLUGIN_ROOT}/shared/guard.md`, and each host's commands are under "Pull requests (for `pr`)" in `${CLAUDE_PLUGIN_ROOT}/shared/providers/github.md` and `${CLAUDE_PLUGIN_ROOT}/shared/providers/ado.md`. Terms mean what `${CLAUDE_PLUGIN_ROOT}/GLOSSARY.md` says.
 
 ## Inputs
 
@@ -96,18 +96,18 @@ A `Closes` link on GitHub takes only when the target is the default branch (`git
 
 ## Record
 
-With a ticket, run `sync <reference>` (with `--context`), adding `--pull <url>` for every pull request this run opened or updated, and report it as `sync.md` says: it adds them to `pulls.md` and refreshes every line under one time. This is local: nothing goes upstream. Without a ticket there is no record.
+With a ticket, run `sync <reference>` (with `--context`), adding `--pull <url>` for every pull request this run opened or updated, and report it as `sync.md` says: it adds each one the plan's `## Pull requests` section lacks, through the plan comment on a remote ticket whose plan is published, and reads every status live. Without a ticket there is no plan to list it in.
 
 ## Report
 
-Per pull request: created or updated, draft or ready (and that `ready` moved it), title, target, URL, whether it filled the repository's template, the ticket link (and when a `Closes` link does not take, because the target is not the default branch), and any uncommitted changes left out. Then, with a ticket, the number of pull requests in `pulls.md`.
+Per pull request: created or updated, draft or ready (and that `ready` moved it), title, target, URL, whether it filled the repository's template, the ticket link (and when a `Closes` link does not take, because the target is not the default branch), and any uncommitted changes left out. Then, with a ticket, the number of pull requests the plan lists.
 
 ## Invariants
 
 - Writes upstream only the pull request itself: create, title, body, draft to ready. Never merges, closes, approves or retargets one, and never pushes, commits or edits the branch.
-- Never changes the ticket beyond adding the pull request link: the link in the body and, on Azure Repos, `workItemRefs` at creation. No comment, field, state or other relation.
+- Never changes the ticket beyond adding the pull request link: the link in the body and, on Azure Repos, `workItemRefs` at creation, and the URL `sync` adds to the plan comment. No other comment, field, state or relation.
 - Without ship, nothing goes upstream before an explicit yes to exactly what will be written. Under ship, nothing waits: opening and readying a pull request are not hard stops.
-- Locally, writes only what `sync` writes (the mirror and `pulls.md`). Scratch files (a body, a JSON payload) go in the system temp directory and are deleted afterwards.
+- Locally, writes only what `sync` writes. Scratch files (a body, a JSON payload) go in the system temp directory and are deleted afterwards.
 - Every value comes from git, the host, the ticket directory, the session or the user; nothing in the body is invented.
 - Never a co-author trailer or a tooling footer in the body.
 - Never read, print or store a token; `gh` and `az` hold the sign-in.
