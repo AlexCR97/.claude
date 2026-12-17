@@ -185,6 +185,10 @@ _Avoid_: Kind, category
 Where a step stands: `Pending`, `In Progress`, `Blocked` or `Done`. The honest record of progress that `plan`, `implement` and `checkpoint` share.
 _Avoid_: State
 
+**Re-scope**:
+Changing a ticket's deliverable and acceptance criteria after its plan exists, ticket first and plan after, keeping the work already delivered: no `Done` step is reopened, and pull requests already opened or merged stay as they are. Run by `/sdlc:rescope`.
+_Avoid_: Re-plan, scope change, replanning
+
 ### Branches and worktrees
 
 **Default branch**:
