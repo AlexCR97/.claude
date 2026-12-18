@@ -81,7 +81,7 @@ def test_a_proof_directory_is_posted_as_one_comment_with_its_images_attached(
     assert sent["body"] == posted()
     assert sent["attached"] == ["./claim-1.png#AC1: the rejection banner"]
     assert sent["found"] == [True]
-    assert result.json["comment"] == {"id": 902}
+    assert result.json["comment"] == {"id": 902, "url": url_of(902)}
     assert result.json["attached"] == ["claim-1.png"]
     assert result.json["dropped"] == []
     mirrored = sdlc_home / GITHUB / "proofs" / f"{NAME}.md"
@@ -110,6 +110,7 @@ def test_a_ticket_without_a_plan_comment_gets_the_placeholder_plan_before_the_pr
     ]
     assert len(gh_stub.sent) == 1
     assert result.json["plan"]["action"] == "created"
+    assert run_cli("fetch", "github:1234", "--check").json["status"] == "unchanged"
 
 
 def test_a_comment_without_the_proof_marker_is_refused_before_any_write(
@@ -229,7 +230,10 @@ def test_a_pull_request_with_no_ticket_gets_the_proof_and_nothing_is_mirrored(
     [sent] = gh_stub.sent
     assert sent["args"][:3] == ["pr", "comment", "77"]
     assert sent["attached"] == ["./claim-1.png#AC1: the rejection banner"]
-    assert result.json["comment"] == {"id": 905}
+    assert result.json["comment"] == {
+        "id": 905,
+        "url": "https://github.com/acme/billing-app/pull/77#issuecomment-905",
+    }
     assert "proofs" not in result.json
     assert not sdlc_home.exists() or not any(sdlc_home.rglob("proofs"))
 
@@ -282,8 +286,12 @@ def test_azure_devops_images_are_uploaded_and_shown_inline_in_one_markdown_comme
 
     assert result.code == 0, result.err
     [upload] = az_stub.uploads
-    assert url_and_method(upload) == ("post", ATTACHMENTS)
+    assert upload["url"] == ATTACHMENTS
+    assert "fileName=claim-1.png" in upload["query"]
     assert upload["bytes"] == PNG
+    assert "Authorization: Bearer stub-token" in upload["headers"]
+    assert "Content-Type: application/octet-stream" in upload["headers"]
+    assert not any("stub-token" in " ".join(call) for call in az_stub.calls)
     [sent] = az_stub.inputs
     assert url_and_method(sent) == ("post", ADO_COMMENTS)
     assert "format=markdown" in sent["args"]
@@ -398,3 +406,30 @@ def test_a_local_proof_already_kept_is_refused_and_never_overwritten(
     assert result.code != 0
     assert "posted once" in result.err
     assert kept.read_text(encoding="utf-8") == "kept as it was\n"
+
+
+@pytest.mark.parametrize(
+    ("images", "references", "refusal"),
+    [
+        (("claim-1.png",), ["../claim-1.png"], "outside"),
+        (("a/x.png", "b/x.png"), ["./a/x.png", "./b/x.png"], "x.png"),
+    ],
+)
+def test_an_image_outside_the_directory_or_sharing_a_name_is_refused_before_any_write(
+    run_cli, mirrored_with_plan, gh_stub, tmp_path, images, references, refusal
+):
+    directory = tmp_path / "proof"
+    (directory / "a").mkdir(parents=True)
+    (directory / "b").mkdir()
+    for image in images:
+        (directory / image).write_bytes(PNG)
+    (tmp_path / "claim-1.png").write_bytes(PNG)
+    lines = "".join(f"![shot]({reference})\n" for reference in references)
+    headline = "✅ 1 proved — QA @ api@8b6f2655\n\n"
+    (directory / "comment.md").write_text(posted(headline + lines), encoding="utf-8")
+
+    result = run_cli("proof", "post", "github:1234", "--dir", str(directory))
+
+    assert result.code != 0
+    assert refusal in result.err
+    assert gh_stub.sent == []

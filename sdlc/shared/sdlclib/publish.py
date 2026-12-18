@@ -85,6 +85,7 @@ def pin(fetcher, posted: dict) -> dict:
 
 # What a plan may be published over: only sdlc's own comments moved since the mirror.
 PUBLISHABLE = ("unchanged", "journal_only", "journal_unmirrored")
+ONLY_SDLC_MOVED = PUBLISHABLE
 
 
 def plan_comment(
@@ -96,6 +97,15 @@ def plan_comment(
     `publishing` stops a plan from going out over a ticket whose content moved
     since it was mirrored: the plan was written against the old content.
     """
+    _, latest = upstream_now(found, publishing=publishing)
+    return plan.find(
+        [comment["text"] for comment in fetcher.comments_of(latest)],
+        fetcher.comment_ids(latest),
+    )
+
+
+def upstream_now(found: resolve.Found, *, publishing: bool = False) -> tuple[str, dict]:
+    """The revision check's status, and the ticket as upstream holds it now: the mirror, or the live ticket when it moved."""
     ticket = found.ticket
     report, latest = fetch.assess(configuration.load(), found)
     if latest is None:
@@ -108,10 +118,7 @@ def plan_comment(
             f"{ticket.ref} changed upstream since it was mirrored ({report['status']})",
             hint=f"Refresh it with `sync {ticket.ref}`, revise the plan against it, and publish again.",
         )
-    return plan.find(
-        [comment["text"] for comment in fetcher.comments_of(latest)],
-        fetcher.comment_ids(latest),
-    )
+    return report["status"], latest
 
 
 def open_plan_comment(
@@ -246,15 +253,33 @@ class Image(TypedDict):
 
 
 def images_of(body: str, proof_dir: Path) -> list[Image]:
-    """Each image `body` references by path, once, refused before any write when the directory lacks it."""
+    """
+    Each image `body` references by path, once, refused before any write when the directory lacks it.
+
+    Only files inside the directory are uploaded, and their names are unique,
+    since a local ticket keeps them side by side.
+    """
     found: dict[str, Image] = {}
+    names: dict[str, str] = {}
+    root = proof_dir.resolve()
     for match in proof.IMAGE.finditer(body):
         reference = match["target"]
-        path = (proof_dir / reference).resolve()
+        path = (root / reference).resolve()
+        if not path.is_relative_to(root):
+            raise SdlcError(
+                f"comment.md references {reference}, which is outside {proof_dir}",
+                hint="Put the image beside comment.md, or drop its reference.",
+            )
         if not path.is_file():
             raise SdlcError(
                 f"comment.md references {reference}, which {proof_dir} does not hold",
                 hint="Put the image beside comment.md, or drop its reference.",
+            )
+        if names.setdefault(path.name, reference) != reference:
+            raise SdlcError(
+                f"comment.md references two images named {path.name}: "
+                f"{names[path.name]} and {reference}",
+                hint="Give each image its own file name.",
             )
         found.setdefault(
             reference,
@@ -316,22 +341,38 @@ def post_proof(
     report = ProofPostReport(
         ref=ticket.ref, ticket_dir=str(ticket.dir), comment={}, attached=[], dropped=[]
     )
-    existing = plan_comment(fetcher, found)
-    if parsed["name"] in proof_names(found):
+    status, latest = upstream_now(found)
+    if parsed["name"] in [item["name"] for item in proof.proofs(fetcher.comments_of(latest))]:
         raise SdlcError(
             f"{ticket.ref} already holds the proof {parsed['name'].removesuffix('.md')}",
             hint="A proof is posted once; a rerun of the proof posts a new directory.",
         )
-    if existing is None:
+    plan_id = plan.find(
+        [comment["text"] for comment in fetcher.comments_of(latest)],
+        fetcher.comment_ids(latest),
+    )
+    if plan_id is None:
         report["plan"] = open_plan_comment(fetcher, ticket, coordinates, plan.PLACEHOLDER)
     posted = fetcher.post_proof(ticket.id, coordinates, body, images, directory)
     report.update(
-        comment={"id": posted["id"]},
-        attached=posted["attached"],
-        dropped=posted["dropped"],
-        proofs=fetch.mirror_proofs(reference_text, coordinate_arguments, context_text, cwd),
+        comment=comment_of(posted), attached=posted["attached"], dropped=posted["dropped"]
     )
+    if status in ONLY_SDLC_MOVED:
+        # The whole ticket is read back, not only `proofs/`: a new plan comment
+        # must reach the mirror, and `pr` links each verdict through the
+        # comment the mirror now holds.
+        fetched = fetch.fetch(reference_text, coordinate_arguments, context_text, cwd)
+        report["proofs"] = fetched["fetched"]["proofs"]
+    else:
+        # Content that moved upstream is left for the next sync to report.
+        report["proofs"] = fetch.mirror_proofs(
+            reference_text, coordinate_arguments, context_text, cwd
+        )
     return report
+
+
+def comment_of(posted: dict) -> dict:
+    return {"id": posted["id"], **({"url": posted["url"]} if posted.get("url") else {})}
 
 
 def local_ticket(
@@ -371,12 +412,8 @@ def keep_local_proof(
             f"{ticket.ref} already holds the proof {stem}",
             hint="A proof is posted once; a rerun of the proof posts a new directory.",
         )
-    moved = {image["reference"]: f"{stem}/{image['name']}" for image in images}
-    text = proof.IMAGE.sub(
-        lambda match: f"![{match['alt']}]({moved[match['target']]})"
-        if match["target"] in moved
-        else match[0],
-        parsed["proof"],
+    text = proof.retarget(
+        parsed["proof"], {image["reference"]: f"{stem}/{image['name']}" for image in images}
     )
     proofs_dir.mkdir(parents=True, exist_ok=True)
     if images:
@@ -392,15 +429,6 @@ def keep_local_proof(
         attached=[image["name"] for image in images],
         dropped=[],
     )
-
-
-def proof_names(found: resolve.Found) -> list[str]:
-    """The proofs upstream as the revision check last read them: the mirror, or the live ticket when it moved."""
-    _, latest = fetch.assess(configuration.load(), found)
-    if latest is None:
-        return []
-    fetcher = providers.load_fetcher(found.ticket.source)
-    return [item["name"] for item in proof.proofs(fetcher.comments_of(latest))]
 
 
 def post_proof_on_pull(
@@ -421,7 +449,7 @@ def post_proof_on_pull(
     )
     return ProofPostReport(
         ref=pull.strip(),
-        comment={"id": posted["id"]},
+        comment=comment_of(posted),
         attached=posted["attached"],
         dropped=posted["dropped"],
     )

@@ -31,6 +31,7 @@ def run(
     cwd: Path | None = None,
     text: bool = False,
     env: Mapping[str, str] | None = None,
+    input: bytes | None = None,
 ) -> subprocess.CompletedProcess:
     limit = timeout_seconds()
     try:
@@ -43,6 +44,7 @@ def run(
             check=False,
             text=text,
             encoding="utf-8" if text else None,
+            input=input,
         )
     except subprocess.TimeoutExpired as error:
         tool = Path(command[0]).stem

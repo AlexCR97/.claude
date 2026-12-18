@@ -55,6 +55,7 @@ class CheckReport(TypedDict):
     coordinates: NotRequired[dict[str, str]]
     last_fetched_at: NotRequired[str | None]
     journal: NotRequired[journal.Comparison]
+    proofs: NotRequired[proof.Compared]
 
 
 def in_current_layout(fetcher, mirror: dict) -> bool:
@@ -421,9 +422,9 @@ def assess(config: Config, found: resolve.Found) -> tuple[CheckReport, dict | No
     live = answer["fingerprint"]
     upstream = answer.get("upstream")
     changed = live != recorded
-    entries = journal.compare(
-        fetcher.comments_of(upstream or mirror), ticket.dir / "journal"
-    )
+    comments = fetcher.comments_of(upstream or mirror)
+    entries = journal.compare(comments, ticket.dir / "journal")
+    proofs = proof.compare(comments, ticket.dir / "proofs")
     # Every checkpoint and plan edit posts a comment, which moves the revision;
     # telling those apart keeps `resume` and `submit` from calling for a
     # refresh of the ticket's content after each one.
@@ -438,7 +439,8 @@ def assess(config: Config, found: resolve.Found) -> tuple[CheckReport, dict | No
         fetcher, mirror
     ):
         status = "plan_changed"
-    elif entries["unmirrored"]:
+    elif entries["unmirrored"] or proofs["unmirrored"]:
+        # A proof another machine posted is mirrored by the same refresh as an entry.
         status = "journal_unmirrored"
     else:
         status = "journal_only" if changed else "unchanged"
@@ -446,4 +448,5 @@ def assess(config: Config, found: resolve.Found) -> tuple[CheckReport, dict | No
     report["coordinates"] = coordinates
     report["last_fetched_at"] = record.get("last_fetched_at")
     report["journal"] = entries
+    report["proofs"] = proofs
     return report, upstream or mirror

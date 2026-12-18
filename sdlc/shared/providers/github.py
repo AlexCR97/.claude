@@ -161,10 +161,11 @@ def post_proof(
     """
     comments = f"repos/{repository_of(coordinates)}/issues/{ticket_id}/comments"
     if not images:
-        return {"id": send(comments, "POST", {"body": body})["id"], "attached": [], "dropped": []}
-    too_old = attach_unsupported()
-    if too_old:
-        return post_text_only(comments, body, images, too_old)
+        sent = send(comments, "POST", {"body": body})
+        return {"id": sent["id"], "url": sent.get("html_url"), "attached": [], "dropped": []}
+    unsupported = attach_unsupported()
+    if unsupported:
+        return post_text_only(comments, body, images, unsupported)
     with tempfile.TemporaryDirectory() as scratch:
         body_file = Path(scratch) / "comment.md"
         body_file.write_text(body, encoding="utf-8")
@@ -205,6 +206,7 @@ def post_proof(
         )
     return {
         "id": int(found.group(1)),
+        "url": printed.splitlines()[-1].strip(),
         "attached": [image["name"] for image in images],
         "dropped": [],
     }
@@ -229,6 +231,7 @@ def post_text_only(comments: str, body: str, images: list[dict], reason: str) ->
     posted = send(comments, "POST", {"body": proof.text_only(body, images, reason)})
     return {
         "id": posted["id"],
+        "url": posted.get("html_url"),
         "attached": [],
         "dropped": [{"name": image["name"], "reason": reason} for image in images],
     }
@@ -471,7 +474,15 @@ def fetch(ticket_id: str, coordinates: dict, raw_dir: Path) -> dict:
         [("body", issue["body"])]
         + [(f"comment:{comment['id']}", comment["body"]) for comment in comments]
     )
-    outcomes = [download(attachment, raw_dir) for attachment in attachments]
+    proof_comments = {
+        f"comment:{comment['id']}" for comment in comments if proof.parse_text(comment["body"])
+    }
+    outcomes = [
+        proof.record_image(attachment)
+        if attachment["found_in"] in proof_comments
+        else download(attachment, raw_dir)
+        for attachment in attachments
+    ]
 
     raw["attachments"] = attachments
     layout.replace_file(raw_dir / "raw.json", layout.json_bytes(raw))

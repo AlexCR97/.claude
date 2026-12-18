@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 from typing import TypedDict
 
-from .journal import Comment
+from .journal import Comment, Mirrored
 
 MARKER = re.compile(r"sdlc-proof `(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z)`")
 DETAILS = re.compile(
@@ -28,9 +28,9 @@ class Proof(TypedDict):
     proof: str
 
 
-class Mirrored(TypedDict):
-    written: list[str]
-    kept: list[str]
+class Compared(TypedDict):
+    upstream: list[str]
+    unmirrored: list[str]
 
 
 def parse_text(text: str) -> Proof | None:
@@ -54,6 +54,24 @@ def proofs(comments: list[Comment]) -> list[Proof]:
         if proof:
             found.setdefault(proof["name"], proof)
     return [found[name] for name in sorted(found)]
+
+
+def compare(comments: list[Comment], proofs_dir: Path) -> Compared:
+    names = [proof["name"] for proof in proofs(comments)]
+    return {
+        "upstream": names,
+        "unmirrored": [name for name in names if not (proofs_dir / name).exists()],
+    }
+
+
+def retarget(body: str, targets: dict[str, str]) -> str:
+    """The body with each image whose reference `targets` names pointing at its new target."""
+    return IMAGE.sub(
+        lambda match: f"![{match['alt']}]({targets[match['target']]})"
+        if match["target"] in targets
+        else match[0],
+        body,
+    )
 
 
 def mirror(comments: list[Comment], proofs_dir: Path) -> Mirrored:
@@ -94,3 +112,14 @@ def text_only(body: str, images: list[dict], reason: str) -> str:
 def details_as_heading(body: str) -> str:
     """Each `<details>` block as a `####` heading over its content, for a tracker that may not render `<details>`."""
     return DETAILS.sub(lambda match: f"#### {match['summary'].strip()}\n\n{match['content']}", body)
+
+
+def record_image(attachment: dict) -> str:
+    """
+    Record a proof's image without downloading it.
+
+    The proof comment shows it, and every proof run would otherwise fill
+    `raw/` with screenshots.
+    """
+    attachment.update(local_filename=None, not_downloaded="a proof's image")
+    return "recorded"

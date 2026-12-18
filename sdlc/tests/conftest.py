@@ -498,20 +498,18 @@ AZ_STUB = textwrap.dedent(
             found.append(argument)
         return found
 
+    if args[:2] == ["account", "get-access-token"]:
+        sys.stdout.write("stub-token" + chr(10))
+        sys.exit(0)
     if args[:1] != ["rest"]:
         sys.stderr.write("stub does not handle: " + " ".join(args))
         sys.exit(1)
 
     body = values("--body")
     if body and body[0].startswith("@"):
-        raw = Path(body[0][1:]).read_bytes()
-        if "Content-Type=application/octet-stream" in values("--headers"):
-            with (here / "uploads.jsonl").open("a", encoding="utf-8") as log:
-                log.write(json.dumps({"args": args, "b64": base64.b64encode(raw).decode()}) + chr(10))
-        else:
-            sent = json.loads(raw.decode("utf-8"))
-            with (here / "inputs.jsonl").open("a", encoding="utf-8") as log:
-                log.write(json.dumps({"args": args, "input": sent}) + chr(10))
+        sent = json.loads(Path(body[0][1:]).read_text(encoding="utf-8"))
+        with (here / "inputs.jsonl").open("a", encoding="utf-8") as log:
+            log.write(json.dumps({"args": args, "input": sent}) + chr(10))
 
     url = values("--url")[0]
     params = sorted(p for p in values("--url-parameters") if not p.startswith("api-version="))
@@ -531,13 +529,70 @@ AZ_STUB = textwrap.dedent(
 )
 
 
+CURL_STUB = textwrap.dedent(
+    """
+    import base64, json, sys
+    from pathlib import Path
+    from urllib.parse import quote
+
+    here = Path(__file__).parent
+    args = sys.argv[1:]
+    routes = json.loads((here / "routes.json").read_text(encoding="utf-8"))
+
+    url, query, headers, data = "", [], [], b""
+    position = 0
+    while position < len(args):
+        argument = args[position]
+        if argument in ("-H", "--header", "--url-query", "--data-binary", "-X", "--request"):
+            value = args[position + 1]
+            position += 2
+            if argument in ("-H", "--header"):
+                headers += sys.stdin.read().splitlines() if value == "@-" else [value]
+            elif argument == "--url-query":
+                name, _, content = value.partition("=")
+                query.append(name + "=" + quote(content, safe=""))
+            elif argument == "--data-binary":
+                data = Path(value[1:]).read_bytes()
+            continue
+        if not argument.startswith("-"):
+            url = argument
+        position += 1
+
+    with (here / "uploads.jsonl").open("a", encoding="utf-8") as log:
+        entry = {"url": url, "query": query, "headers": headers, "b64": base64.b64encode(data).decode()}
+        log.write(json.dumps(entry) + chr(10))
+
+    params = sorted(p for p in query if not p.startswith("api-version="))
+    key = url + ("?" + "&".join(params) if params else "")
+    route = routes.get(key, {"stderr": "stub has no route for " + key, "code": 22})
+    if "stderr" in route:
+        sys.stderr.write(route["stderr"])
+    if "json" in route:
+        sys.stdout.write(json.dumps(route["json"]))
+    sys.exit(route.get("code", 0))
+    """
+)
+
+
+def install_launcher(directory: Path, name: str, script: str) -> None:
+    (directory / f"{name}_stub.py").write_text(script, encoding="utf-8")
+    python = f'"{sys.executable}" "{directory / f"{name}_stub.py"}"'
+    if sys.platform == "win32":
+        (directory / f"{name}.cmd").write_bytes(f"@echo off\r\n{python} %*\r\n".encode())
+    else:
+        launcher = directory / name
+        launcher.write_text(f'#!/bin/sh\nexec {python} "$@"\n', encoding="utf-8")
+        launcher.chmod(0o755)
+
+
 class AzStub:
     """
     A fake `az` on PATH that answers `az rest` from registered routes and logs every call.
 
     A route is the URL plus its sorted `--url-parameters` (without `api-version`),
     written `url?a=1&b=2`; the answer is written to `--output-file`, as `az` does.
-    The JSON a call sends with `--body @file` is logged for `inputs`.
+    The JSON a call sends with `--body @file` is logged for `inputs`. A fake
+    `curl` beside it answers uploads from the same routes and logs them for `uploads`.
     """
 
     def __init__(self, directory: Path):
@@ -553,6 +608,7 @@ class AzStub:
             launcher = directory / "az"
             launcher.write_text(f'#!/bin/sh\nexec {python} "$@"\n', encoding="utf-8")
             launcher.chmod(0o755)
+        install_launcher(directory, "curl", CURL_STUB)
         self.save()
 
     def save(self) -> None:
@@ -596,12 +652,12 @@ class AzStub:
 
     @property
     def uploads(self) -> list[dict]:
-        """Each binary `--body @file` a call sent as octet-stream: its arguments and its bytes."""
+        """Each file `curl` uploaded: its URL, query, headers and bytes."""
         log = self.directory / "uploads.jsonl"
         if not log.is_file():
             return []
         return [
-            {"args": entry["args"], "bytes": base64.b64decode(entry["b64"])}
+            {**entry, "bytes": base64.b64decode(entry.pop("b64"))}
             for entry in map(json.loads, log.read_text("utf-8").splitlines())
         ]
 
