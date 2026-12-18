@@ -20,6 +20,39 @@ def posted(body: str) -> str:
     return f"{MARKER}\n\n{body}"
 
 
+def comment_of(body: str) -> str:
+    """The plan comment that holds `body`, as every write of it sends it."""
+    return posted(without_paths(without_warning(body)))
+
+
+def warned(url: str, body: str) -> str:
+    """
+    The plan as a remote ticket's `plan.md` holds it: under a warning that the
+    file is a copy, since an edit made in it never reaches the plan comment.
+    """
+    return (
+        "> [!WARNING]\n"
+        f"> Local copy of this ticket's plan comment: {url}. Do not edit it:"
+        " `fetch` overwrites this file.\n"
+        "> Change the plan with `/sdlc:plan`, or with `plan publish`.\n"
+        "\n"
+        f"{body}"
+    )
+
+
+# Matched by its alert line and opening phrase, not its whole text, so a copy
+# taken under an older wording loses it too, while a plan that opens with an
+# alert of its own keeps that.
+WARNING = re.compile(
+    r"\A\ufeff?> \[!WARNING\]\r?\n> Local copy of[^\n]*\n(?:>[^\n]*\n)*(?:\r?\n)*"
+)
+
+
+def without_warning(text: str) -> str:
+    """`text` without the warning a remote ticket's `plan.md` opens with."""
+    return WARNING.sub("", text, count=1)
+
+
 def is_plan(text: str | None) -> bool:
     """Whether a comment is the plan: its first line is the marker and nothing else, as `journal.parse` reads its marker."""
     first = (text or "").replace("\r\n", "\n").lstrip("\ufeff \t\n").partition("\n")[0]

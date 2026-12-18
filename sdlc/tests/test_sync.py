@@ -7,6 +7,14 @@ import pytest
 
 GITHUB = "acme/billing-app/github/1234"
 
+WARNING = (
+    "> [!WARNING]\n"
+    "> Local copy of this ticket's plan comment: https://github.com/acme/billing-app/issues/1234."
+    " Do not edit it: `fetch` overwrites this file.\n"
+    "> Change the plan with `/sdlc:plan`, or with `plan publish`.\n"
+    "\n"
+)
+
 
 @pytest.fixture
 def bound(write_config):
@@ -531,7 +539,7 @@ def test_a_plan_edited_elsewhere_refreshes_plan_md_and_names_no_field(
     assert result.json["upstream"]["fields"] == []
     assert (sdlc_home / GITHUB / "plan.md").read_text(
         encoding="utf-8"
-    ) == "# Plan\n\nnew\n"
+    ) == WARNING + "# Plan\n\nnew\n"
 
 
 PROJECT_ID = "7c1a0f6e-0000-4000-8000-000000000001"
@@ -651,7 +659,9 @@ def test_a_pull_request_found_for_a_ticket_with_a_plan_comment_is_published_into
     assert [call["input"] for call in gh_stub.inputs] == [
         {"body": f"sdlc-plan\n\n{published}"}
     ]
-    assert (sdlc_home / GITHUB / "plan.md").read_text(encoding="utf-8") == published
+    assert (sdlc_home / GITHUB / "plan.md").read_text(encoding="utf-8") == (
+        WARNING + published
+    )
 
 
 def test_a_pull_request_found_for_a_ticket_with_an_unpublished_plan_is_added_locally(

@@ -545,3 +545,113 @@ def test_a_path_anywhere_in_a_published_plan_is_cut_to_its_last_segment(
 
     assert result.code == 0, result.err
     assert gh_stub.inputs[0]["input"]["body"] == f"sdlc-plan\n\n{REDACTED_PROSE_PLAN}"
+
+
+WARNING = (
+    "> [!WARNING]\n"
+    "> Local copy of this ticket's plan comment: https://github.com/acme/billing-app/issues/1234."
+    " Do not edit it: `fetch` overwrites this file.\n"
+    "> Change the plan with `/sdlc:plan`, or with `plan publish`.\n"
+    "\n"
+)
+
+
+def test_a_plan_published_from_its_local_copy_edits_the_comment_without_the_warning(
+    run_cli, bound, stub_issue, gh_stub, body_file
+):
+    stub_issue(comments=[comment(901, "sdlc-plan\n\nold plan\n")])
+    assert run_cli("fetch", "github:1234").code == 0
+    gh_stub.respond_writing(
+        "PATCH repos/acme/billing-app/issues/comments/901",
+        f"{BASE}/comments",
+        comment(901, f"sdlc-plan\n\n{PLAN}"),
+    )
+
+    result = run_cli(
+        "plan", "publish", "github:1234", "--body-file", str(body_file(WARNING + PLAN))
+    )
+
+    assert result.code == 0, result.err
+    assert [call["input"] for call in gh_stub.inputs] == [
+        {"body": f"sdlc-plan\n\n{PLAN}"}
+    ]
+
+
+def test_a_first_plan_comment_posted_from_a_warned_body_holds_no_warning(
+    run_cli, bound, stub_issue, gh_stub, body_file
+):
+    stub_issue()
+    assert run_cli("fetch", "github:1234").code == 0
+    gh_stub.respond_writing(
+        f"POST {BASE}/comments",
+        f"{BASE}/comments",
+        comment(901, f"sdlc-plan\n\n{PLAN}"),
+    )
+
+    result = run_cli(
+        "plan", "publish", "github:1234", "--body-file", str(body_file(WARNING + PLAN))
+    )
+
+    assert result.code == 0, result.err
+    sent = [call for call in gh_stub.inputs if "POST" in call["args"]]
+    assert [call["input"] for call in sent] == [{"body": f"sdlc-plan\n\n{PLAN}"}]
+
+
+@pytest.mark.parametrize(
+    ("body", "sent"),
+    [
+        (
+            "> [!WARNING]\n> Local copy of the plan, in an older wording.\n"
+            "> Edit it upstream.\n\n" + PLAN,
+            PLAN,
+        ),
+        (
+            "> [!WARNING]\n> Rotate the key before phase 2.\n\n" + PLAN,
+            "> [!WARNING]\n> Rotate the key before phase 2.\n\n" + PLAN,
+        ),
+    ],
+    ids=["an older wording of the warning", "a plan's own alert"],
+)
+def test_only_the_copys_warning_is_kept_out_of_the_plan_comment(
+    run_cli, bound, stub_issue, gh_stub, body_file, body, sent
+):
+    stub_issue(comments=[comment(901, "sdlc-plan\n\nold plan\n")])
+    assert run_cli("fetch", "github:1234").code == 0
+    gh_stub.respond_writing(
+        "PATCH repos/acme/billing-app/issues/comments/901",
+        f"{BASE}/comments",
+        comment(901, f"sdlc-plan\n\n{sent}"),
+    )
+
+    result = run_cli(
+        "plan", "publish", "github:1234", "--body-file", str(body_file(body))
+    )
+
+    assert result.code == 0, result.err
+    assert [call["input"] for call in gh_stub.inputs] == [
+        {"body": f"sdlc-plan\n\n{sent}"}
+    ]
+
+
+def test_a_journal_entry_opening_the_plan_comment_from_a_warned_plan_md_sends_no_warning(
+    run_cli, bound, stub_issue, gh_stub, body_file, sdlc_home
+):
+    stub_issue()
+    assert run_cli("fetch", "github:1234").code == 0
+    (sdlc_home / GITHUB / "plan.md").write_text(WARNING + PLAN, encoding="utf-8")
+    gh_stub.respond_writing_in_turn(
+        f"POST {BASE}/comments",
+        f"{BASE}/comments",
+        comment(901, f"sdlc-plan\n\n{PLAN}"),
+        comment(902, POSTED_ENTRY),
+    )
+    gh_stub.respond(
+        "graphql", {"data": {"pinIssueComment": {"issueComment": {"isPinned": True}}}}
+    )
+
+    result = run_cli(
+        "journal", "post", "github:1234", "--body-file", str(body_file(POSTED_ENTRY))
+    )
+
+    assert result.code == 0, result.err
+    assert gh_stub.inputs[0]["input"]["body"] == f"sdlc-plan\n\n{PLAN}"

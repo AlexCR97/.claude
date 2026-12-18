@@ -185,7 +185,7 @@ def fetch(
     )
 
     mirrored_journal = journal.mirror(mirrored["comments"], ticket.dir / "journal")
-    mirror_plan(providers.load_fetcher(ticket.source), ticket.dir)
+    mirror_plan(providers.load_fetcher(ticket.source), ticket.dir, mirrored["url"])
 
     record_path = ticket.dir / "ticket.json"
     record = layout.read_json_object(record_path)
@@ -213,7 +213,7 @@ def plan_text(fetcher, raw: dict) -> str | None:
     )
 
 
-def mirror_plan(fetcher, ticket_dir: Path) -> None:
+def mirror_plan(fetcher, ticket_dir: Path, url: str) -> None:
     """
     Write `plan.md` from the ticket's plan comment, as the mirror holds it.
 
@@ -224,7 +224,9 @@ def mirror_plan(fetcher, ticket_dir: Path) -> None:
     text = plan_text(fetcher, read_mirror(ticket_dir / "raw" / "raw.json"))
     if text is None:
         return
-    layout.replace_file(ticket_dir / "plan.md", plans.body_of(text).encode("utf-8"))
+    layout.replace_file(
+        ticket_dir / "plan.md", plans.warned(url, plans.body_of(text)).encode("utf-8")
+    )
 
 
 class JournalReport(TypedDict):
