@@ -240,15 +240,18 @@ def refresh_mirror(
 def rebuild_plan(found: resolve.Found) -> fetch.PlanState:
     """
     Write a remote ticket's `plan.md` anew from the plan comment its mirror
-    holds, without asking upstream, so a copy written before the warning
-    existed gains it on the next sync of an unchanged ticket.
+    holds, without asking upstream, so a mirror written before the warning
+    existed gains it, and a deleted one comes back, even offline.
     """
     ticket = found.ticket
     if ticket.source == "local":
         return "none"
-    record = layout.read_json_object(ticket.dir / "ticket.json")
+    url = layout.read_json_object(ticket.dir / "ticket.json").get("url")
+    if not url:
+        return "none"
+    fetcher = providers.load_fetcher(ticket.source)
     return fetch.mirror_plan(
-        providers.load_fetcher(ticket.source), ticket.dir, record.get("url") or ""
+        fetcher, ticket.dir, url, fetch.plan_in_mirror(fetcher, ticket.dir)
     )
 
 
@@ -274,7 +277,7 @@ def list_in_plan(
     published = (
         None
         if ticket.source == "local"
-        else fetch.mirrored_plan(providers.load_fetcher(ticket.source), ticket.dir)
+        else fetch.plan_in_mirror(providers.load_fetcher(ticket.source), ticket.dir)
     )
     if published is not None:
         coordinates = fetch.upstream_coordinates(configuration.load(), found)
@@ -310,6 +313,8 @@ def sync(
         cwd,
     )
     try:
+        # Before upstream is asked, so the rebuild also happens offline.
+        plan_state = rebuild_plan(found)
         checked, latest = fetch.assess(config, found)
         before, after, skipped = refresh_pulls(found, latest, pull_urls)
         upstream = refresh_mirror(
@@ -319,7 +324,8 @@ def sync(
             context_text=context_text,
             cwd=cwd,
         )
-        plan_state = rebuild_plan(found)
+        if upstream["refreshed"]:
+            plan_state = rebuild_plan(found)
     except (OSError, UnicodeError) as error:
         # A mirror write that fails partway must report like any other failed sync.
         raise SdlcError(f"could not write the mirror: {error}") from error

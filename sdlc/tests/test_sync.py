@@ -739,7 +739,7 @@ def plan_comment(text: str) -> dict:
     return {"id": 901, "body": f"sdlc-plan\n\n{text}", "user": {"login": "pablo"}}
 
 
-def test_an_unchanged_ticket_s_plan_md_is_rebuilt_from_the_mirror_under_the_warning(
+def test_an_unchanged_tickets_plan_md_is_rebuilt_from_the_mirror_under_the_warning(
     run_cli, bound, stub_issue, gh_stub, sdlc_home
 ):
     stub_issue(comments=[plan_comment("# Plan\n")])
@@ -827,7 +827,7 @@ def test_a_pull_request_goes_into_the_plan_comment_without_a_hand_edit_of_the_co
     assert (sdlc_home / GITHUB / "plan.md").read_bytes() == edited
 
 
-def test_sync_leaves_a_local_ticket_s_plan_byte_for_byte(
+def test_sync_leaves_a_local_tickets_plan_byte_for_byte(
     run_cli, bound, make_ticket, write_config
 ):
     directory = make_ticket("acme", "billing-app", "local", "cache-ledger")
@@ -858,3 +858,19 @@ def test_sync_leaves_an_unpublished_remote_plan_without_a_warning(
     assert (
         sdlc_home / GITHUB / "plan.md"
     ).read_bytes() == b"# A plan not yet published\n"
+
+
+def test_a_deleted_mirror_comes_back_even_when_upstream_is_unreachable(
+    run_cli, bound, stub_issue, gh_stub, sdlc_home
+):
+    stub_issue(comments=[plan_comment("# Plan\n")])
+    assert run_cli("fetch", "github:1234").code == 0
+    (sdlc_home / GITHUB / "plan.md").unlink()
+    gh_stub.fail("repos/acme/billing-app/issues/1234", "could not resolve host")
+
+    result = run_cli("sync", "github:1234")
+
+    assert result.code != 0
+    assert (sdlc_home / GITHUB / "plan.md").read_bytes() == (
+        WARNING + "# Plan\n"
+    ).encode("utf-8")

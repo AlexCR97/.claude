@@ -181,7 +181,7 @@ def fetch(
     coordinates = upstream_coordinates(config, found)
 
     fetcher = providers.load_fetcher(ticket.source)
-    before = mirrored_plan(fetcher, ticket.dir)
+    before = plan_in_mirror(fetcher, ticket.dir)
     mirrored = fetcher.fetch(ticket.id, coordinates, ticket.dir / "raw")
 
     mirrored_journal = journal.mirror(mirrored["comments"], ticket.dir / "journal")
@@ -220,7 +220,7 @@ def plan_text(fetcher, raw: dict) -> str | None:
 PlanState = Literal["mirrored", "edited_locally", "none"]
 
 
-def mirrored_plan(fetcher, ticket_dir: Path) -> str | None:
+def plan_in_mirror(fetcher, ticket_dir: Path) -> str | None:
     """The plan comment's body as the mirror holds it now, or None when it holds none or cannot be read."""
     mirror = ticket_dir / "raw" / "raw.json"
     if not mirror.is_file():
@@ -235,24 +235,28 @@ def mirrored_plan(fetcher, ticket_dir: Path) -> str | None:
     return None if text is None else plans.body_of(text)
 
 
-def mirror_plan(
-    fetcher, ticket_dir: Path, url: str, before: str | None = None
-) -> PlanState:
+def mirror_plan(fetcher, ticket_dir: Path, url: str, before: str | None) -> PlanState:
     """
     Write `plan.md` from the ticket's plan comment, as the mirror holds it.
 
     A remote ticket's plan lives upstream, so this is the only writer of its
     `plan.md`. With no plan comment, a local `plan.md` is left alone: it is a
-    plan not yet published, and the one-off migration publishes it. A copy
-    edited by hand, unlike both the plan the mirror held `before` and the one
-    it holds now, is kept: overwriting it would lose an edit that never
-    reached the plan comment.
+    plan not yet published, and the one-off migration publishes it. Once there
+    is one, `plan.md` is its mirror, and a mirror edited by hand, unlike both
+    the plan `before` (the mirror's before this fetch) and the one it holds
+    now, is kept: overwriting it would lose an edit that never reached the
+    plan comment. With no plan `before`, `plan.md` was a plan not yet
+    published, which the new plan comment supersedes.
     """
-    now = mirrored_plan(fetcher, ticket_dir)
+    now = plan_in_mirror(fetcher, ticket_dir)
     if now is None:
         return "none"
     path = ticket_dir / "plan.md"
-    if path.is_file() and plans.edited(path.read_text(encoding="utf-8"), [before, now]):
+    if (
+        before is not None
+        and path.is_file()
+        and plans.is_hand_edited(path.read_text(encoding="utf-8"), [before, now])
+    ):
         return "edited_locally"
     layout.replace_file(path, plans.warned(url, now).encode("utf-8"))
     return "mirrored"

@@ -697,3 +697,50 @@ def test_a_refused_push_of_a_hand_edit_leaves_the_copy_as_it_was(
     assert "plan_changed" in result.err
     assert gh_stub.inputs == []
     assert copy.read_bytes() == edited
+
+
+def test_an_old_local_plan_once_posted_by_a_journal_entry_becomes_the_warned_mirror(
+    run_cli, bound, stub_issue, gh_stub, body_file, sdlc_home
+):
+    stub_issue()
+    assert run_cli("fetch", "github:1234").code == 0
+    (sdlc_home / GITHUB / "plan.md").write_text(OLD_PLAN, encoding="utf-8")
+    (sdlc_home / GITHUB / "pulls.md").write_text(OLD_PULLS, encoding="utf-8")
+    gh_stub.respond_writing_in_turn(
+        f"POST {BASE}/comments",
+        f"{BASE}/comments",
+        comment(901, f"sdlc-plan\n\n{PUBLISHED_OLD_PLAN}"),
+        comment(902, POSTED_ENTRY),
+    )
+    gh_stub.respond(
+        "graphql", {"data": {"pinIssueComment": {"issueComment": {"isPinned": True}}}}
+    )
+
+    result = run_cli(
+        "journal", "post", "github:1234", "--body-file", str(body_file(POSTED_ENTRY))
+    )
+
+    assert result.code == 0, result.err
+    assert (sdlc_home / GITHUB / "plan.md").read_bytes() == (
+        WARNING + PUBLISHED_OLD_PLAN
+    ).encode("utf-8")
+
+
+def test_a_published_hand_edit_is_overwritten_though_the_tracker_trimmed_its_whitespace(
+    run_cli, bound, stub_issue, gh_stub, sdlc_home
+):
+    stub_issue(comments=[comment(901, f"sdlc-plan\n\n{PLAN}")])
+    assert run_cli("fetch", "github:1234").code == 0
+    copy = sdlc_home / GITHUB / "plan.md"
+    copy.write_bytes((WARNING + PLAN + "\nA note.   \n\n\n").encode("utf-8"))
+    gh_stub.respond_writing(
+        "PATCH repos/acme/billing-app/issues/comments/901",
+        f"{BASE}/comments",
+        comment(901, f"sdlc-plan\n\n{PLAN}\nA note."),
+    )
+
+    result = run_cli("plan", "publish", "github:1234", "--body-file", str(copy))
+
+    assert result.code == 0, result.err
+    assert result.json["fetched"]["plan"] == "mirrored"
+    assert copy.read_bytes() == (WARNING + PLAN + "\nA note.").encode("utf-8")

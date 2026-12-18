@@ -28,7 +28,7 @@ def comment_of(body: str) -> str:
 def warned(url: str, body: str) -> str:
     """
     The plan as a remote ticket's `plan.md` holds it: under a warning that the
-    file is a copy, since an edit made in it never reaches the plan comment.
+    file only mirrors the plan comment, so an edit made in it never reaches it.
     """
     return (
         "> [!WARNING]\n"
@@ -40,8 +40,8 @@ def warned(url: str, body: str) -> str:
     )
 
 
-# Matched by its alert line and opening phrase, not its whole text, so a copy
-# taken under an older wording loses it too, while a plan that opens with an
+# Matched by its alert line and opening phrase, not its whole text, so a mirror
+# written under an older wording loses it too, while a plan that opens with an
 # alert of its own keeps that.
 WARNING = re.compile(
     r"\A\ufeff?> \[!WARNING\]\r?\n> Local copy of[^\n]*\n(?:>[^\n]*\n)*(?:\r?\n)*"
@@ -53,18 +53,22 @@ def without_warning(text: str) -> str:
     return WARNING.sub("", text, count=1)
 
 
-def edited(copy: str, plans: list[str | None]) -> bool:
+def is_hand_edited(mirror: str, candidates: list[str | None]) -> bool:
     """
-    Whether a remote ticket's `plan.md` holds an edit none of `plans` does.
+    Whether a remote ticket's `plan.md` holds an edit none of `candidates` does.
 
     Each is compared as a write of the plan comment would send it, so the
-    warning, this machine's paths and line endings tell nothing apart.
+    warning, this machine's paths, line endings and trailing whitespace,
+    which a tracker may trim on the round trip, tell nothing apart.
     """
 
-    def sent(text: str) -> str:
-        return without_paths(without_warning(text.replace("\r\n", "\n")))
+    def as_sent(text: str) -> str:
+        sent = without_paths(without_warning(text.replace("\r\n", "\n")))
+        return "\n".join(line.rstrip() for line in sent.strip().split("\n"))
 
-    return sent(copy) not in {sent(plan) for plan in plans if plan is not None}
+    return as_sent(mirror) not in {
+        as_sent(candidate) for candidate in candidates if candidate is not None
+    }
 
 
 def is_plan(text: str | None) -> bool:
