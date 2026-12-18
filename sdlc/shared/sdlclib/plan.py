@@ -20,6 +20,57 @@ def posted(body: str) -> str:
     return f"{MARKER}\n\n{body}"
 
 
+def comment_of(body: str) -> str:
+    """The plan comment that holds `body`, as every write of it sends it."""
+    return posted(without_paths(without_warning(body)))
+
+
+def warned(url: str, body: str) -> str:
+    """
+    The plan as a remote ticket's `plan.md` holds it: under a warning that the
+    file only mirrors the plan comment, so an edit made in it never reaches it.
+    """
+    return (
+        "> [!WARNING]\n"
+        f"> Local copy of this ticket's plan comment: {url}. Do not edit it:"
+        " `fetch` overwrites this file.\n"
+        "> Change the plan with `/sdlc:plan`, or with `plan publish`.\n"
+        "\n"
+        f"{body}"
+    )
+
+
+# Matched by its alert line and opening phrase, not its whole text, so a mirror
+# written under an older wording loses it too, while a plan that opens with an
+# alert of its own keeps that.
+WARNING = re.compile(
+    r"\A\ufeff?> \[!WARNING\]\r?\n> Local copy of[^\n]*\n(?:>[^\n]*\n)*(?:\r?\n)*"
+)
+
+
+def without_warning(text: str) -> str:
+    """`text` without the warning a remote ticket's `plan.md` opens with."""
+    return WARNING.sub("", text, count=1)
+
+
+def is_hand_edited(mirror: str, candidates: list[str | None]) -> bool:
+    """
+    Whether a remote ticket's `plan.md` holds an edit none of `candidates` does.
+
+    Each is compared as a write of the plan comment would send it, so the
+    warning, this machine's paths, line endings and trailing whitespace,
+    which a tracker may trim on the round trip, tell nothing apart.
+    """
+
+    def as_sent(text: str) -> str:
+        sent = without_paths(without_warning(text.replace("\r\n", "\n")))
+        return "\n".join(line.rstrip() for line in sent.strip().split("\n"))
+
+    return as_sent(mirror) not in {
+        as_sent(candidate) for candidate in candidates if candidate is not None
+    }
+
+
 def is_plan(text: str | None) -> bool:
     """Whether a comment is the plan: its first line is the marker and nothing else, as `journal.parse` reads its marker."""
     first = (text or "").replace("\r\n", "\n").lstrip("\ufeff \t\n").partition("\n")[0]

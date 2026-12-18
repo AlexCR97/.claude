@@ -19,7 +19,7 @@ Turn what `$ARGUMENTS` holds into a ticket. A GitHub issue or an Azure DevOps wo
 
 ## Outputs
 
-- A GitHub issue or Azure DevOps work item: its mirror under `raw/`, its journal entries upstream in `journal/`, and `ticket.json`, at the ticket directory `fetch` reports. Report its `ref`, where it is filed, its `type`, what the mirror holds (comments, journal entries written, relations, attachments, naming any attachment that did not download).
+- A GitHub issue or Azure DevOps work item: its mirror under `raw/`, its journal entries upstream in `journal/`, and `ticket.json`, at the ticket directory `fetch` reports. Report its `ref`, where it is filed, its `type`, what the mirror holds (comments, journal entries written, relations, attachments, naming any attachment that did not download). A refresh that reports `fetched.plan` as `edited_locally` is reported and asked about as `${CLAUDE_PLUGIN_ROOT}/shared/sync.md` "Reporting" says.
 - Anything else: a new local ticket, `ticket.json` and `raw/ticket.md` at the paths `resolve --new` reported. Report its `ref`, its `type` and its directory.
 
 ## A GitHub issue

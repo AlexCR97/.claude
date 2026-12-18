@@ -117,7 +117,7 @@ def open_plan_comment(
     fetcher, ticket: layout.TicketDirectory, coordinates: dict[str, str], body: str
 ) -> dict:
     """Post the ticket's first plan comment, pinned where the source can pin."""
-    text = within_limit(fetcher, ticket.source, plan.posted(plan.without_paths(body)))
+    text = within_limit(fetcher, ticket.source, plan.comment_of(body))
     posted = fetcher.post_comment(ticket.id, coordinates, text)
     return {"id": posted["id"], "action": "created", **pin(fetcher, posted)}
 
@@ -134,7 +134,7 @@ def write_plan(found: resolve.Found, coordinates: dict[str, str], body: str) -> 
     existing = plan_comment(fetcher, found, publishing=True)
     if existing is None:
         return open_plan_comment(fetcher, ticket, coordinates, body)
-    text = within_limit(fetcher, ticket.source, plan.posted(plan.without_paths(body)))
+    text = within_limit(fetcher, ticket.source, plan.comment_of(body))
     fetcher.edit_comment(ticket.id, coordinates, existing, text)
     return {"id": existing, "action": "edited"}
 
