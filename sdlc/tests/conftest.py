@@ -504,9 +504,14 @@ AZ_STUB = textwrap.dedent(
 
     body = values("--body")
     if body and body[0].startswith("@"):
-        sent = json.loads(Path(body[0][1:]).read_text(encoding="utf-8"))
-        with (here / "inputs.jsonl").open("a", encoding="utf-8") as log:
-            log.write(json.dumps({"args": args, "input": sent}) + chr(10))
+        raw = Path(body[0][1:]).read_bytes()
+        if "Content-Type=application/octet-stream" in values("--headers"):
+            with (here / "uploads.jsonl").open("a", encoding="utf-8") as log:
+                log.write(json.dumps({"args": args, "b64": base64.b64encode(raw).decode()}) + chr(10))
+        else:
+            sent = json.loads(raw.decode("utf-8"))
+            with (here / "inputs.jsonl").open("a", encoding="utf-8") as log:
+                log.write(json.dumps({"args": args, "input": sent}) + chr(10))
 
     url = values("--url")[0]
     params = sorted(p for p in values("--url-parameters") if not p.startswith("api-version="))
@@ -588,6 +593,17 @@ class AzStub:
         if not log.is_file():
             return []
         return [json.loads(line) for line in log.read_text("utf-8").splitlines()]
+
+    @property
+    def uploads(self) -> list[dict]:
+        """Each binary `--body @file` a call sent as octet-stream: its arguments and its bytes."""
+        log = self.directory / "uploads.jsonl"
+        if not log.is_file():
+            return []
+        return [
+            {"args": entry["args"], "bytes": base64.b64decode(entry["b64"])}
+            for entry in map(json.loads, log.read_text("utf-8").splitlines())
+        ]
 
 
 @pytest.fixture

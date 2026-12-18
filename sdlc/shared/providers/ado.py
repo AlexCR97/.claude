@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import TypedDict
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from sdlclib import journal, layout, plan, process
+from sdlclib import journal, layout, plan, process, proof
 from sdlclib.errors import EXIT_NOT_FOUND, SdlcError
 from sdlclib.pulls import Line
 
@@ -40,6 +40,7 @@ def az_rest(
     *,
     method: str = "get",
     body: Path | None = None,
+    content_type: str = "application/json",
 ) -> None:
     executable = shutil.which("az")
     if not executable:
@@ -62,7 +63,7 @@ def az_rest(
         f"api-version={api_version}",
     ]
     if body is not None:
-        command += ["--body", f"@{body}", "--headers", "Content-Type=application/json"]
+        command += ["--body", f"@{body}", "--headers", f"Content-Type={content_type}"]
     result = process.run(command)
     if result.returncode != 0:
         detail = result.stderr.decode("utf-8", "replace").strip()
@@ -127,6 +128,71 @@ def edit_comment(ticket_id: str, coordinates: dict, comment_id: int, text: str) 
         api_version=COMMENTS_API_VERSION,
         payload={"text": text},
     )
+
+
+def attachments_url(coordinates: dict) -> str:
+    return (
+        f"https://dev.azure.com/{coordinates['organization']}"
+        f"/{quote(coordinates['project'], safe='')}/_apis/wit/attachments"
+    )
+
+
+def upload(coordinates: dict, image: dict) -> str:
+    """The URL Azure DevOps serves an image at, once uploaded; no relation ties it to the work item."""
+    with tempfile.TemporaryDirectory() as scratch:
+        output = Path(scratch) / "response.json"
+        az_rest(
+            attachments_url(coordinates),
+            [f"fileName={image['name']}"],
+            API_VERSION,
+            output,
+            method="post",
+            body=Path(image["path"]),
+            content_type="application/octet-stream",
+        )
+        return json.loads(output.read_text(encoding="utf-8"))["url"]
+
+
+def post_proof(
+    ticket_id: str,
+    coordinates: dict,
+    body: str,
+    images: list[dict],
+    proof_dir: Path,
+    pull: bool = False,
+) -> dict:
+    """
+    Post a proof as one Markdown comment, each image uploaded first and shown inline by its URL.
+
+    An image Azure DevOps refuses is named as left out, and the rest is posted.
+    """
+    uploaded: dict[str, str] = {}
+    refused: list[dict] = []
+    reason = ""
+    for image in images:
+        try:
+            uploaded[image["reference"]] = upload(coordinates, image)
+        except SdlcError as error:
+            refused.append(image)
+            reason = reason or f"Azure DevOps refused the upload ({error.message})"
+    text = proof.IMAGE.sub(
+        lambda match: (
+            f"![{match['alt']}]({uploaded[match['target']]})"
+            if match["target"] in uploaded
+            else match[0]
+        ),
+        body,
+    )
+    if refused:
+        text = proof.text_only(text, refused, reason)
+    # Microsoft documents `<details>` for wiki pages only; until a comment is
+    # seen to render it, the same content goes under a plain heading.
+    posted = post_comment(ticket_id, coordinates, proof.details_as_heading(text))
+    return {
+        "id": posted["id"],
+        "attached": [image["name"] for image in images if image not in refused],
+        "dropped": [{"name": image["name"], "reason": reason} for image in refused],
+    }
 
 
 def comment_ids(raw: dict) -> list[int]:

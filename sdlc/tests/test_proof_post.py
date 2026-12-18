@@ -244,3 +244,112 @@ def test_a_ticket_and_a_pull_request_together_are_refused(
 
     assert result.code != 0
     assert gh_stub.sent == []
+
+
+ADO_ITEM = "https://dev.azure.com/acme/_apis/wit/workItems/1234"
+ADO_COMMENTS = "https://dev.azure.com/acme/billing-app/_apis/wit/workItems/1234/comments"
+ATTACHMENTS = "https://dev.azure.com/acme/billing-app/_apis/wit/attachments"
+ADO_BOTH = ["--coordinate", "organization=acme", "--coordinate", "project=billing-app"]
+UPLOADED = f"{ATTACHMENTS}/5f3c?fileName=claim-1.png"
+
+
+def url_and_method(call: dict) -> tuple[str, str]:
+    args = call["args"]
+    return args[args.index("--method") + 1], args[args.index("--url") + 1]
+
+
+@pytest.fixture
+def ado_with_plan(run_cli, bound, stub_work_item, az_stub):
+    """A mirrored work item that already has its plan comment, at an unmoved rev."""
+    stub_work_item(
+        comments=[
+            {"id": 500, "text": "sdlc-plan\n\nNo plan yet.\n", "createdBy": {"displayName": "Pablo"}}
+        ]
+    )
+    az_stub.respond(f"{ADO_ITEM}?fields=System.Rev", {"rev": 7})
+    assert run_cli("fetch", "ado:1234", *ADO_BOTH).code == 0
+    az_stub.respond(f"{ADO_COMMENTS}?format=markdown", {"id": 502, "version": 1})
+    return az_stub
+
+
+def test_azure_devops_images_are_uploaded_and_shown_inline_in_one_markdown_comment(
+    run_cli, ado_with_plan, proof_dir
+):
+    az_stub = ado_with_plan
+    az_stub.respond(f"{ATTACHMENTS}?fileName=claim-1.png", {"id": "5f3c", "url": UPLOADED})
+
+    result = run_cli("proof", "post", "ado:1234", *ADO_BOTH, "--dir", str(proof_dir()))
+
+    assert result.code == 0, result.err
+    [upload] = az_stub.uploads
+    assert url_and_method(upload) == ("post", ATTACHMENTS)
+    assert upload["bytes"] == PNG
+    [sent] = az_stub.inputs
+    assert url_and_method(sent) == ("post", ADO_COMMENTS)
+    assert "format=markdown" in sent["args"]
+    assert sent["input"] == {
+        "text": posted().replace("./claim-1.png", UPLOADED)
+    }
+    assert not az_stub.asked_for("--method patch")
+    assert result.json["comment"] == {"id": 502}
+    assert result.json["attached"] == ["claim-1.png"]
+
+
+WITH_DETAILS = (
+    "✅ 1 proved — local @ app@8b6f2655\n\n"
+    "**AC1** Expired invitations are rejected.\n\n"
+    "<details>\n<summary>Details</summary>\n\n"
+    "| Claim | Verdict | Tier |\n| ----- | ------- | ---- |\n| AC1 | Proved | T2 |\n\n"
+    "</details>\n"
+)
+AS_HEADING = (
+    "✅ 1 proved — local @ app@8b6f2655\n\n"
+    "**AC1** Expired invitations are rejected.\n\n"
+    "#### Details\n\n"
+    "| Claim | Verdict | Tier |\n| ----- | ------- | ---- |\n| AC1 | Proved | T2 |\n"
+)
+
+
+def test_azure_devops_gets_the_details_block_as_a_plain_heading(
+    run_cli, ado_with_plan, proof_dir
+):
+    directory = proof_dir(text=posted(WITH_DETAILS), images=())
+
+    result = run_cli("proof", "post", "ado:1234", *ADO_BOTH, "--dir", str(directory))
+
+    assert result.code == 0, result.err
+    [sent] = ado_with_plan.inputs
+    assert sent["input"] == {"text": posted(AS_HEADING)}
+
+
+def test_github_keeps_the_details_block_as_written(
+    run_cli, mirrored_with_plan, gh_stub, proof_dir
+):
+    directory = proof_dir(text=posted(WITH_DETAILS), images=())
+    gh_stub.respond_writing(
+        f"POST {BASE}/comments", f"{BASE}/comments", comment(902, posted(WITH_DETAILS))
+    )
+
+    result = run_cli("proof", "post", "github:1234", "--dir", str(directory))
+
+    assert result.code == 0, result.err
+    [call] = [call for call in gh_stub.inputs if "POST" in call["args"]]
+    assert call["input"] == {"body": posted(WITH_DETAILS)}
+
+
+def test_an_azure_devops_upload_that_fails_names_the_image_left_out_and_posts_the_rest(
+    run_cli, ado_with_plan, proof_dir
+):
+    az_stub = ado_with_plan
+    az_stub.fail(f"{ATTACHMENTS}?fileName=claim-1.png", "VS403411: attachment too large")
+
+    result = run_cli("proof", "post", "ado:1234", *ADO_BOTH, "--dir", str(proof_dir()))
+
+    assert result.code == 0, result.err
+    [sent] = az_stub.inputs
+    assert "_Image left out: AC1: the rejection banner (`claim-1.png`)._" in sent["input"]["text"]
+    assert "VS403411" in sent["input"]["text"]
+    assert result.json["attached"] == []
+    [dropped] = result.json["dropped"]
+    assert dropped["name"] == "claim-1.png"
+    assert dropped["reason"].startswith("Azure DevOps refused the upload")

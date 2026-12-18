@@ -13,6 +13,10 @@ from typing import TypedDict
 from .journal import Comment
 
 MARKER = re.compile(r"sdlc-proof `(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z)`")
+DETAILS = re.compile(
+    r"<details>\s*<summary>(?P<summary>.*?)</summary>\s*(?P<content>.*?)\s*</details>",
+    re.DOTALL,
+)
 # A Markdown image whose target is a path, not a URL: one `proof post` attaches.
 IMAGE = re.compile(
     r"!\[(?P<alt>[^\]]*)\]\((?P<target>(?![a-zA-Z][\w+.-]*:)[^)\s]+)\)"
@@ -85,3 +89,8 @@ def text_only(body: str, images: list[dict], reason: str) -> str:
 
     replaced = IMAGE.sub(line, body).rstrip("\n") + "\n"
     return f"{replaced}\n_Images were left out: {reason}._\n"
+
+
+def details_as_heading(body: str) -> str:
+    """Each `<details>` block as a `####` heading over its content, for a tracker that may not render `<details>`."""
+    return DETAILS.sub(lambda match: f"#### {match['summary'].strip()}\n\n{match['content']}", body)
