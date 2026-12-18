@@ -6,7 +6,7 @@ A remote ticket's plan upstream: one comment whose first line is the marker
 import re
 from typing import TypeVar
 
-from . import journal
+from . import journal, proof
 
 Item = TypeVar("Item")
 
@@ -96,11 +96,13 @@ def text_of(texts: list[str], ids: list) -> str | None:
 
 
 def without_sdlc(items: list[Item], comments: list[journal.Comment]) -> list[Item]:
-    """The items whose comment is neither a journal entry nor a plan: what a person wrote."""
+    """The items whose comment is neither a journal entry, a proof nor a plan: what a person wrote."""
     return [
         item
         for item, comment in zip(items, comments, strict=True)
-        if not journal.parse(comment) and not is_plan(comment["text"])
+        if not journal.parse(comment)
+        and not proof.parse(comment)
+        and not is_plan(comment["text"])
     ]
 
 

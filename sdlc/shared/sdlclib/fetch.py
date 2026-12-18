@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
 from . import config as configuration
-from . import filing, journal, layout, providers, resolve
+from . import filing, journal, layout, proof, providers, resolve
 from . import plan as plans
 from .config import Config, describe
 from .errors import EXIT_AMBIGUOUS, SdlcError
@@ -185,6 +185,7 @@ def fetch(
     mirrored = fetcher.fetch(ticket.id, coordinates, ticket.dir / "raw")
 
     mirrored_journal = journal.mirror(mirrored["comments"], ticket.dir / "journal")
+    mirrored_proofs = proof.mirror(mirrored["comments"], ticket.dir / "proofs")
     plan_state = mirror_plan(fetcher, ticket.dir, mirrored["url"], before)
 
     record_path = ticket.dir / "ticket.json"
@@ -205,6 +206,7 @@ def fetch(
         fetched={
             **mirrored["report"],
             "journal": mirrored_journal,
+            "proofs": mirrored_proofs,
             "plan": plan_state,
         },
     )
