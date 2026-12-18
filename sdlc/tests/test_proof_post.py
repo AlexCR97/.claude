@@ -353,3 +353,48 @@ def test_an_azure_devops_upload_that_fails_names_the_image_left_out_and_posts_th
     [dropped] = result.json["dropped"]
     assert dropped["name"] == "claim-1.png"
     assert dropped["reason"].startswith("Azure DevOps refused the upload")
+
+
+LOCAL = "acme/billing-app/local:retry-exports"
+
+
+@pytest.fixture
+def local_ticket(make_ticket):
+    directory = make_ticket("acme", "billing-app", "local", "retry-exports")
+    (directory / "ticket.json").write_text(
+        '{"source": "local", "id": "retry-exports", "type": "user-story"}', encoding="utf-8"
+    )
+    (directory / "raw").mkdir()
+    (directory / "raw" / "ticket.md").write_text("# Retry exports\n", encoding="utf-8")
+    return directory
+
+
+def test_a_local_ticket_keeps_the_proof_in_its_proofs_folder_with_its_images(
+    run_cli, local_ticket, gh_stub, az_stub, proof_dir
+):
+    result = run_cli("proof", "post", LOCAL, "--dir", str(proof_dir()))
+
+    assert result.code == 0, result.err
+    written = local_ticket / "proofs" / f"{NAME}.md"
+    assert written.read_text(encoding="utf-8") == PROOF.replace(
+        "./claim-1.png", f"{NAME}/claim-1.png"
+    )
+    assert (local_ticket / "proofs" / NAME / "claim-1.png").read_bytes() == PNG
+    assert result.json["attached"] == ["claim-1.png"]
+    assert gh_stub.calls == []
+    assert az_stub.calls == []
+
+
+def test_a_local_proof_already_kept_is_refused_and_never_overwritten(
+    run_cli, local_ticket, proof_dir
+):
+    directory = proof_dir()
+    assert run_cli("proof", "post", LOCAL, "--dir", str(directory)).code == 0
+    kept = local_ticket / "proofs" / f"{NAME}.md"
+    kept.write_text("kept as it was\n", encoding="utf-8")
+
+    result = run_cli("proof", "post", LOCAL, "--dir", str(directory))
+
+    assert result.code != 0
+    assert "posted once" in result.err
+    assert kept.read_text(encoding="utf-8") == "kept as it was\n"

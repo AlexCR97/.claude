@@ -305,6 +305,9 @@ def post_proof(
         return post_proof_on_pull(pull, reference_text, directory, body, images)
     if not reference_text:
         raise SdlcError("proof post takes a ticket reference, or --pr for a pull request")
+    local = local_ticket(reference_text, coordinate_arguments, context_text, cwd)
+    if local is not None:
+        return keep_local_proof(local, parsed, images)
     found, coordinates = locate_remote(
         reference_text, coordinate_arguments, context_text, cwd
     )
@@ -329,6 +332,66 @@ def post_proof(
         proofs=fetch.mirror_proofs(reference_text, coordinate_arguments, context_text, cwd),
     )
     return report
+
+
+def local_ticket(
+    reference_text: str,
+    coordinate_arguments: list[str],
+    context_text: str | None,
+    cwd: Path,
+) -> layout.TicketDirectory | None:
+    """The ticket when it is local and in the store; None when it lives upstream."""
+    found = resolve.locate_existing(
+        configuration.load(),
+        resolve.parse_reference(reference_text),
+        coordinate_arguments,
+        layout.parse_context(context_text),
+        cwd,
+    )
+    if providers.load_manifest(found.ticket.source)["capabilities"]["writes_comments"]:
+        return None
+    if not found.exists:
+        raise SdlcError(f"{found.ticket.ref} is not in the store")
+    return found.ticket
+
+
+def keep_local_proof(
+    ticket: layout.TicketDirectory, parsed: proof.Proof, images: list[Image]
+) -> ProofPostReport:
+    """
+    A local ticket has nowhere to post: the proof is kept in its `proofs/`, as a remote one's mirror holds it.
+
+    Its images go in a folder named after the proof, and the references follow them.
+    """
+    proofs_dir = ticket.dir / "proofs"
+    stem = parsed["name"].removesuffix(".md")
+    target = proofs_dir / parsed["name"]
+    if target.exists() or (proofs_dir / stem).exists():
+        raise SdlcError(
+            f"{ticket.ref} already holds the proof {stem}",
+            hint="A proof is posted once; a rerun of the proof posts a new directory.",
+        )
+    moved = {image["reference"]: f"{stem}/{image['name']}" for image in images}
+    text = proof.IMAGE.sub(
+        lambda match: f"![{match['alt']}]({moved[match['target']]})"
+        if match["target"] in moved
+        else match[0],
+        parsed["proof"],
+    )
+    proofs_dir.mkdir(parents=True, exist_ok=True)
+    if images:
+        (proofs_dir / stem).mkdir()
+    for image in images:
+        (proofs_dir / stem / image["name"]).write_bytes(Path(image["path"]).read_bytes())
+    with target.open("x", encoding="utf-8", newline="\n") as file:
+        file.write(text)
+    return ProofPostReport(
+        ref=ticket.ref,
+        ticket_dir=str(ticket.dir),
+        comment={"path": str(target)},
+        attached=[image["name"] for image in images],
+        dropped=[],
+    )
 
 
 def proof_names(found: resolve.Found) -> list[str]:
