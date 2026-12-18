@@ -45,8 +45,15 @@ with sync_playwright() as p:
         page.get_by_role("button", name="Sign in").click()
         page.wait_for_url(f"{base}/**")
     page.goto(f"{base}/orders")
-    print(page.get_by_role("heading", level=1).inner_text())
-    page.screenshot(path=sys.argv[1] if len(sys.argv) > 1 else "proof.png")
+    deciding = page.get_by_role("heading", level=1)
+    print(deciding.inner_text())
+    out = sys.argv[1] if len(sys.argv) > 1 else "proof.png"
+    page.screenshot(path=out.replace(".png", "-full.png"), full_page=True)
+    # The reviewer's image: the region that settles the claim, its deciding element outlined.
+    deciding.evaluate("el => { el.style.outline = '3px solid #e5484d'; el.style.outlineOffset = '4px'; }")
+    region = deciding.locator("xpath=..")
+    region.scroll_into_view_if_needed()
+    region.screenshot(path=out)
     browser.close()
 ```
 
@@ -54,6 +61,8 @@ with sync_playwright() as p:
 - **Never fill a credential into a page whose host is not `BASE_URL`'s or `LOGIN_URL`'s.** A redirect to an unexpected host stops the script.
 - **No tracing or video of the sign-in.** A Playwright trace records what was typed.
 - **Screenshots after sign-in only**, of the page that settles the claim.
+- **The reviewer's screenshot is cropped and outlined.** Keep the full page for the record, and take the image the proof comment shows ([`../proofs.md`](../proofs.md#the-proof-comment)) of the region around the deciding element, with that element outlined by CSS injected just before capture. A before and after pair only for a claim about a visible change.
+- **Only the proof identity's test data shows.** A crop that would show anyone else's data is masked (`page.screenshot(mask=[...])` over it), or the claim's evidence is a text callout instead.
 
 ## Signing in interactively
 

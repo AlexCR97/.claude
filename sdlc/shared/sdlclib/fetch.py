@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
 from . import config as configuration
-from . import filing, journal, layout, providers, resolve
+from . import filing, journal, layout, proof, providers, resolve
 from . import plan as plans
 from .config import Config, describe
 from .errors import EXIT_AMBIGUOUS, SdlcError
@@ -55,6 +55,7 @@ class CheckReport(TypedDict):
     coordinates: NotRequired[dict[str, str]]
     last_fetched_at: NotRequired[str | None]
     journal: NotRequired[journal.Comparison]
+    proofs: NotRequired[proof.Compared]
 
 
 def in_current_layout(fetcher, mirror: dict) -> bool:
@@ -185,6 +186,7 @@ def fetch(
     mirrored = fetcher.fetch(ticket.id, coordinates, ticket.dir / "raw")
 
     mirrored_journal = journal.mirror(mirrored["comments"], ticket.dir / "journal")
+    mirrored_proofs = proof.mirror(mirrored["comments"], ticket.dir / "proofs")
     plan_state = mirror_plan(fetcher, ticket.dir, mirrored["url"], before)
 
     record_path = ticket.dir / "ticket.json"
@@ -205,6 +207,7 @@ def fetch(
         fetched={
             **mirrored["report"],
             "journal": mirrored_journal,
+            "proofs": mirrored_proofs,
             "plan": plan_state,
         },
     )
@@ -280,6 +283,36 @@ def mirror_journal(
     `checkpoint` runs this after posting, so the entry reaches `journal/` as
     upstream holds it, without the refresh a full fetch would be.
     """
+    ticket, comments = comments_upstream(
+        reference_text, coordinate_arguments, context_text, cwd
+    )
+    return JournalReport(
+        ref=ticket.ref,
+        ticket_dir=str(ticket.dir),
+        journal=journal.mirror(comments, ticket.dir / "journal"),
+    )
+
+
+def mirror_proofs(
+    reference_text: str,
+    coordinate_arguments: list[str],
+    context_text: str | None,
+    cwd: Path,
+) -> proof.Mirrored:
+    """Mirror only the proof comments upstream, as `mirror_journal` does the journal, after `proof post`."""
+    ticket, comments = comments_upstream(
+        reference_text, coordinate_arguments, context_text, cwd
+    )
+    return proof.mirror(comments, ticket.dir / "proofs")
+
+
+def comments_upstream(
+    reference_text: str,
+    coordinate_arguments: list[str],
+    context_text: str | None,
+    cwd: Path,
+) -> tuple[layout.TicketDirectory, list[journal.Comment]]:
+    """The ticket and its comments as upstream holds them now, read against its mirror."""
     config = configuration.load()
     context = layout.parse_context(context_text)
     found = resolve.locate_existing(
@@ -300,12 +333,7 @@ def mirror_journal(
     mirror = read_mirror(raw_json)
     fetcher = providers.load_fetcher(ticket.source)
     answer = fetcher.check(ticket.id, coordinates, mirror)
-    comments = fetcher.comments_of(answer.get("upstream") or mirror)
-    return JournalReport(
-        ref=ticket.ref,
-        ticket_dir=str(ticket.dir),
-        journal=journal.mirror(comments, ticket.dir / "journal"),
-    )
+    return ticket, fetcher.comments_of(answer.get("upstream") or mirror)
 
 
 def check(
@@ -394,9 +422,9 @@ def assess(config: Config, found: resolve.Found) -> tuple[CheckReport, dict | No
     live = answer["fingerprint"]
     upstream = answer.get("upstream")
     changed = live != recorded
-    entries = journal.compare(
-        fetcher.comments_of(upstream or mirror), ticket.dir / "journal"
-    )
+    comments = fetcher.comments_of(upstream or mirror)
+    entries = journal.compare(comments, ticket.dir / "journal")
+    proofs = proof.compare(comments, ticket.dir / "proofs")
     # Every checkpoint and plan edit posts a comment, which moves the revision;
     # telling those apart keeps `resume` and `submit` from calling for a
     # refresh of the ticket's content after each one.
@@ -411,7 +439,8 @@ def assess(config: Config, found: resolve.Found) -> tuple[CheckReport, dict | No
         fetcher, mirror
     ):
         status = "plan_changed"
-    elif entries["unmirrored"]:
+    elif entries["unmirrored"] or proofs["unmirrored"]:
+        # A proof another machine posted is mirrored by the same refresh as an entry.
         status = "journal_unmirrored"
     else:
         status = "journal_only" if changed else "unchanged"
@@ -419,4 +448,5 @@ def assess(config: Config, found: resolve.Found) -> tuple[CheckReport, dict | No
     report["coordinates"] = coordinates
     report["last_fetched_at"] = record.get("last_fetched_at")
     report["journal"] = entries
+    report["proofs"] = proofs
     return report, upstream or mirror

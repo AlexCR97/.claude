@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import TypedDict
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from sdlclib import journal, layout, plan, process
+from sdlclib import journal, layout, plan, process, proof
 from sdlclib.errors import EXIT_NOT_FOUND, SdlcError
 from sdlclib.pulls import Line
 
@@ -127,6 +127,112 @@ def edit_comment(ticket_id: str, coordinates: dict, comment_id: int, text: str) 
         api_version=COMMENTS_API_VERSION,
         payload={"text": text},
     )
+
+
+def attachments_url(coordinates: dict) -> str:
+    return (
+        f"https://dev.azure.com/{coordinates['organization']}"
+        f"/{quote(coordinates['project'], safe='')}/_apis/wit/attachments"
+    )
+
+
+def upload(coordinates: dict, image: dict) -> str:
+    """
+    The URL Azure DevOps serves an image at, once uploaded; no relation ties it to the work item.
+
+    `az rest --body @file` reads the file as text and corrupts an image, so
+    `curl` sends the bytes, signed in with a token `az` issues. The token
+    reaches `curl` on its standard input, never on a command line.
+    """
+    curl = shutil.which("curl")
+    if not curl:
+        raise SdlcError("curl was not found on PATH", hint="Install curl, then post the proof again.")
+    token = az_token()
+    result = process.run(
+        [
+            curl,
+            "--silent",
+            "--show-error",
+            "--fail-with-body",
+            "--request",
+            "POST",
+            attachments_url(coordinates),
+            "--url-query",
+            f"fileName={image['name']}",
+            "--url-query",
+            f"api-version={API_VERSION}",
+            "--header",
+            "@-",
+            "--header",
+            "Content-Type: application/octet-stream",
+            "--data-binary",
+            f"@{image['path']}",
+        ],
+        input=f"Authorization: Bearer {token}\n".encode(),
+    )
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout).decode("utf-8", "replace").strip()
+        raise SdlcError(f"the upload of {image['name']} failed: {detail}")
+    return json.loads(result.stdout.decode("utf-8"))["url"]
+
+
+def az_token() -> str:
+    executable = shutil.which("az")
+    if not executable:
+        raise SdlcError("the Azure CLI ('az') was not found on PATH", hint=AZ_HINT)
+    result = process.run(
+        [
+            executable,
+            "account",
+            "get-access-token",
+            "--resource",
+            RESOURCE,
+            "--query",
+            "accessToken",
+            "--output",
+            "tsv",
+        ]
+    )
+    token = result.stdout.decode("utf-8", "replace").strip()
+    if result.returncode != 0 or not token:
+        detail = result.stderr.decode("utf-8", "replace").strip()
+        raise SdlcError(f"Azure DevOps rejected the sign-in: {detail}", hint=SIGN_IN_HINT)
+    return token
+
+
+def post_proof(
+    ticket_id: str,
+    coordinates: dict,
+    body: str,
+    images: list[dict],
+    proof_dir: Path,
+    pull: bool = False,
+) -> dict:
+    """
+    Post a proof as one Markdown comment, each image uploaded first and shown inline by its URL.
+
+    An image Azure DevOps refuses is named as left out, and the rest is posted.
+    """
+    uploaded: dict[str, str] = {}
+    refused: list[dict] = []
+    reason = ""
+    for image in images:
+        try:
+            uploaded[image["reference"]] = upload(coordinates, image)
+        except SdlcError as error:
+            refused.append(image)
+            reason = reason or f"Azure DevOps refused the upload ({error.message})"
+    text = proof.retarget(body, uploaded)
+    if refused:
+        text = proof.text_only(text, refused, reason)
+    # Microsoft documents `<details>` for wiki pages only; until a comment is
+    # seen to render it, the same content goes under a plain heading.
+    posted = post_comment(ticket_id, coordinates, proof.details_as_heading(text))
+    return {
+        "id": posted["id"],
+        "attached": [image["name"] for image in images if image not in refused],
+        "dropped": [{"name": image["name"], "reason": reason} for image in refused],
+    }
 
 
 def comment_ids(raw: dict) -> list[int]:
@@ -450,7 +556,15 @@ def fetch(ticket_id: str, coordinates: dict, raw_dir: Path) -> dict:
 
     attachments = find_attachments(work_item, comments, organization)
     raw_dir.mkdir(parents=True, exist_ok=True)
-    outcomes = [download(attachment, raw_dir) for attachment in attachments]
+    proof_comments = {
+        f"comment:{comment['id']}" for comment in comments if proof.parse_text(comment.get("text"))
+    }
+    outcomes = [
+        proof.record_image(attachment)
+        if attachment["found_in"] in proof_comments
+        else download(attachment, raw_dir)
+        for attachment in attachments
+    ]
 
     raw = {
         "meta": {

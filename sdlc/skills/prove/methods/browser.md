@@ -6,7 +6,7 @@ The method for proving a claim at T5 through a web application's pages, signed i
 
 1. **Write the claim as a user's path**: the pages a user opens, what they enter or click, and what the claim predicts they see. Stop at the first page that settles it.
 2. **Script it** with Playwright, signed in as `browser.md` says, one script per claim. Locate by role, label and text, as a user reads the page, never by a CSS path that a restyle breaks. Wait for what the claim is about to appear, not for a fixed time.
-3. **Print what settles the claim**: the text, the count of rows, the state of a control. Take a screenshot of that page into the scratchpad; it is evidence, and it is what a reviewer looks at first.
+3. **Print what settles the claim**: the text, the count of rows, the state of a control. Take a full-page screenshot into the scratchpad for the record. When seeing the page is key to the claim, also take the reviewer's image: cropped to the region that settles it, the deciding element outlined, nothing but the proof identity's test data in view, as [`web.md`](../../../shared/connections/web.md) says. It is what the proof comment shows, and what a reviewer looks at first.
 4. **Fall back to driving the browser pane** when no script can sign in or the claim is visual (a layout, a rendering): the user signs the proof identity in, and the check is done by reading and clicking. Say the proof was interactive.
 
 ## Evidence

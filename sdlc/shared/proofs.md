@@ -80,11 +80,11 @@ A proof may run on production, which is often the only place a claim about real 
 - **Writes** need a proof plan that names the environment as production, approved after the user's own message asked for a proof on production.
 - **Every production write has a cleanup**, or the plan says plainly what stays behind and the user accepts it in the same yes.
 - **No write that reaches real people or moves money.** A plan never includes a step that emails, messages or notifies a real user, charges, pays, refunds or transfers anything, or changes what a real user sees. A claim that can only be proved that way is reported unproven on production, with where it could be proved instead.
-- **Values read from production stay there.** None goes into a command against a non-production connection, and none is saved to a file.
+- **Values read from production stay there.** None goes into a command against a non-production connection, none is saved to a file, and none reaches the proof comment, which holds no screenshot from production.
 
 ## The report
 
-The report leads with one row per claim:
+The report in chat leads with one row per claim:
 
 | Claim | Verdict | Tier | Method | Evidence |
 | ----- | ------- | ---- | ------ | -------- |
@@ -94,13 +94,53 @@ The report leads with one row per claim:
 
 Below the table, for each claim below T5, one line on why it stopped there and what would reach higher, as in "T3 reached; T5 needs a proof identity in QA". Then anything left unproven and why.
 
+## The proof comment
+
+Each proof run is posted as one comment, written for a reviewer who wants to read and see the result fast ([ADR 0022](../docs/adr/0022-a-proof-is-its-own-comment.md)). It is the proof directory's `comment.md`:
+
+````markdown
+sdlc-proof `2026-12-18T14-05-09Z`
+
+✅ 2 proved · ⚠️ 1 inconclusive — QA @ api@8b6f2655
+
+**AC1 · Proved** — Expired invitations are rejected. Look at the red banner: the link is refused, not just hidden.
+
+![AC1: the rejection banner](./ac1.png)
+
+**AC3 · Inconclusive** — The digest is sent once. The job ran, but its log and the inbox disagree on the count.
+
+```text
+digest job: 1 sent
+inbox:      2 received
+```
+
+<details>
+<summary>Details</summary>
+
+| Claim | Verdict | Tier | Method | Evidence |
+| ----- | ------- | ---- | ------ | -------- |
+
+{the shortfall lines, what was left unproven, each write and its cleanup}
+
+</details>
+````
+
+- **The marker** is the comment's whole first line: ``sdlc-proof `{YYYY-MM-DDTHH-MM-SSZ}` ``, the UTC time the proof started, the same name as its directory. A comment whose first line does not match is not a proof.
+- **The headline line** comes first: the count of each verdict present, as `✅ N proved`, `⬜ N unproven`, `⚠️ N inconclusive` and `❌ N disproved`, then the environment and the commit proved (`{repository}@{short sha}`).
+- **One block per claim**, ordered proved, unproven, inconclusive, disproved, each keeping its criterion number (`AC3`) or, for a claim not on the ticket, its number in the claim list. The claim in a few words and its verdict in bold, then one callout sentence saying what to look at, then one piece of evidence.
+- **The evidence is a screenshot only when seeing it is key** to the reviewer's judgement: a page, a rendered state, a visible change, a before and after pair only for a claim about a visible change. Each one is cropped to the region that settles the claim, with the deciding element outlined ([`connections/web.md`](connections/web.md)). Otherwise it is well-structured text: a sentence, or a code block of at most 5 lines holding the deciding value. API, data and local-run evidence is never an image of a terminal.
+- **The details** come last, inside `<details>`: the full report table, the shortfall lines, what was left unproven, and each write with its cleanup. On Azure DevOps `proof post` turns the block into a `#### Details` heading.
+- **A production proof posts text only:** no screenshot and no value read from production, its evidence described in words.
+- **Masking.** A screenshot shows only the proof identity's own test data. A crop that would show anyone else's data is masked, or the claim gets a text callout in its place.
+- **Posted once, never edited.** A rerun is a new directory and a new comment; a failed or inconclusive run is posted like any other.
+
 ## The record
 
 A proof is reported in chat, and kept where a later reader finds it:
 
-- **With a ticket**, under its `artifacts/proofs/{YYYY-MM-DDTHH-MM-SSZ}/`, the UTC time the proof started, as [`artifacts.md`](artifacts.md) says, a session cache of this machine that the journal's `### Proof` section outlasts: each check's script, its captured output and its screenshots, and a `README.md` holding the claims and where they came from (the ticket's criteria; agreed with the user but not on the ticket; or decided by a ship run, not agreed with the developer), the environment, the commit proved (`{repository}@{short sha}` per repository) and how it is known: read from the deployed build (an image tag, a release, a version endpoint), or assumed, with what it was assumed from, the report table and the shortfall lines. Append-only: a proof run again writes a new directory. A production result is never saved: its row's evidence is described in words, and its scripts are kept without their output.
-- **In the journal**: the next journal entry carries the proof as its `### Proof` section ([`journal.md`](journal.md)), so on a remote ticket the verdicts reach the issue or work item upstream.
-- **In the pull request**: `/sdlc:pr` puts the verdict table under `## Evidence`, one row per claim (claim, verdict, tier, environment, commit), stating results, never restating the acceptance criteria. A local record cannot be linked from a pull request; on a remote ticket the row links the journal comment instead.
-- **Without a ticket**, in an environment: under the environment's `proofs/{YYYY-MM-DDTHH-MM-SSZ}/`, laid out as a ticket's proof directory is, so the next proof there, `/sdlc:prove-setup`'s check among them, can read what this one found ([`environments.md`](environments.md#proofs-without-a-ticket)). A production environment's results are never saved, as above. Proved `local` with no ticket: chat only, the scripts left in the session's scratchpad. With a pull request but no ticket, its `## Evidence` holds the table either way.
+- **With a ticket**, under its `artifacts/proofs/{YYYY-MM-DDTHH-MM-SSZ}/`, the UTC time the proof started, as [`artifacts.md`](artifacts.md) says, a session cache of this machine: each check's script, its captured output and its full screenshots, and `comment.md`, the proof comment exactly as posted, with the cropped images it references beside it. `comment.md`'s details hold the claims and where they came from (the ticket's criteria; agreed with the user but not on the ticket; or decided by a ship run, not agreed with the developer), the environment, the commit proved (`{repository}@{short sha}` per repository) and how it is known: read from the deployed build (an image tag, a release, a version endpoint), or assumed, with what it was assumed from. Append-only: a proof run again writes a new directory. A production result is never saved: its row's evidence is described in words, and its scripts are kept without their output.
+- **On the ticket**: `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" proof post <ref> --dir <proof directory>` posts `comment.md` as the proof comment, its images attached, mirrors it into the ticket's `proofs/`, and reports the comment's URL on GitHub. On a local ticket it writes the same body to `proofs/{YYYY-MM-DDTHH-MM-SSZ}.md`, its images beside it in `proofs/{YYYY-MM-DDTHH-MM-SSZ}/`. A failed post leaves the directory as it was, to post again with the same command.
+- **In the pull request**: `/sdlc:pr` puts the verdict table under `## Evidence`, one row per claim (claim, verdict, tier, environment, commit), stating results, never restating the acceptance criteria, each row linking the proof comment it came from. A local ticket's rows link nothing.
+- **Without a ticket**, with a pull request: `proof post --pr {owner}/{repository}#{n} --dir <proof directory>` posts the comment on the pull request, and nothing is mirrored. In an environment, the proof directory is kept under the environment's `proofs/{YYYY-MM-DDTHH-MM-SSZ}/`, laid out as a ticket's proof directory is, so the next proof there, `/sdlc:prove-setup`'s check among them, can read what this one found ([`environments.md`](environments.md#proofs-without-a-ticket)). A production environment's results are never saved, as above. Proved `local` with no ticket and no pull request: chat only, the scripts left in the session's scratchpad.
 
 A passing script is worth keeping as a test when the project already has an end-to-end suite: offer once to turn it into one, in the suite's own framework and conventions. Without such a suite, nothing is offered: a suite is a decision of its own.
