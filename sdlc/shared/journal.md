@@ -35,11 +35,6 @@ An entry is about 250 words: what a later session needs to pick the work up, and
 - **{what was decided}** - {why, over what}{; cost if wrong: {what breaks or must be redone}}
 - **{what was assumed}** (assumed) - {its basis}{; cost if wrong: ...}
 
-### Proof
-
-| Claim | Verdict | Tier | Environment | Commit |
-| ----- | ------- | ---- | ----------- | ------ |
-
 ### Open questions
 
 - {the question, and who or what can answer it}
@@ -58,10 +53,10 @@ An entry is about 250 words: what a later session needs to pick the work up, and
 - **Done holds at most five outcomes**, each one line: what changed, never an attempt or what the session merely observed.
 - **A decision is one line**: what was decided in bold, then why. Under the ship flag it ends with its cost if wrong, as [Ship runs](conventions.md#ship-runs) says; elsewhere the cost is optional. What the plan left unspecified and the session assumed is a decision marked `(assumed)`, its basis as the why. A decision copied from the plan's Decisions (`plan.md`) keeps its wording, less its `Affects` clause.
 - **Decisions stated earlier in the session**, such as an `implement` run's report, are carried over: that report is their only record. Every decision reaches the entry, so an entry with many runs past the budget there and nowhere else.
-- **Proof** holds the verdict table of each `/sdlc:prove` run this session made, as [`proofs.md`](proofs.md#the-record) says, with a claim named in a few words and the shortfall lines below it; the full record is under `artifacts/proofs/`. It sits outside the word budget.
+- **No Proof section.** A proof is posted as its own comment ([`proofs.md`](proofs.md#the-proof-comment), [ADR 0022](../docs/adr/0022-a-proof-is-its-own-comment.md)), never copied into an entry.
 - **Open questions and Blockers are one line each.**
-- **Omit an empty Done, Decisions, Proof, Open questions or Blockers section.**
-- **This shape is for new entries.** An earlier entry, and the comment that posted it, keep the shape they were written in: a title linking the ticket, then a `## {time} UTC - {step}` line. A reader takes that line's step as where it stopped, and its Inferences section as assumed decisions.
+- **Omit an empty Done, Decisions, Open questions or Blockers section.**
+- **This shape is for new entries.** An earlier entry, and the comment that posted it, keep the shape they were written in: a title linking the ticket, then a `## {time} UTC - {step}` line. A reader takes that line's step as where it stopped, and its Inferences section as assumed decisions. An earlier entry's `### Proof` table is the proof of its day, read as it stands.
 
 An entry in this shape:
 
@@ -95,7 +90,7 @@ An entry in this shape:
 
 ## Posted entry
 
-A remote ticket's journal lives upstream: `checkpoint` posts every new entry as one comment on the GitHub issue or Azure DevOps work item with `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" journal post <ref> --body-file <path>` (adding `--context` when the session has one), and writes no file of its own. The verb posts the plan comment first when the ticket has none ([`plan.md`](plan.md) "Upstream"), then the entry, then mirrors the journal into `journal/` as upstream holds it ([Mirrored entry](#mirrored-entry)). A local ticket's entries are files on disk only. The journal and the plan go upstream; artifacts stay local, as a session cache ([`artifacts.md`](artifacts.md)).
+A remote ticket's journal lives upstream: `checkpoint` posts every new entry as one comment on the GitHub issue or Azure DevOps work item with `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" journal post <ref> --body-file <path>` (adding `--context` when the session has one), and writes no file of its own. The verb posts the plan comment first when the ticket has none ([`plan.md`](plan.md) "Upstream"), then the entry, then mirrors the journal into `journal/` as upstream holds it ([Mirrored entry](#mirrored-entry)). A local ticket's entries are files on disk only. The journal and the plan go upstream; artifacts stay local, as a session cache ([`artifacts.md`](artifacts.md)), but for a proof's comment and its images, which `proof post` posts ([`proofs.md`](proofs.md#the-record)).
 
 ````markdown
 sdlc-journal-entry `2026-11-23T14-05-09Z.md`
@@ -121,7 +116,7 @@ A remote ticket's `journal/` is part of its mirror, and only `fetch` writes it. 
   - `journal`: `upstream`, every entry's name, oldest first; `unmirrored`, those `journal/` lacks; and while any is unmirrored, `newest_unmirrored`, `{name, entry, author}`, the newest of them in full. With `changed` it reads the live comments, otherwise the mirror's.
   - `status`, the one value a skill acts on. Every post moves the revision, so after a checkpoint `changed` is true and `status` says whether that is all it was:
     - `unchanged`: the revision has not moved, and `journal/` holds every entry upstream.
-    - `journal_only`: nothing but journal entries differs from the mirror, all of them already in `journal/` (this machine's own posts).
+    - `journal_only`: nothing but sdlc's own comments, journal entries and proof comments, differs from the mirror, every journal entry already in `journal/` (this machine's own posts). Proof comments are mirrored into `proofs/` ([`proofs.md`](proofs.md#the-proof-comment)); one not yet mirrored never changes the status.
     - `journal_unmirrored`: nothing but journal entries differs from the mirror, and `journal.unmirrored` lists some `journal/` lacks.
     - `plan_changed`: nothing but sdlc's own comments differs, and the plan comment is among them: it was edited, or first posted, elsewhere. `sync` refreshes `plan.md`; `plan publish` refuses until it has.
     - `changed`: something besides journal entries and the plan comment differs.

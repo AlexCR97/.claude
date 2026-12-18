@@ -16,7 +16,7 @@ Brief a fresh session on the ticket `$ARGUMENTS` names. Everything needed is on 
 
 ## Reads
 
-Sync first: `sync <reference>`, with `--context` as above. Its result feeds reads 3 and 7.
+Sync first: `sync <reference>`, with `--context` as above. Its result feeds reads 3, 7 and 8.
 
 1. **The ticket**, from the ticket directory `resolve` reports: `raw/ticket.md` for a local ticket, else the mirror `raw/raw.json` (GitHub: `issue`, `comments`, `parent`, `blocked_by`; Azure DevOps: `work_item`, `comments`, `relations`). Two or three sentences: the goal and what done looks like. Not a dump.
 2. **The plan**, if there is one: the Progress table, the Workspace, and each step that is `In Progress` or `Blocked`, then the first `Pending` one. Report a stale-looking status; never correct it.
@@ -24,14 +24,15 @@ Sync first: `sync <reference>`, with `--context` as above. Its result feeds read
 4. **The code**: in each worktree of the plan's Workspace, git reads only (branch, HEAD, uncommitted and untracked files, stashes, commits ahead of the base branch). Compare the invocation directory and the entry's **Where** with the Workspace and say plainly when they differ: every plan target is relative to a worktree. The base branch's movement is as of the last fetch; this skill does not fetch.
 5. **Artifacts** the plan cites for the in-flight or next step, and `planning/`: their `README.md` files. Never run a script under `artifacts/`, even a read-only one.
 6. **Pull requests**, with the live statuses its sync read.
-7. **Upstream**, from the sync: `upstream.status` (defined in `journal.md`, "Mirrored entry") and `upstream.fields`.
+7. **The latest proof**, when there is one: the greatest name in `proofs/`, which sync mirrored from upstream (a remote ticket) or `proof post` kept (a local one). Its headline line, verbatim, and the link to its comment as `/sdlc:pr` builds it. When its commit (`{repository}@{short sha}` in the headline line) is not the worktree's HEAD, say it is stale: the work moved on since it was proved.
+8. **Upstream**, from the sync: `upstream.status` (defined in `journal.md`, "Mirrored entry") and `upstream.fields`.
    - Nothing refreshed: nothing to say.
    - Refreshed (a `never_mirrored` ticket was mirrored now; say so): say what kind of change each field is from the refreshed mirror: title, state, labels or tags, description, acceptance criteria, new comments (author, age, a snippet), relations. A journal entry is no new comment: read 3 covers it. A new comment answering an open question of the journal is the most valuable finding. A changed description or acceptance criteria under the plan is asked about as `sync.md` says.
    - A failed sync: its error in one line; it never blocks the briefing, which then comes from the mirror as it was.
 
 ## The briefing
 
-One message, sections in this order, any with nothing to say omitted: the ticket (reference, title, type, state, product), **The work**, **Where it stopped** (the entry's source, then its Stopped at, verbatim), **Progress**, **Code**, **Pull requests**, **Carried forward** (open decisions, questions and blockers of the entry), **Changed upstream**, and last **Next**, the entry's Next line verbatim. Without a journal, Next is the plan's first `In Progress`, `Blocked` or `Pending` step, labelled as inferred; without a plan, `/sdlc:plan <reference>`. Exactly one next action closes the briefing.
+One message, sections in this order, any with nothing to say omitted: the ticket (reference, title, type, state, product), **The work**, **Where it stopped** (the entry's source, then its Stopped at, verbatim), **Progress**, **Code**, **Pull requests**, **Proof**, **Carried forward** (open decisions, questions and blockers of the entry), **Changed upstream**, and last **Next**, the entry's Next line verbatim. Without a journal, Next is the plan's first `In Progress`, `Blocked` or `Pending` step, labelled as inferred; without a plan, `/sdlc:plan <reference>`. Exactly one next action closes the briefing.
 
 When the session has no context, adopt the ticket's namespace and product for the session: open the briefing with `Session context: {namespace}/{product} (adopted from {reference})` and pass `--context` on every later call. This lives in the conversation only. A context that is set is never replaced; where the ticket is outside it, say so.
 

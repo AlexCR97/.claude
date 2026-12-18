@@ -325,6 +325,10 @@ _Avoid_: Gate, checkpoint (that names recording a session)
 A claim's verdict (proved, disproved or inconclusive) with the tier, method and evidence that settled it, observed this run in the most realistic setting the session could reach. Written by `/sdlc:prove`; its format is `shared/proofs.md`.
 _Avoid_: Verification, attestation, test result, Probe (that names a script kind)
 
+**Proof comment**:
+One proof run posted on its ticket as one comment, never edited: the marker ``sdlc-proof `{time}` `` on its first line, then a headline line of verdict counts, environment and commit, one block per claim with its evidence, and the details last. Posted by `proof post`, its key images attached; mirrored into the ticket's `proofs/`, and kept there as a file on a local ticket. Journal entries carry no proof.
+_Avoid_: Proof entry, proof report (that names the chat report)
+
 **Claim**:
 One statement about behaviour that a check can settle: an acceptance criterion, a behaviour a pull request says it adds, or a statement the user gives. A proof settles each claim on its own.
 _Avoid_: Assertion, requirement

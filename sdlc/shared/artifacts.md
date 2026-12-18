@@ -2,14 +2,14 @@
 
 Everything a run produces that is not a change to the workspace lives under the ticket directory's `artifacts/`. An artifact is a record of how the ticket was investigated, never a deliverable: it is not copied into a repository unless a plan step says to. Nothing generated is written directly in the ticket directory.
 
-`artifacts/` is a session cache of this machine: it does not travel with a remote ticket, and is not uploaded anywhere. What must outlast it, a spike's finding, a decision a scout settled, a proof's verdicts, goes inline into the journal entry or the plan, which live upstream for a remote ticket ([ADR 0021](../docs/adr/0021-a-remote-ticket-lives-upstream.md)).
+`artifacts/` is a session cache of this machine: it does not travel with a remote ticket, and is not uploaded anywhere. What must outlast it, a spike's finding or a decision a scout settled, goes inline into the journal entry or the plan, which live upstream for a remote ticket ([ADR 0021](../docs/adr/0021-a-remote-ticket-lives-upstream.md)). The one exception is a proof: `proof post` posts its `comment.md` as the proof comment, and uploads the images that comment references with it ([ADR 0022](../docs/adr/0022-a-proof-is-its-own-comment.md)).
 
 ```
 {ticket directory}/artifacts/
 ├── planning/        research done to build the plan; written by `plan`
 ├── shared/          artifacts more than one step reads; written by `implement`
 ├── step-{N}.{M}/    everything one plan step produced; written by `implement`
-├── proofs/{time}/   one proof's scripts, captures and report; written by `prove`
+├── proofs/{time}/   one proof's scripts, captures and comment.md; written by `prove`
 └── scripts/{name}/  one-off scripts and their profiles; written by `/sdlc:script`
 ```
 
