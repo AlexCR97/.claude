@@ -14,6 +14,8 @@ Usage:
                                 [--coordinate name=value ...]
     python sdlc.py journal post <ref> --body-file <path> [--context namespace[/product]]
                                 [--coordinate name=value ...]
+    python sdlc.py proof post [<ref> | --pr <owner/repository#n>] --dir <proof dir>
+                              [--context namespace[/product]] [--coordinate name=value ...]
     python sdlc.py guard check --op <operation> [--repo <dir>] [--branch <name>]
                                [--context namespace[/product]]
     python sdlc.py guard protected [--repo <dir>] [--branch <name>] [--context namespace[/product]]
@@ -128,6 +130,20 @@ def verb_journal(args: argparse.Namespace) -> int:
         publish.post_journal(
             args.ref,
             body_path=args.body_file,
+            coordinate_arguments=args.coordinate,
+            context_text=args.context,
+            cwd=Path.cwd(),
+        )
+    )
+    return EXIT_OK
+
+
+def verb_proof(args: argparse.Namespace) -> int:
+    emit(
+        publish.post_proof(
+            args.ref,
+            proof_dir=args.dir,
+            pull=args.pr,
             coordinate_arguments=args.coordinate,
             context_text=args.context,
             cwd=Path.cwd(),
@@ -338,6 +354,36 @@ def build_parser() -> argparse.ArgumentParser:
         help="where the ticket lives upstream, once per coordinate",
     )
     journaling.set_defaults(handler=verb_journal)
+
+    proving = verbs.add_parser(
+        "proof",
+        help="post a proof directory as one comment, its images attached, then mirror it back",
+    )
+    proving.add_argument("action", choices=["post"])
+    proving.add_argument(
+        "ref", nargs="?", help="the ticket's reference, as github:1234; none with --pr"
+    )
+    proving.add_argument(
+        "--dir",
+        required=True,
+        help="the proof directory: comment.md, marker line first, and the images it references",
+    )
+    proving.add_argument(
+        "--pr",
+        help="a pull request with no ticket, as owner/repository#n; posted to, never mirrored",
+    )
+    proving.add_argument(
+        "--context",
+        help="the session's namespace[/product]; it prefers, and never moves a filed ticket",
+    )
+    proving.add_argument(
+        "--coordinate",
+        action="append",
+        default=[],
+        metavar="NAME=VALUE",
+        help="where the ticket lives upstream, once per coordinate",
+    )
+    proving.set_defaults(handler=verb_proof)
 
     guarding = verbs.add_parser(
         "guard", help="ask whether an operation may run on a branch"

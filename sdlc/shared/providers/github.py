@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlparse
 
-from sdlclib import journal, layout, plan, process
+from sdlclib import journal, layout, plan, process, proof
 from sdlclib.errors import EXIT_NOT_FOUND, SdlcError
 from sdlclib.pulls import Line
 
@@ -139,6 +139,99 @@ def edit_comment(ticket_id: str, coordinates: dict, comment_id: int, text: str) 
         "PATCH",
         {"body": text},
     )
+
+
+COMMENT_URL = re.compile(r"#issuecomment-(\d+)\s*$")
+
+
+def post_proof(
+    ticket_id: str,
+    coordinates: dict,
+    body: str,
+    images: list[dict],
+    proof_dir: Path,
+    pull: bool = False,
+) -> dict:
+    """
+    Post a proof as one comment, each image attached with `gh … comment --attach`.
+
+    `gh` resolves a reference such as `./claim-1.png` against the working
+    directory and rewrites it to the uploaded file's URL, so it runs in the
+    proof directory. Never retried: a write whose answer was lost may have landed.
+    """
+    comments = f"repos/{repository_of(coordinates)}/issues/{ticket_id}/comments"
+    if not images:
+        return {"id": send(comments, "POST", {"body": body})["id"], "attached": [], "dropped": []}
+    too_old = attach_unsupported()
+    if too_old:
+        return post_text_only(comments, body, images, too_old)
+    with tempfile.TemporaryDirectory() as scratch:
+        body_file = Path(scratch) / "comment.md"
+        body_file.write_text(body, encoding="utf-8")
+        attachments: list[str] = []
+        for image in images:
+            attachments += ["--attach", f"{image['reference']}#{image['alt'] or image['name']}"]
+        executable = shutil.which("gh")
+        if not executable:
+            raise SdlcError("the GitHub CLI ('gh') was not found on PATH", hint=GH_HINT)
+        command = [
+            executable,
+            "pr" if pull else "issue",
+            "comment",
+            str(ticket_id),
+            "--repo",
+            repository_of(coordinates),
+            "--body-file",
+            str(body_file),
+            *attachments,
+        ]
+        result = process.run(command, cwd=proof_dir)
+    if result.returncode != 0:
+        detail = failure_of(result)
+        if "upload" in detail.lower():
+            # gh uploads every attachment before it posts the comment, so a
+            # refused upload posted nothing, and the text alone can go up.
+            return post_text_only(comments, body, images, f"gh could not upload them ({detail})")
+        raise SdlcError(
+            f"`gh {command[1]} comment` failed: {detail}",
+            hint="The proof directory is kept as it was: run the same `proof post` again once the cause is fixed.",
+        )
+    printed = result.stdout.decode("utf-8", "replace").strip()
+    found = COMMENT_URL.search(printed)
+    if not found:
+        raise SdlcError(
+            f"`gh {command[1]} comment` posted, but printed no comment URL: {printed}",
+            hint="Read the ticket again before posting: the proof may be upstream already.",
+        )
+    return {
+        "id": int(found.group(1)),
+        "attached": [image["name"] for image in images],
+        "dropped": [],
+    }
+
+
+# `gh issue comment --attach` and `gh pr comment --attach` arrived in gh 2.99.
+ATTACH_SINCE = (2, 99)
+GH_VERSION = re.compile(r"gh version (\d+)\.(\d+)\.(\d+)")
+
+
+def attach_unsupported() -> str:
+    """Why this `gh` cannot attach images, or an empty string when it can."""
+    found = GH_VERSION.search(gh(["--version"]).stdout.decode("utf-8", "replace"))
+    if not found:
+        return ""
+    if (int(found.group(1)), int(found.group(2))) >= ATTACH_SINCE:
+        return ""
+    return f"gh {'.'.join(found.groups())} cannot attach them; gh 2.99 or later can"
+
+
+def post_text_only(comments: str, body: str, images: list[dict], reason: str) -> dict:
+    posted = send(comments, "POST", {"body": proof.text_only(body, images, reason)})
+    return {
+        "id": posted["id"],
+        "attached": [],
+        "dropped": [{"name": image["name"], "reason": reason} for image in images],
+    }
 
 
 PIN = "mutation($id:ID!){pinIssueComment(input:{issueCommentId:$id}){issueComment{isPinned}}}"

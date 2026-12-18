@@ -282,6 +282,36 @@ def mirror_journal(
     `checkpoint` runs this after posting, so the entry reaches `journal/` as
     upstream holds it, without the refresh a full fetch would be.
     """
+    ticket, comments = comments_upstream(
+        reference_text, coordinate_arguments, context_text, cwd
+    )
+    return JournalReport(
+        ref=ticket.ref,
+        ticket_dir=str(ticket.dir),
+        journal=journal.mirror(comments, ticket.dir / "journal"),
+    )
+
+
+def mirror_proofs(
+    reference_text: str,
+    coordinate_arguments: list[str],
+    context_text: str | None,
+    cwd: Path,
+) -> proof.Mirrored:
+    """Mirror only the proof comments upstream, as `mirror_journal` does the journal, after `proof post`."""
+    ticket, comments = comments_upstream(
+        reference_text, coordinate_arguments, context_text, cwd
+    )
+    return proof.mirror(comments, ticket.dir / "proofs")
+
+
+def comments_upstream(
+    reference_text: str,
+    coordinate_arguments: list[str],
+    context_text: str | None,
+    cwd: Path,
+) -> tuple[layout.TicketDirectory, list[journal.Comment]]:
+    """The ticket and its comments as upstream holds them now, read against its mirror."""
     config = configuration.load()
     context = layout.parse_context(context_text)
     found = resolve.locate_existing(
@@ -302,12 +332,7 @@ def mirror_journal(
     mirror = read_mirror(raw_json)
     fetcher = providers.load_fetcher(ticket.source)
     answer = fetcher.check(ticket.id, coordinates, mirror)
-    comments = fetcher.comments_of(answer.get("upstream") or mirror)
-    return JournalReport(
-        ref=ticket.ref,
-        ticket_dir=str(ticket.dir),
-        journal=journal.mirror(comments, ticket.dir / "journal"),
-    )
+    return ticket, fetcher.comments_of(answer.get("upstream") or mirror)
 
 
 def check(

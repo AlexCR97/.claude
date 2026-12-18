@@ -1,14 +1,15 @@
 """
-`plan publish` and `journal post`: a remote ticket's plan and journal entries
-are written upstream, then read back, so the local files only ever hold what
-upstream holds.
+`plan publish`, `journal post` and `proof post`: a remote ticket's plan,
+journal entries and proofs are written upstream, then read back, so the local
+files only ever hold what upstream holds.
 """
 
+import re
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
 from . import config as configuration
-from . import fetch, journal, layout, plan, providers, pulls, resolve
+from . import fetch, journal, layout, plan, proof, providers, pulls, resolve
 from .errors import SdlcError
 
 
@@ -232,3 +233,132 @@ def post_journal(
             reference_text, coordinate_arguments, context_text, cwd
         )["journal"]
     return report
+
+
+PULL = re.compile(r"(?P<owner>[\w.-]+)/(?P<repository>[\w.-]+)#(?P<number>[1-9]\d*)")
+
+
+class Image(TypedDict):
+    alt: str
+    reference: str
+    path: str
+    name: str
+
+
+def images_of(body: str, proof_dir: Path) -> list[Image]:
+    """Each image `body` references by path, once, refused before any write when the directory lacks it."""
+    found: dict[str, Image] = {}
+    for match in proof.IMAGE.finditer(body):
+        reference = match["target"]
+        path = (proof_dir / reference).resolve()
+        if not path.is_file():
+            raise SdlcError(
+                f"comment.md references {reference}, which {proof_dir} does not hold",
+                hint="Put the image beside comment.md, or drop its reference.",
+            )
+        found.setdefault(
+            reference,
+            Image(alt=match["alt"], reference=reference, path=str(path), name=path.name),
+        )
+    return list(found.values())
+
+
+def read_proof(proof_dir: Path) -> tuple[str, proof.Proof, list[Image]]:
+    body = read_body(str(proof_dir / "comment.md"))
+    parsed = proof.parse_text(body)
+    if parsed is None:
+        raise SdlcError(
+            f"{proof_dir / 'comment.md'}: does not open with a proof's marker line",
+            hint="Its first line is `sdlc-proof `{YYYY-MM-DDTHH-MM-SSZ}`` (`proofs.md`).",
+        )
+    return body, parsed, images_of(body, proof_dir)
+
+
+class ProofPostReport(TypedDict):
+    ref: str
+    comment: dict
+    attached: list[str]
+    dropped: list[dict]
+    ticket_dir: NotRequired[str]
+    plan: NotRequired[dict]
+    proofs: NotRequired[proof.Mirrored]
+
+
+def post_proof(
+    reference_text: str | None,
+    *,
+    proof_dir: str,
+    pull: str | None,
+    coordinate_arguments: list[str],
+    context_text: str | None,
+    cwd: Path,
+) -> ProofPostReport:
+    """
+    Post one proof directory as one comment, its images attached, and mirror it back.
+
+    The directory is never changed, so a failed post leaves it ready to post
+    again with the same command.
+    """
+    directory = Path(proof_dir).expanduser().resolve()
+    body, parsed, images = read_proof(directory)
+    if pull:
+        return post_proof_on_pull(pull, reference_text, directory, body, images)
+    if not reference_text:
+        raise SdlcError("proof post takes a ticket reference, or --pr for a pull request")
+    found, coordinates = locate_remote(
+        reference_text, coordinate_arguments, context_text, cwd
+    )
+    ticket = found.ticket
+    fetcher = providers.load_fetcher(ticket.source)
+    report = ProofPostReport(
+        ref=ticket.ref, ticket_dir=str(ticket.dir), comment={}, attached=[], dropped=[]
+    )
+    existing = plan_comment(fetcher, found)
+    if parsed["name"] in proof_names(found):
+        raise SdlcError(
+            f"{ticket.ref} already holds the proof {parsed['name'].removesuffix('.md')}",
+            hint="A proof is posted once; a rerun of the proof posts a new directory.",
+        )
+    if existing is None:
+        report["plan"] = open_plan_comment(fetcher, ticket, coordinates, plan.PLACEHOLDER)
+    posted = fetcher.post_proof(ticket.id, coordinates, body, images, directory)
+    report.update(
+        comment={"id": posted["id"]},
+        attached=posted["attached"],
+        dropped=posted["dropped"],
+        proofs=fetch.mirror_proofs(reference_text, coordinate_arguments, context_text, cwd),
+    )
+    return report
+
+
+def proof_names(found: resolve.Found) -> list[str]:
+    """The proofs upstream as the revision check last read them: the mirror, or the live ticket when it moved."""
+    _, latest = fetch.assess(configuration.load(), found)
+    if latest is None:
+        return []
+    fetcher = providers.load_fetcher(found.ticket.source)
+    return [item["name"] for item in proof.proofs(fetcher.comments_of(latest))]
+
+
+def post_proof_on_pull(
+    pull: str, reference_text: str | None, directory: Path, body: str, images: list[Image]
+) -> ProofPostReport:
+    """A pull request with no ticket: posted to on GitHub, with nothing to mirror."""
+    if reference_text:
+        raise SdlcError("proof post takes a ticket reference or --pr, not both")
+    match = PULL.fullmatch(pull.strip())
+    if not match:
+        raise SdlcError(
+            f"--pr {pull}: not a pull request", hint="Write it as owner/repository#n."
+        )
+    fetcher = providers.load_fetcher("github")
+    coordinates = {"owner": match["owner"], "repository": match["repository"]}
+    posted = fetcher.post_proof(
+        match["number"], coordinates, body, images, directory, pull=True
+    )
+    return ProofPostReport(
+        ref=pull.strip(),
+        comment={"id": posted["id"]},
+        attached=posted["attached"],
+        dropped=posted["dropped"],
+    )

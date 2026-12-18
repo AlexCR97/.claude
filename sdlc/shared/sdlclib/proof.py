@@ -13,6 +13,10 @@ from typing import TypedDict
 from .journal import Comment
 
 MARKER = re.compile(r"sdlc-proof `(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z)`")
+# A Markdown image whose target is a path, not a URL: one `proof post` attaches.
+IMAGE = re.compile(
+    r"!\[(?P<alt>[^\]]*)\]\((?P<target>(?![a-zA-Z][\w+.-]*:)[^)\s]+)\)"
+)
 
 
 class Proof(TypedDict):
@@ -61,3 +65,23 @@ def mirror(comments: list[Comment], proofs_dir: Path) -> Mirrored:
             file.write(proof["proof"])
         written.append(proof["name"])
     return {"written": written, "kept": kept}
+
+
+def text_only(body: str, images: list[dict], reason: str) -> str:
+    """
+    The proof with each attached image replaced by a line naming it, and one closing note saying why.
+
+    A proof that cannot carry its images is still posted: the reviewer reads
+    the callouts, and the note says how to get the images next time.
+    """
+    left_out = {image["reference"]: image for image in images}
+
+    def line(match: re.Match) -> str:
+        image = left_out.get(match["target"])
+        if image is None:
+            return match[0]
+        label = f"{image['alt']} (`{image['name']}`)" if image["alt"] else f"`{image['name']}`"
+        return f"_Image left out: {label}._"
+
+    replaced = IMAGE.sub(line, body).rstrip("\n") + "\n"
+    return f"{replaced}\n_Images were left out: {reason}._\n"

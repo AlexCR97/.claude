@@ -237,7 +237,25 @@ GH_STUB = textwrap.dedent(
         with (here / "inputs.jsonl").open("a", encoding="utf-8") as log:
             log.write(json.dumps({"args": args, "input": json.loads(sent)}) + chr(10))
 
-    if args[:2] == ["auth", "status"]:
+    if args[:2] in (["issue", "comment"], ["pr", "comment"]) and "--body-file" in args:
+        body_file = Path(flag("--body-file"))
+        attached = [args[i + 1] for i, a in enumerate(args) if a == "--attach"]
+        with (here / "sent.jsonl").open("a", encoding="utf-8") as log:
+            log.write(json.dumps({
+                "args": args,
+                "body": body_file.read_text(encoding="utf-8"),
+                "attached": attached,
+                "found": [
+                    (Path.cwd() / a.split("#")[0]).is_file() for a in attached
+                ],
+            }) + chr(10))
+
+    if args[:1] == ["--version"]:
+        route = routes.get("--version", {"stdout": "gh version 2.108.0 (2026-12-16)" + chr(10)})
+    elif args[:2] in (["issue", "comment"], ["pr", "comment"]):
+        path = " ".join(args[:3]) + " " + flag("--repo")
+        route = routes.get(path, {"stderr": "stub has no route for " + path, "code": 1})
+    elif args[:2] == ["auth", "status"]:
         route = routes.get("auth status", {"stderr": "Logged in to github.com"})
     elif args[:2] in (["pr", "list"], ["pr", "view"]):
         target = flag("--repo") + " " + flag("--head") if args[1] == "list" else args[2]
@@ -271,7 +289,7 @@ GH_STUB = textwrap.dedent(
         # A write that lands changes what the listing it belongs to answers next.
         listing = routes[route["into"]]
         items = json.loads(listing["stdout"])
-        written = json.loads(route["stdout"])
+        written = json.loads(route.get("written") or route["stdout"])
         items = [item for item in items if item.get("id") != written.get("id")]
         items.append(written)
         items.sort(key=lambda item: item.get("id", 0))
@@ -352,6 +370,22 @@ class GhStub:
             route,
             [{"stdout": json.dumps(payload), "into": listing} for payload in payloads],
         )
+
+    def respond_commenting(
+        self, route: str, listing: str, url: str, written: dict
+    ) -> None:
+        """Answer an `issue comment` or `pr comment` route by printing `url`, and from then on list `written` under `listing`."""
+        self.route(
+            route, {"stdout": url + "\n", "written": json.dumps(written), "into": listing}
+        )
+
+    @property
+    def sent(self) -> list[dict]:
+        """Each `issue comment` or `pr comment` call: its arguments, the body it sent, what it attached and whether each attachment was found."""
+        log = self.directory / "sent.jsonl"
+        if not log.is_file():
+            return []
+        return [json.loads(line) for line in log.read_text("utf-8").splitlines()]
 
     def respond_in_turn(self, path: str, *payloads: object) -> None:
         """Answer each call with the next payload, repeating the last one."""

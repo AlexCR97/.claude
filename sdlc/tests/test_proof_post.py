@@ -1,0 +1,246 @@
+"""`proof post` posts a proof directory as one comment, its key images attached, then mirrors it back."""
+
+from pathlib import Path
+
+import pytest
+
+GITHUB = "acme/billing-app/github/1234"
+BASE = "repos/acme/billing-app/issues/1234"
+COMMENT_ROUTE = "issue comment 1234 acme/billing-app"
+NAME = "2026-12-18T14-05-09Z"
+PNG = b"\x89PNG\r\n\x1a\nproof"
+
+PROOF = (
+    "✅ 1 proved — QA @ api@8b6f2655\n\n"
+    "**AC1** Expired invitations are rejected. Look at the red banner.\n\n"
+    "![AC1: the rejection banner](./claim-1.png)\n"
+)
+
+
+def posted(proof: str = PROOF, name: str = NAME) -> str:
+    return f"sdlc-proof `{name}`\n\n{proof}"
+
+
+@pytest.fixture
+def bound(write_config):
+    write_config(
+        "acme/namespace.json",
+        {"sources": {"github": {"owner": "acme"}, "ado": {"organization": "acme"}}},
+    )
+    write_config(
+        "acme/billing-app/product.json",
+        {
+            "sources": {
+                "github": {"repository": "billing-app"},
+                "ado": {"project": "billing-app"},
+            }
+        },
+    )
+
+
+@pytest.fixture
+def proof_dir(tmp_path: Path):
+    def write(text: str = posted(), images: tuple[str, ...] = ("claim-1.png",)) -> Path:
+        directory = tmp_path / "proof"
+        directory.mkdir()
+        (directory / "comment.md").write_text(text, encoding="utf-8")
+        for image in images:
+            (directory / image).write_bytes(PNG)
+        return directory
+
+    return write
+
+
+def comment(number: int, body: str) -> dict:
+    return {"id": number, "node_id": f"IC_{number}", "body": body, "user": {"login": "pablo"}}
+
+
+def url_of(number: int) -> str:
+    return f"https://github.com/acme/billing-app/issues/1234#issuecomment-{number}"
+
+
+@pytest.fixture
+def mirrored_with_plan(run_cli, bound, stub_issue):
+    """A mirrored issue that already has its plan comment."""
+    stub_issue(comments=[comment(900, "sdlc-plan\n\nNo plan yet.\n")])
+    assert run_cli("fetch", "github:1234").code == 0
+
+
+def test_a_proof_directory_is_posted_as_one_comment_with_its_images_attached(
+    run_cli, mirrored_with_plan, gh_stub, proof_dir, sdlc_home
+):
+    directory = proof_dir()
+    gh_stub.respond_commenting(
+        COMMENT_ROUTE, f"{BASE}/comments", url_of(902), comment(902, posted())
+    )
+
+    result = run_cli("proof", "post", "github:1234", "--dir", str(directory))
+
+    assert result.code == 0, result.err
+    [sent] = gh_stub.sent
+    assert sent["body"] == posted()
+    assert sent["attached"] == ["./claim-1.png#AC1: the rejection banner"]
+    assert sent["found"] == [True]
+    assert result.json["comment"] == {"id": 902}
+    assert result.json["attached"] == ["claim-1.png"]
+    assert result.json["dropped"] == []
+    mirrored = sdlc_home / GITHUB / "proofs" / f"{NAME}.md"
+    assert mirrored.read_text(encoding="utf-8") == PROOF
+
+
+def test_a_ticket_without_a_plan_comment_gets_the_placeholder_plan_before_the_proof(
+    run_cli, bound, stub_issue, gh_stub, proof_dir
+):
+    stub_issue()
+    assert run_cli("fetch", "github:1234").code == 0
+    gh_stub.respond_writing(
+        f"POST {BASE}/comments",
+        f"{BASE}/comments",
+        comment(901, "sdlc-plan\n\nNo plan yet.\n"),
+    )
+    gh_stub.respond_commenting(
+        COMMENT_ROUTE, f"{BASE}/comments", url_of(902), comment(902, posted())
+    )
+
+    result = run_cli("proof", "post", "github:1234", "--dir", str(proof_dir()))
+
+    assert result.code == 0, result.err
+    assert [call["input"]["body"] for call in gh_stub.inputs] == [
+        "sdlc-plan\n\nNo plan yet.\n"
+    ]
+    assert len(gh_stub.sent) == 1
+    assert result.json["plan"]["action"] == "created"
+
+
+def test_a_comment_without_the_proof_marker_is_refused_before_any_write(
+    run_cli, mirrored_with_plan, gh_stub, proof_dir
+):
+    directory = proof_dir(text=PROOF)
+
+    result = run_cli("proof", "post", "github:1234", "--dir", str(directory))
+
+    assert result.code != 0
+    assert "sdlc-proof" in result.err
+    assert gh_stub.sent == []
+
+
+def test_an_image_the_directory_lacks_is_refused_before_any_write(
+    run_cli, mirrored_with_plan, gh_stub, proof_dir
+):
+    directory = proof_dir(images=())
+
+    result = run_cli("proof", "post", "github:1234", "--dir", str(directory))
+
+    assert result.code != 0
+    assert "claim-1.png" in result.err
+    assert gh_stub.sent == []
+
+
+def test_a_failed_post_exits_with_the_error_and_leaves_the_directory_and_mirror_as_they_were(
+    run_cli, mirrored_with_plan, gh_stub, proof_dir, sdlc_home
+):
+    directory = proof_dir()
+    gh_stub.fail(COMMENT_ROUTE, "HTTP 502: Bad Gateway")
+    before = sorted(path.name for path in directory.iterdir())
+
+    result = run_cli("proof", "post", "github:1234", "--dir", str(directory))
+
+    assert result.code != 0
+    assert "HTTP 502" in result.err
+    assert "same `proof post` again" in result.err
+    assert sorted(path.name for path in directory.iterdir()) == before
+    assert not (sdlc_home / GITHUB / "proofs").exists()
+
+
+def test_a_proof_already_upstream_is_refused_before_any_write(
+    run_cli, bound, stub_issue, gh_stub, proof_dir
+):
+    stub_issue(
+        comments=[comment(900, "sdlc-plan\n\nNo plan yet.\n"), comment(902, posted())]
+    )
+    assert run_cli("fetch", "github:1234").code == 0
+
+    result = run_cli("proof", "post", "github:1234", "--dir", str(proof_dir()))
+
+    assert result.code != 0
+    assert "posted once" in result.err
+    assert gh_stub.sent == []
+
+
+TEXT_ONLY = (
+    "✅ 1 proved — QA @ api@8b6f2655\n\n"
+    "**AC1** Expired invitations are rejected. Look at the red banner.\n\n"
+    "_Image left out: AC1: the rejection banner (`claim-1.png`)._\n"
+)
+
+
+def test_a_gh_older_than_2_99_posts_the_proof_as_text_naming_the_images_left_out(
+    run_cli, mirrored_with_plan, gh_stub, proof_dir
+):
+    gh_stub.route("--version", {"stdout": "gh version 2.95.0 (2026-06-17)\n"})
+    gh_stub.respond_writing(
+        f"POST {BASE}/comments", f"{BASE}/comments", comment(902, posted(TEXT_ONLY))
+    )
+
+    result = run_cli("proof", "post", "github:1234", "--dir", str(proof_dir()))
+
+    assert result.code == 0, result.err
+    assert gh_stub.sent == []
+    [call] = [call for call in gh_stub.inputs if "POST" in call["args"]]
+    expected = posted(TEXT_ONLY) + (
+        "\n_Images were left out: gh 2.95.0 cannot attach them; gh 2.99 or later can._\n"
+    )
+    assert call["input"] == {"body": expected}
+    assert result.json["attached"] == []
+    assert result.json["dropped"] == [
+        {"name": "claim-1.png", "reason": "gh 2.95.0 cannot attach them; gh 2.99 or later can"}
+    ]
+
+
+def test_an_upload_gh_refuses_falls_back_to_the_text_naming_the_images_left_out(
+    run_cli, mirrored_with_plan, gh_stub, proof_dir
+):
+    gh_stub.fail(COMMENT_ROUTE, "failed to upload claim-1.png: HTTP 404")
+    gh_stub.respond_writing(
+        f"POST {BASE}/comments", f"{BASE}/comments", comment(902, posted(TEXT_ONLY))
+    )
+
+    result = run_cli("proof", "post", "github:1234", "--dir", str(proof_dir()))
+
+    assert result.code == 0, result.err
+    [call] = [call for call in gh_stub.inputs if "POST" in call["args"]]
+    assert "_Image left out: AC1: the rejection banner (`claim-1.png`)._" in call["input"]["body"]
+    assert result.json["dropped"][0]["reason"].startswith("gh could not upload them")
+
+
+def test_a_pull_request_with_no_ticket_gets_the_proof_and_nothing_is_mirrored(
+    run_cli, gh_stub, proof_dir, sdlc_home
+):
+    gh_stub.route(
+        "pr comment 77 acme/billing-app",
+        {"stdout": "https://github.com/acme/billing-app/pull/77#issuecomment-905\n"},
+    )
+
+    result = run_cli(
+        "proof", "post", "--pr", "acme/billing-app#77", "--dir", str(proof_dir())
+    )
+
+    assert result.code == 0, result.err
+    [sent] = gh_stub.sent
+    assert sent["args"][:3] == ["pr", "comment", "77"]
+    assert sent["attached"] == ["./claim-1.png#AC1: the rejection banner"]
+    assert result.json["comment"] == {"id": 905}
+    assert "proofs" not in result.json
+    assert not sdlc_home.exists() or not any(sdlc_home.rglob("proofs"))
+
+
+def test_a_ticket_and_a_pull_request_together_are_refused(
+    run_cli, mirrored_with_plan, gh_stub, proof_dir
+):
+    result = run_cli(
+        "proof", "post", "github:1234", "--pr", "acme/billing-app#77",
+        "--dir", str(proof_dir()),
+    )
+
+    assert result.code != 0
+    assert gh_stub.sent == []
