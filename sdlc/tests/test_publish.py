@@ -655,3 +655,45 @@ def test_a_journal_entry_opening_the_plan_comment_from_a_warned_plan_md_sends_no
 
     assert result.code == 0, result.err
     assert gh_stub.inputs[0]["input"]["body"] == f"sdlc-plan\n\n{PLAN}"
+
+
+def test_a_hand_edit_once_published_is_overwritten_by_its_own_copy(
+    run_cli, bound, stub_issue, gh_stub, sdlc_home
+):
+    stub_issue(comments=[comment(901, f"sdlc-plan\n\n{PLAN}")])
+    assert run_cli("fetch", "github:1234").code == 0
+    copy = sdlc_home / GITHUB / "plan.md"
+    copy.write_bytes(
+        (WARNING + PLAN + "\nNotes in C:\\Users\\pablo\\notes.md\n").encode("utf-8")
+    )
+    published = PLAN + "\nNotes in notes.md\n"
+    gh_stub.respond_writing(
+        "PATCH repos/acme/billing-app/issues/comments/901",
+        f"{BASE}/comments",
+        comment(901, f"sdlc-plan\n\n{published}"),
+    )
+
+    result = run_cli("plan", "publish", "github:1234", "--body-file", str(copy))
+
+    assert result.code == 0, result.err
+    assert gh_stub.inputs[0]["input"] == {"body": f"sdlc-plan\n\n{published}"}
+    assert result.json["fetched"]["plan"] == "mirrored"
+    assert copy.read_bytes() == (WARNING + published).encode("utf-8")
+
+
+def test_a_refused_push_of_a_hand_edit_leaves_the_copy_as_it_was(
+    run_cli, bound, stub_issue, gh_stub, sdlc_home
+):
+    stub_issue(comments=[comment(901, f"sdlc-plan\n\n{PLAN}")])
+    assert run_cli("fetch", "github:1234").code == 0
+    copy = sdlc_home / GITHUB / "plan.md"
+    edited = (WARNING + PLAN + "\nA note typed into the copy.\n").encode("utf-8")
+    copy.write_bytes(edited)
+    stub_issue(comments=[comment(901, "sdlc-plan\n\nanother machine's plan\n")])
+
+    result = run_cli("plan", "publish", "github:1234", "--body-file", str(copy))
+
+    assert result.code == 1
+    assert "plan_changed" in result.err
+    assert gh_stub.inputs == []
+    assert copy.read_bytes() == edited

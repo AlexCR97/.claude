@@ -112,3 +112,26 @@ def test_an_azure_devops_plan_comment_becomes_plan_md_linking_its_work_item(
 
     assert result.code == 0, result.err
     assert plan_of(sdlc_home, ADO) == (ADO_WARNING + PLAN).encode("utf-8")
+
+
+def test_a_hand_edited_copy_is_kept_and_reported(run_cli, bound, stub_issue, sdlc_home):
+    stub_issue(comments=[github_comment(901, f"sdlc-plan\n\n{PLAN}")])
+    assert run_cli("fetch", "github:1234").code == 0
+    edited = (GITHUB_WARNING + PLAN + "\nA note typed into the copy.\n").encode("utf-8")
+    (sdlc_home / GITHUB / "plan.md").write_bytes(edited)
+
+    result = run_cli("fetch", "github:1234")
+
+    assert result.code == 0, result.err
+    assert result.json["fetched"]["plan"] == "edited_locally"
+    assert plan_of(sdlc_home, GITHUB) == edited
+
+
+def test_an_untouched_copy_is_reported_as_mirrored(run_cli, bound, stub_issue):
+    stub_issue(comments=[github_comment(901, f"sdlc-plan\n\n{PLAN}")])
+    assert run_cli("fetch", "github:1234").code == 0
+
+    result = run_cli("fetch", "github:1234")
+
+    assert result.code == 0, result.err
+    assert result.json["fetched"]["plan"] == "mirrored"

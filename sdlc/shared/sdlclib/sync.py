@@ -49,6 +49,7 @@ class SyncReport(TypedDict):
     changed: bool
     upstream: Upstream
     pulls: Pulls
+    plan: fetch.PlanState
 
 
 @cache
@@ -236,6 +237,21 @@ def refresh_mirror(
     return upstream
 
 
+def rebuild_plan(found: resolve.Found) -> fetch.PlanState:
+    """
+    Write a remote ticket's `plan.md` anew from the plan comment its mirror
+    holds, without asking upstream, so a copy written before the warning
+    existed gains it on the next sync of an unchanged ticket.
+    """
+    ticket = found.ticket
+    if ticket.source == "local":
+        return "none"
+    record = layout.read_json_object(ticket.dir / "ticket.json")
+    return fetch.mirror_plan(
+        providers.load_fetcher(ticket.source), ticket.dir, record.get("url") or ""
+    )
+
+
 def list_in_plan(
     found: resolve.Found,
     urls: list[str],
@@ -248,28 +264,27 @@ def list_in_plan(
     """
     Add `urls` to the plan's `## Pull requests` section; whether there was a plan to add them to.
 
-    A published plan lives upstream, so it is edited there and fetched back. A
-    plan not yet published (a local ticket's, or a remote one's before the
-    migration) is edited in place.
+    A published plan lives upstream, so the URLs are added to the plan the
+    mirror holds, published, and fetched back: a hand edit of `plan.md` never
+    goes upstream with them. A plan not yet published (a local ticket's, or a
+    remote one's before the migration) is edited in place.
     """
     ticket = found.ticket
     path = ticket.dir / "plan.md"
+    published = (
+        None
+        if ticket.source == "local"
+        else fetch.mirrored_plan(providers.load_fetcher(ticket.source), ticket.dir)
+    )
+    if published is not None:
+        coordinates = fetch.upstream_coordinates(configuration.load(), found)
+        publish.write_plan(found, coordinates, pulls.with_urls(published, urls))
+        fetch.fetch(reference_text, coordinate_arguments, context_text, cwd)
+        return True
     if not path.is_file():
         return False
     text = pulls.with_urls(path.read_text(encoding="utf-8"), urls)
-    mirror = ticket.dir / "raw" / "raw.json"
-    if (
-        mirror.is_file()
-        and fetch.plan_text(
-            providers.load_fetcher(ticket.source), fetch.read_mirror(mirror)
-        )
-        is not None
-    ):
-        coordinates = fetch.upstream_coordinates(configuration.load(), found)
-        publish.write_plan(found, coordinates, text)
-        fetch.fetch(reference_text, coordinate_arguments, context_text, cwd)
-    else:
-        layout.replace_file(path, text.encode("utf-8"))
+    layout.replace_file(path, text.encode("utf-8"))
     return True
 
 
@@ -304,6 +319,7 @@ def sync(
             context_text=context_text,
             cwd=cwd,
         )
+        plan_state = rebuild_plan(found)
     except (OSError, UnicodeError) as error:
         # A mirror write that fails partway must report like any other failed sync.
         raise SdlcError(f"could not write the mirror: {error}") from error
@@ -324,4 +340,5 @@ def sync(
         "changed": upstream["refreshed"] or pulls_changed,
         "upstream": upstream,
         "pulls": {"changed": pulls_changed, "lines": after, "skipped": skipped},
+        "plan": plan_state,
     }

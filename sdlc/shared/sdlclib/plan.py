@@ -53,6 +53,20 @@ def without_warning(text: str) -> str:
     return WARNING.sub("", text, count=1)
 
 
+def edited(copy: str, plans: list[str | None]) -> bool:
+    """
+    Whether a remote ticket's `plan.md` holds an edit none of `plans` does.
+
+    Each is compared as a write of the plan comment would send it, so the
+    warning, this machine's paths and line endings tell nothing apart.
+    """
+
+    def sent(text: str) -> str:
+        return without_paths(without_warning(text.replace("\r\n", "\n")))
+
+    return sent(copy) not in {sent(plan) for plan in plans if plan is not None}
+
+
 def is_plan(text: str | None) -> bool:
     """Whether a comment is the plan: its first line is the marker and nothing else, as `journal.parse` reads its marker."""
     first = (text or "").replace("\r\n", "\n").lstrip("\ufeff \t\n").partition("\n")[0]

@@ -733,3 +733,128 @@ def test_a_workspace_row_without_a_path_is_found_by_its_repository_under_the_sca
     assert result.code == 0, result.err
     assert [line["url"] for line in result.json["pulls"]["lines"]] == [PULL]
     assert result.json["pulls"]["skipped"] == []
+
+
+def plan_comment(text: str) -> dict:
+    return {"id": 901, "body": f"sdlc-plan\n\n{text}", "user": {"login": "pablo"}}
+
+
+def test_an_unchanged_ticket_s_plan_md_is_rebuilt_from_the_mirror_under_the_warning(
+    run_cli, bound, stub_issue, gh_stub, sdlc_home
+):
+    stub_issue(comments=[plan_comment("# Plan\n")])
+    assert run_cli("fetch", "github:1234").code == 0
+    (sdlc_home / GITHUB / "plan.md").write_bytes(b"# Plan\n")
+
+    result = run_cli("sync", "github:1234")
+
+    assert result.code == 0, result.err
+    assert result.json["upstream"]["refreshed"] is False
+    assert (sdlc_home / GITHUB / "plan.md").read_bytes() == (
+        WARNING + "# Plan\n"
+    ).encode("utf-8")
+
+
+EDITED = (WARNING + "# Plan\n\nA note typed into the copy.\n").encode("utf-8")
+
+
+def test_sync_keeps_a_hand_edited_copy_of_an_unchanged_ticket_and_says_so(
+    run_cli, bound, stub_issue, sdlc_home
+):
+    stub_issue(comments=[plan_comment("# Plan\n")])
+    assert run_cli("fetch", "github:1234").code == 0
+    (sdlc_home / GITHUB / "plan.md").write_bytes(EDITED)
+
+    result = run_cli("sync", "github:1234")
+
+    assert result.code == 0, result.err
+    assert result.json["plan"] == "edited_locally"
+    assert (sdlc_home / GITHUB / "plan.md").read_bytes() == EDITED
+
+
+def test_sync_keeps_a_hand_edited_copy_when_the_plan_changed_upstream(
+    run_cli, bound, stub_issue, sdlc_home
+):
+    stub_issue(comments=[plan_comment("# Plan\n")])
+    assert run_cli("fetch", "github:1234").code == 0
+    (sdlc_home / GITHUB / "plan.md").write_bytes(EDITED)
+    stub_issue(comments=[plan_comment("# Plan\n\nEdited on the issue.\n")])
+
+    result = run_cli("sync", "github:1234")
+
+    assert result.code == 0, result.err
+    assert result.json["upstream"]["refreshed"] is True
+    assert result.json["plan"] == "edited_locally"
+    assert (sdlc_home / GITHUB / "plan.md").read_bytes() == EDITED
+
+
+def test_sync_reports_an_untouched_copy_as_mirrored(run_cli, bound, stub_issue):
+    stub_issue(comments=[plan_comment("# Plan\n")])
+    assert run_cli("fetch", "github:1234").code == 0
+
+    result = run_cli("sync", "github:1234")
+
+    assert result.code == 0, result.err
+    assert result.json["plan"] == "mirrored"
+
+
+def test_a_pull_request_goes_into_the_plan_comment_without_a_hand_edit_of_the_copy(
+    run_cli, bound, stub_issue, gh_stub, sdlc_home
+):
+    closing = "https://github.com/acme/ledger/pull/5"
+    plan = "# Plan\n\n## Pull requests\n\nNone yet.\n\n## Phase 1: Build\n"
+    stub_issue(
+        closed_by=[closing],
+        comments=[{**plan_comment(plan), "node_id": "IC_901"}],
+    )
+    assert run_cli("fetch", "github:1234").code == 0
+    edited = (WARNING + plan + "\nA note typed into the copy.\n").encode("utf-8")
+    (sdlc_home / GITHUB / "plan.md").write_bytes(edited)
+    gh_stub.respond(f"pr view {closing}", pull(5, url=closing))
+    published = plan.replace("None yet.\n", f"- {closing}\n")
+    gh_stub.respond_writing(
+        "PATCH repos/acme/billing-app/issues/comments/901",
+        "repos/acme/billing-app/issues/1234/comments",
+        {**plan_comment(published), "node_id": "IC_901"},
+    )
+
+    result = run_cli("sync", "github:1234")
+
+    assert result.code == 0, result.err
+    assert [call["input"] for call in gh_stub.inputs] == [
+        {"body": f"sdlc-plan\n\n{published}"}
+    ]
+    assert (sdlc_home / GITHUB / "plan.md").read_bytes() == edited
+
+
+def test_sync_leaves_a_local_ticket_s_plan_byte_for_byte(
+    run_cli, bound, make_ticket, write_config
+):
+    directory = make_ticket("acme", "billing-app", "local", "cache-ledger")
+    write_config(
+        "acme/billing-app/local/cache-ledger/ticket.json",
+        {"source": "local", "id": "cache-ledger"},
+    )
+    (directory / "plan.md").write_bytes(b"# Plan\r\n\r\nEdited in place.\r\n")
+
+    result = run_cli("sync", "local:cache-ledger")
+
+    assert result.code == 0, result.err
+    assert result.json["plan"] == "none"
+    assert (directory / "plan.md").read_bytes() == b"# Plan\r\n\r\nEdited in place.\r\n"
+
+
+def test_sync_leaves_an_unpublished_remote_plan_without_a_warning(
+    run_cli, bound, stub_issue, sdlc_home
+):
+    stub_issue()
+    assert run_cli("fetch", "github:1234").code == 0
+    (sdlc_home / GITHUB / "plan.md").write_bytes(b"# A plan not yet published\n")
+
+    result = run_cli("sync", "github:1234")
+
+    assert result.code == 0, result.err
+    assert result.json["plan"] == "none"
+    assert (
+        sdlc_home / GITHUB / "plan.md"
+    ).read_bytes() == b"# A plan not yet published\n"
