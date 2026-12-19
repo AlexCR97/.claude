@@ -28,7 +28,7 @@ Plan the ticket `$ARGUMENTS` names. Run scripts as `python "${CLAUDE_PLUGIN_ROOT
 
 ## Re-run on a ticket with a plan
 
-Do not regenerate it. Show the Progress table and every `In Progress` or `Blocked` step with its note, and ask what to update. Update only what the user says, or what the workspace evidences and the user confirms, honouring the status rules, and derive the Progress rows again. Revise only the steps a change affects. On a remote ticket, the update is published as step 9 says. Under `ship`, ask nothing: show the table and the open steps, apply the statuses the workspace evidences, and add a Code Review phase where one applies and the plan has none; change nothing else. A status set this way, and a phase added, is a decision.
+Do not regenerate it. Show the Progress table and every `In Progress` or `Blocked` step with its note, and ask what to update. Update only what the user says, or what the workspace evidences and the user confirms, honouring the status rules, and derive the Progress rows again. Revise only the steps a change affects. A change to the ticket's scope, its deliverable or acceptance criteria, is `/sdlc:rescope`'s: say so and offer it. On a remote ticket, the update is published as step 9 says. Under `ship`, ask nothing: show the table and the open steps, apply the statuses the workspace evidences, and add a Code Review phase where one applies and the plan has none; change nothing else. A status set this way, and a phase added, is a decision.
 
 ## Invariants
 
