@@ -297,22 +297,17 @@ def list_in_plan(
     return True
 
 
-def delivered(found: resolve.Found, lines: list[pulls.Line]) -> tuple[bool, str]:
+def judge(found: resolve.Found, raw: dict, lines: list[pulls.Line]) -> tuple[bool, str]:
     """
-    Whether the ticket's work is delivered: final upstream, as its mirror now
-    holds it, with no pull request that delivers it still open or unreadable.
+    Whether the ticket's work is delivered, judged from `raw`, the ticket as
+    upstream holds it: final upstream, with no pull request that delivers it
+    still open or unreadable.
     """
     ticket = found.ticket
-    if not providers.is_remote(ticket.source):
-        return False, f"{ticket.ref} is a {ticket.source} ticket, with no upstream"
-    mirror = ticket.dir / "raw" / "raw.json"
-    if not mirror.is_file():
-        return False, f"{ticket.ref} has no mirror to read its state from"
     fetcher = providers.load_fetcher(ticket.source)
     try:
         final, state = fetcher.terminal(
-            fetch.read_mirror(mirror),
-            fetch.upstream_coordinates(configuration.load(), found),
+            raw, fetch.upstream_coordinates(configuration.load(), found)
         )
     except SdlcError as error:
         # The verdict only advises; a sync that read everything else still succeeds.
@@ -325,6 +320,17 @@ def delivered(found: resolve.Found, lines: list[pulls.Line]) -> tuple[bool, str]
         if line["status"].split(",")[0] in OPEN_PULL:
             return False, f"{line['label']} is still {line['status'].split(',')[0]}"
     return True, f"{ticket.ref} is {state} upstream and no pull request is open"
+
+
+def delivered(found: resolve.Found, lines: list[pulls.Line]) -> tuple[bool, str]:
+    """The verdict of `judge` on the ticket's mirror, which a sync has just made current."""
+    ticket = found.ticket
+    if not providers.is_remote(ticket.source):
+        return False, f"{ticket.ref} is a {ticket.source} ticket, with no upstream"
+    mirror = ticket.dir / "raw" / "raw.json"
+    if not mirror.is_file():
+        return False, f"{ticket.ref} has no mirror to read its state from"
+    return judge(found, fetch.read_mirror(mirror), lines)
 
 
 def sync(

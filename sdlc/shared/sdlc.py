@@ -21,6 +21,9 @@ Usage:
     python sdlc.py guard protected [--repo <dir>] [--branch <name>] [--context namespace[/product]]
     python sdlc.py archive export [<namespace> | <namespace>/<product> | <ref>] [--out <path>]
                                   [--context namespace[/product]]
+    python sdlc.py evict [<namespace> | <namespace>/<product> | <ref>]
+                       [--apply --digest <digest> [--include <ticket>]...]
+                       [--context namespace[/product]]
     python sdlc.py archive import <zip> [--apply --digest <digest>
                                   [--take-theirs <ticket>]... [--keep-mine <ticket>]...]
     python sdlc.py connection list [--context namespace[/product]]
@@ -60,6 +63,7 @@ from sdlclib import (
     connections,
     effect,
     environments,
+    evict,
     fetch,
     guard,
     importing,
@@ -179,6 +183,21 @@ def verb_archive(args: argparse.Namespace) -> int:
             take_theirs=args.take_theirs,
             keep_mine=args.keep_mine,
             cwd=Path.cwd(),
+        )
+    )
+    return EXIT_OK
+
+
+def verb_evict(args: argparse.Namespace) -> int:
+    if args.apply and not args.digest:
+        raise SdlcError("evict --apply takes --digest from the listing")
+    emit(
+        evict.evict(
+            args.scope,
+            args.context,
+            apply=args.apply,
+            digest=args.digest,
+            include=args.include,
         )
     )
     return EXIT_OK
@@ -455,6 +474,35 @@ def build_parser() -> argparse.ArgumentParser:
         help="--apply: keep this home's side of a conflicting ticket",
     )
     archiving.set_defaults(handler=verb_archive)
+
+    evicting = verbs.add_parser(
+        "evict",
+        help="list the delivered remote tickets in a scope, and delete the batch listed",
+    )
+    evicting.add_argument(
+        "scope",
+        nargs="?",
+        help="a namespace, namespace/product or ticket reference "
+        "(default: the whole home)",
+    )
+    evicting.add_argument(
+        "--context",
+        help="the session's namespace[/product]; it decides which ticket a reference means first",
+    )
+    evicting.add_argument(
+        "--apply",
+        action="store_true",
+        help="delete the batch the listing named (default: list only)",
+    )
+    evicting.add_argument("--digest", help="--apply: the digest the listing printed")
+    evicting.add_argument(
+        "--include",
+        action="append",
+        default=[],
+        metavar="TICKET",
+        help="--apply: evict a held-back ticket too, once per ticket, by its qualified reference",
+    )
+    evicting.set_defaults(handler=verb_evict)
 
     connecting = verbs.add_parser(
         "connection",
