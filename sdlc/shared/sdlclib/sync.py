@@ -50,6 +50,12 @@ class SyncReport(TypedDict):
     upstream: Upstream
     pulls: Pulls
     plan: fetch.PlanState
+    delivered: bool
+    delivered_reason: str
+
+
+# A pull request in one of these is still delivering work, whatever the ticket's state.
+OPEN_PULL = ("open", "draft")
 
 
 @cache
@@ -291,6 +297,36 @@ def list_in_plan(
     return True
 
 
+def delivered(found: resolve.Found, lines: list[pulls.Line]) -> tuple[bool, str]:
+    """
+    Whether the ticket's work is delivered: final upstream, as its mirror now
+    holds it, with no pull request that delivers it still open or unreadable.
+    """
+    ticket = found.ticket
+    if not providers.is_remote(ticket.source):
+        return False, f"{ticket.ref} is a {ticket.source} ticket, with no upstream"
+    mirror = ticket.dir / "raw" / "raw.json"
+    if not mirror.is_file():
+        return False, f"{ticket.ref} has no mirror to read its state from"
+    fetcher = providers.load_fetcher(ticket.source)
+    try:
+        final, state = fetcher.terminal(
+            fetch.read_mirror(mirror),
+            fetch.upstream_coordinates(configuration.load(), found),
+        )
+    except SdlcError as error:
+        # The verdict only advises; a sync that read everything else still succeeds.
+        return False, f"the state of {ticket.ref} could not be judged: {error.message}"
+    if not final:
+        return False, f"{ticket.ref} is {state} upstream"
+    for line in lines:
+        if line["status"] == UNKNOWN_HOST:
+            return False, f"{line['url']} is {UNKNOWN_HOST}, so its state is unknown"
+        if line["status"].split(",")[0] in OPEN_PULL:
+            return False, f"{line['label']} is still {line['status'].split(',')[0]}"
+    return True, f"{ticket.ref} is {state} upstream and no pull request is open"
+
+
 def sync(
     reference_text: str,
     *,
@@ -340,6 +376,7 @@ def sync(
             context_text=context_text,
             cwd=cwd,
         )
+    verdict, reason = delivered(found, after)
     return {
         "ref": checked["ref"],
         "ticket_dir": checked["ticket_dir"],
@@ -347,4 +384,6 @@ def sync(
         "upstream": upstream,
         "pulls": {"changed": pulls_changed, "lines": after, "skipped": skipped},
         "plan": plan_state,
+        "delivered": verdict,
+        "delivered_reason": reason,
     }

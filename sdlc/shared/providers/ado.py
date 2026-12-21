@@ -523,6 +523,28 @@ def fields(raw: dict) -> dict:
     }
 
 
+# The state categories Azure DevOps gives a state that ends a work item's life.
+FINAL_CATEGORIES = frozenset({"Completed", "Removed"})
+
+
+def terminal(raw: dict, coordinates: dict) -> tuple[bool, str]:
+    """
+    Whether the work item is in a final state, and that state.
+
+    A process names its states freely ("Closed", "Done", "Cut"), so the
+    state's category, read from its work item type, decides.
+    """
+    fields = raw["work_item"]["fields"]
+    state = fields["System.State"]
+    url = (
+        f"https://dev.azure.com/{coordinates['organization']}"
+        f"/{quote(coordinates['project'], safe='')}/_apis/wit/workitemtypes"
+        f"/{quote(fields['System.WorkItemType'], safe='')}/states"
+    )
+    categories = {item["name"]: item["category"] for item in get_json(url)["value"]}
+    return categories.get(state) in FINAL_CATEGORIES, state
+
+
 def check(ticket_id: str, coordinates: dict, mirror: dict) -> dict:
     """
     The live revision, in the shape `fetch` records; nothing is downloaded or written.

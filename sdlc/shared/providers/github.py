@@ -457,6 +457,12 @@ def comments_of(raw: dict) -> list[journal.Comment]:
     ]
 
 
+def terminal(raw: dict, coordinates: dict) -> tuple[bool, str]:
+    """Whether the issue is in a final state, and that state; a closed issue is, whatever the reason."""
+    state = raw["issue"]["state"]
+    return state == "closed", state
+
+
 def check(ticket_id: str, coordinates: dict, mirror: dict) -> dict:
     """The live fingerprint and what was read to compute it; nothing is downloaded or written."""
     upstream = read_issue(ticket_id, coordinates)
