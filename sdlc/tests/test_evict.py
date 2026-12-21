@@ -229,6 +229,91 @@ def test_a_held_back_ticket_is_evicted_when_named(run_cli, hand_edited):
     assert not hand_edited.exists()
 
 
+def progress_plan(*rows: tuple[str, str]) -> dict:
+    """A published plan comment whose Progress table holds `rows`, each a phase name and its status."""
+    table = "".join(
+        f"| [{name}](#anchor) | TDD | {status} |\n" for name, status in rows
+    )
+    return comment(
+        901,
+        "sdlc-plan\n\n# Plan\n\n## Progress\n\n| Phase | Activity | Status |\n"
+        f"| --- | --- | --- |\n{table}\n## Pull requests\n\nNone yet.\n",
+    )
+
+
+def test_a_numbered_phase_not_done_holds_the_ticket_back(
+    run_cli, bound, stub_issue, sdlc_home
+):
+    stub_issue(
+        issue={"state": "closed"},
+        comments=[
+            progress_plan(
+                ("Prerequisites", "[ ] Pending"),
+                ("Phase 1: Cache the ledger", "[x] Done"),
+                ("Phase 2: Review and deliver", "[!] Blocked"),
+                ("Phase 3: Proof", "[ ] Pending"),
+            )
+        ],
+    )
+    assert run_cli("fetch", "github:1234").code == 0
+    listing = run_cli("evict")
+
+    result = run_cli("evict", "--apply", "--digest", listing.json["digest"])
+
+    assert listing.code == 0, listing.err
+    [held] = listing.json["held_back"]
+    assert held["ticket"] == QUALIFIED
+    assert "Phase 2: Review and deliver ([!] Blocked)" in held["reason"]
+    assert "Phase 3: Proof ([ ] Pending)" in held["reason"]
+    assert "Prerequisites" not in held["reason"]
+    assert "Phase 1" not in held["reason"]
+    assert result.json["evicted"] == []
+    assert (sdlc_home / GITHUB).is_dir()
+
+
+def test_a_progress_table_with_an_estimate_column_is_read_by_its_last_cell(
+    run_cli, bound, stub_issue
+):
+    plan = (
+        "sdlc-plan\n\n# Plan\n\n## Progress\n\n"
+        "| Phase | Activity | Estimate | Status |\n| --- | --- | --- | --- |\n"
+        "| [Phase 1: Remove the prompt (~0.1 hrs)](#phase-1) | Docs | ~0.1 hrs | [x] Done |\n"
+        "| [Phase 2: Review and deliver (~0.2 hrs)](#phase-2) | Human Review | ~0.2 hrs "
+        "| [~] In Progress (#374 merged; freeze left) |\n"
+    )
+    stub_issue(issue={"state": "closed"}, comments=[comment(901, plan)])
+    assert run_cli("fetch", "github:1234").code == 0
+
+    result = run_cli("evict")
+
+    [held] = result.json["held_back"]
+    assert held["reason"] == (
+        "the plan has phases not done: Phase 2: Review and deliver (~0.2 hrs) "
+        "([~] In Progress (#374 merged; freeze left))"
+    )
+
+
+def test_a_pending_prerequisites_row_alone_does_not_hold_the_ticket_back(
+    run_cli, bound, stub_issue
+):
+    stub_issue(
+        issue={"state": "closed"},
+        comments=[
+            progress_plan(
+                ("Prerequisites", "[ ] Pending"),
+                ("Phase 1: Cache the ledger", "[x] Done"),
+            )
+        ],
+    )
+    assert run_cli("fetch", "github:1234").code == 0
+
+    result = run_cli("evict")
+
+    assert result.code == 0, result.err
+    assert result.json["held_back"] == []
+    assert [entry["ticket"] for entry in result.json["delivered"]] == [QUALIFIED]
+
+
 def test_an_unmirrored_journal_entry_holds_the_ticket_back(
     run_cli, closed_ticket, stub_issue
 ):

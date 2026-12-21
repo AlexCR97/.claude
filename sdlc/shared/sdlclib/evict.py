@@ -69,10 +69,10 @@ class Gone(Exception):
 
 def verdict(
     config: Config, ticket: TicketDirectory
-) -> tuple[bool, str, fetch.CheckReport]:
+) -> tuple[bool, str, fetch.CheckReport, dict]:
     """
     `sync`'s verdict on the ticket as upstream holds it now, read without
-    writing the mirror, and the revision check it was read with.
+    writing the mirror, with the revision check and the read it was judged on.
     """
     found = resolve.Found(ticket, exists=True, chosen=None, coordinates={})
     try:
@@ -89,23 +89,36 @@ def verdict(
         raise SdlcError(checked.get("reason", f"{ticket.ref} has no mirror to judge"))
     _, lines, _ = sync.refresh_pulls(found, latest, [])
     final, reason = sync.judge(found, latest, lines)
-    return final, reason, checked
+    return final, reason, checked, latest
 
 
-def held_back_by(ticket: TicketDirectory, checked: fetch.CheckReport) -> str | None:
-    """Why the ticket holds what eviction would lose, or None when its directory is all cache."""
+def held_back_by(
+    ticket: TicketDirectory, checked: fetch.CheckReport, latest: dict
+) -> str | None:
+    """
+    Why the ticket should stay, or None when it may go: its directory holds what
+    upstream lacks, or its plan has numbered phases not done.
+    """
     if checked["status"] == "journal_unmirrored":
         return (
             "a journal entry posted elsewhere is not mirrored here (journal_unmirrored)"
         )
+    fetcher = providers.load_fetcher(ticket.source)
     path = ticket.dir / "plan.md"
-    if not path.is_file():
+    if path.is_file():
+        published = fetch.plan_in_mirror(fetcher, ticket.dir)
+        if published is None:
+            return "plan.md has never been published as the plan comment"
+        if plans.is_hand_edited(path.read_text(encoding="utf-8"), [published]):
+            return "plan.md was edited by hand and the edit is not in the plan comment"
+    # Judged on the plan comment as read now, so phases finished on another
+    # machine count even when this mirror predates them.
+    upstream = fetch.plan_text(fetcher, latest)
+    if upstream is None:
         return None
-    published = fetch.plan_in_mirror(providers.load_fetcher(ticket.source), ticket.dir)
-    if published is None:
-        return "plan.md has never been published as the plan comment"
-    if plans.is_hand_edited(path.read_text(encoding="utf-8"), [published]):
-        return "plan.md was edited by hand and the edit is not in the plan comment"
+    unfinished = plans.unfinished_phases(plans.body_of(upstream))
+    if unfinished:
+        return "the plan has phases not done: " + "; ".join(unfinished)
     return None
 
 
@@ -230,12 +243,12 @@ def remove(ticket: TicketDirectory) -> None:
 def placed(config: Config, ticket: TicketDirectory) -> tuple[str | None, str]:
     """The list the ticket goes in (`gone`, `held_back` or `delivered`, or None when its work is not delivered), and why."""
     try:
-        final, reason, checked = verdict(config, ticket)
+        final, reason, checked, latest = verdict(config, ticket)
     except Gone as answer:
         return "gone", str(answer)
     if not final:
         return None, reason
-    held = held_back_by(ticket, checked)
+    held = held_back_by(ticket, checked, latest)
     if held:
         return "held_back", held
     return "delivered", reason

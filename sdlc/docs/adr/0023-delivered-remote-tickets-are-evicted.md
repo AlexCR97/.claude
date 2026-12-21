@@ -11,6 +11,7 @@ A delivered remote ticket is now evicted: its whole directory is deleted, and on
   - A ticket that upstream no longer has is listed as gone and evicted with the batch. Not found counts as gone only while the ticket's repository or project still reads, since GitHub answers not found for a repository the account cannot see.
   - A ticket whose state or pull requests could not be read is skipped and reported.
   - A ticket whose directory holds what upstream lacks is held back unless named: a `plan.md` edited by hand or never published, or a journal entry not mirrored.
+  - So is a ticket whose plan comment has a numbered phase not `[x] Done`: closed upstream with work still planned is as often abandoned as finished elsewhere, and the developer decides which. The Prerequisites row does not count, since it is often never ticked on delivered work.
 - **Worktrees and branches take their own yes.** A worktree is removed only when it is a linked worktree, clean, and fully pushed. A local branch is deleted only when a pull request it heads merged. A remote branch is never deleted.
 - **Offered, never automatic.** Every skill that syncs a delivered ticket offers `/sdlc:evict-tickets` as its last step. A ship run only reports that the ticket can go.
 - **No record is kept** of what was evicted. `/sdlc:intake <reference>` brings a ticket back.

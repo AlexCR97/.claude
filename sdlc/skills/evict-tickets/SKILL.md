@@ -20,7 +20,7 @@ Evict the delivered remote tickets in what `$ARGUMENTS` names: delete each one's
 
 - `delivered`: each ticket closed upstream (a GitHub issue closed for any reason, an Azure DevOps state whose category is `Completed` or `Removed`) with no pull request open, a draft or on an unknown host, with its `reason`.
 - `gone`: each ticket upstream no longer has: its repository or project reads, and the ticket answers not found.
-- `held_back`: each delivered ticket whose directory holds what upstream lacks: a `plan.md` edited by hand or never published, or a journal entry posted elsewhere and not mirrored here. Kept unless the user names it.
+- `held_back`: each delivered ticket that should stay, with why: its directory holds what upstream lacks (a `plan.md` edited by hand or never published, or a journal entry posted elsewhere and not mirrored here), or its plan has numbered phases not `[x] Done`, each named with its status (the Prerequisites row is not counted). Kept unless the user names it.
 - `skipped`: each ticket whose state or pull requests could not be read (a sign-in, the network, an account that cannot see the repository, a pull request on an unknown host, a mirror never fetched), with the error. Kept.
 - On every listed ticket, `worktrees`: each worktree its plan names on this machine, whether it is `removable` and why, and whether its branch is `branch_deletable`.
 - `digest`: what `--apply` takes back.
