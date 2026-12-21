@@ -1,6 +1,6 @@
 # Store
 
-The layout of the SDLC home and the keys of a ticket's `ticket.json`. Terms are in [`GLOSSARY.md`](../GLOSSARY.md). For a remote ticket the tracker is authoritative: everything here but `ticket.json`'s `type` and `origin` can be rebuilt from it by `fetch`, so an archive carries a remote ticket as its `ticket.json` alone ([archive.md](archive.md)).
+The layout of the SDLC home and the keys of a ticket's `ticket.json`. Terms are in [`GLOSSARY.md`](../GLOSSARY.md). For a remote ticket the tracker is authoritative: everything here but `ticket.json`'s `type` and `origin` can be rebuilt from it by `fetch`, so an archive carries a remote ticket as its `ticket.json` alone ([archive.md](archive.md)). Once a remote ticket is delivered, `evict` deletes its whole directory, and its `{source}` directory once empty ([ADR 0023](../docs/adr/0023-delivered-remote-tickets-are-evicted.md)).
 
 ## Layout
 
