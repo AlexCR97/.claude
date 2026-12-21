@@ -71,6 +71,14 @@ Writing an archive from the SDLC home.
 Merging an archive into the SDLC home: what is missing is added, what differs is asked about, and nothing is deleted. Never a name for intake.
 _Avoid_: Restore, sync
 
+**Delivered**:
+Said of a remote ticket whose work is done: final upstream (a GitHub issue closed for any reason, an Azure DevOps work item whose state's category is `Completed` or `Removed`) with no pull request still open, a draft or on an unknown host. Read live, and reported by `sync`. A local ticket is never delivered.
+_Avoid_: Done, finished, merged
+
+**Eviction**:
+Deleting a delivered remote ticket's directory from the SDLC home, and on a separate yes its clean, pushed worktrees and merged local branches. It writes nothing upstream, and `/sdlc:intake` brings the ticket back.
+_Avoid_: Prune, cleanup, delete, purge
+
 **Qualified reference**:
 `{namespace}/{product}/{source}:{id}`: names one ticket on the machine without ambiguity.
 _Avoid_: Full reference, absolute reference

@@ -50,6 +50,12 @@ class SyncReport(TypedDict):
     upstream: Upstream
     pulls: Pulls
     plan: fetch.PlanState
+    delivered: bool
+    delivered_reason: str
+
+
+# A pull request in one of these is still delivering work, whatever the ticket's state.
+OPEN_PULL = ("open", "draft")
 
 
 @cache
@@ -291,6 +297,53 @@ def list_in_plan(
     return True
 
 
+class Unjudged(SdlcError):
+    """The ticket's state, or a pull request's, could not be read, so no verdict holds."""
+
+
+def judge(found: resolve.Found, raw: dict, lines: list[pulls.Line]) -> tuple[bool, str]:
+    """
+    Whether the ticket's work is delivered, judged from `raw`, the ticket as
+    upstream holds it: final upstream, with no pull request that delivers it
+    still open or unreadable.
+    """
+    ticket = found.ticket
+    fetcher = providers.load_fetcher(ticket.source)
+    try:
+        final, state = fetcher.terminal(
+            raw, fetch.upstream_coordinates(configuration.load(), found)
+        )
+    except SdlcError as error:
+        raise Unjudged(
+            f"the state of {ticket.ref} could not be judged: {error.message}"
+        ) from error
+    if not final:
+        return False, f"{ticket.ref} is {state} upstream"
+    for line in lines:
+        status = line["status"].split(",")[0]
+        if status in OPEN_PULL:
+            return False, f"{line['label']} is still {status}"
+    for line in lines:
+        if line["status"] == UNKNOWN_HOST:
+            raise Unjudged(f"{line['url']} is {UNKNOWN_HOST}, so its state is unknown")
+    return True, f"{ticket.ref} is {state} upstream and no pull request is open"
+
+
+def delivered(found: resolve.Found, lines: list[pulls.Line]) -> tuple[bool, str]:
+    """The verdict of `judge` on the ticket's mirror, which a sync has just made current."""
+    ticket = found.ticket
+    if not providers.is_remote(ticket.source):
+        return False, f"{ticket.ref} is a {ticket.source} ticket, with no upstream"
+    mirror = ticket.dir / "raw" / "raw.json"
+    if not mirror.is_file():
+        return False, f"{ticket.ref} has no mirror to read its state from"
+    try:
+        return judge(found, fetch.read_mirror(mirror), lines)
+    except Unjudged as error:
+        # The verdict only advises; a sync that read everything else still succeeds.
+        return False, error.message
+
+
 def sync(
     reference_text: str,
     *,
@@ -340,6 +393,7 @@ def sync(
             context_text=context_text,
             cwd=cwd,
         )
+    verdict, reason = delivered(found, after)
     return {
         "ref": checked["ref"],
         "ticket_dir": checked["ticket_dir"],
@@ -347,4 +401,6 @@ def sync(
         "upstream": upstream,
         "pulls": {"changed": pulls_changed, "lines": after, "skipped": skipped},
         "plan": plan_state,
+        "delivered": verdict,
+        "delivered_reason": reason,
     }

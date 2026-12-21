@@ -29,7 +29,9 @@ It prints:
     "lines": [{ "label": "acme/billing-app#12", "url": "https://github.com/acme/billing-app/pull/12", "status": "open, checks passing" }],
     "skipped": [{ "path": "...", "branch": "main", "reason": "a protected branch heads no pull request of a ticket" }]
   },
-  "plan": "mirrored"
+  "plan": "mirrored",
+  "delivered": false,
+  "delivered_reason": "acme/billing-app#12 is still open"
 }
 ```
 
@@ -38,6 +40,7 @@ It prints:
 - **`upstream.status`** is `fetch --check`'s ([`journal.md`](journal.md) "Mirrored entry"), `plan_changed` when the plan comment was edited elsewhere; `local` for a local ticket.
 - **`upstream.fields`** names what the refresh changed, in the ticket's terms: `title`, `state`, `description`, `acceptance_criteria`, `comments` (journal entries and the plan comment left out), and `labels`, `parent`, `sub_issues`, `blocked_by`, `blocking` on GitHub, `tags`, `relations` and any other field by its reference name (`System.AssignedTo`) on Azure DevOps. GitHub's criteria are the body's `Acceptance Criteria` section; a bug's reproduction steps count as its description. Empty for a mirror refreshed from none.
 - **`upstream.journal`** names the entries the refresh mirrored: posted from another machine or by another person.
+- **`delivered`** is true when the ticket's work is delivered: final upstream, as the mirror now holds it (a GitHub issue closed for any reason, an Azure DevOps state whose category is `Completed` or `Removed`), with no pull request in `pulls.lines` open, a draft or on an unknown host. A local ticket, and a state that could not be judged, are never delivered. **`delivered_reason`** says why, in one line.
 - **`plan`** is `mirrored` when `plan.md` holds the plan comment, `edited_locally` when it was edited by hand and kept, and `none` when there is no plan comment to mirror (a local ticket, or a remote one whose plan is not published). `fetch` reports the same as `fetched.plan`.
 
 ## Reporting
@@ -46,4 +49,5 @@ It prints:
 - **Something changed**: one line naming the fields, the journal entries, a plan edited elsewhere and the pull requests added. It stops nothing, with one exception:
 - **`description` or `acceptance_criteria` changed under an existing `plan.md`**: the plan may no longer fit the ticket. Name the fields and ask whether to revise the plan through `/sdlc:plan` or carry on. Under the ship flag, carry on: state it as an `(assumed)` decision (the fields that changed, and that the run kept the plan), so `checkpoint` records it, and `pr` names the change in a Pre-merge line of the pull request body.
 - **`plan: edited_locally`**, from `sync`, or as `fetched.plan` from `fetch` (`intake`) or `plan publish`: say in one line that the ticket's `plan.md` was edited by hand, kept, and not published. Then ask once, with two options. **Drop the local edits**: delete `plan.md` and run `sync`, which writes it anew from the mirror. **Push them upstream**: `plan publish <reference> --body-file <the ticket's plan.md>`, which drops the warning on the way. Until one is chosen, publish no other change to the plan: a scratch copy of `plan.md` would carry the edit up unreviewed. A publish refused with `plan_changed` (the plan upstream was edited too since the mirror) is reported, and the edits stay: the developer drops them, or folds in the upstream change by hand and pushes again; nothing is merged for them. Under the ship flag this is a hard stop ([Ship runs](conventions.md#ship-runs)).
+- **`delivered` true**: as the skill's last step, after its own report, offer in one line to evict the ticket's local copy with `/sdlc:evict-tickets <reference>`, and run it only on a yes, which then confirms the eviction itself. Under the ship flag, offer nothing and evict nothing: say the ticket can be evicted, so the run's report names it.
 - **A failure** (signed out, offline, refused) exits non-zero with its error. Report the error in one line and carry on: a failed sync never blocks the skill. The mirror and the plan stay as they were.

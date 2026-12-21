@@ -62,6 +62,7 @@ A phase still failing after one fix attempt, or a skill that stopped, ends the r
 - The proof: the verdict per claim and the tier reached, or why none ran.
 - How many decisions the run made, and that the journal holds them all; those a reviewer must weigh are the pull request's Pre-merge lines.
 - What is left for the developer: the review, the merge (a hard stop), a block to clear.
+- When the run's last sync found the ticket `delivered`: that its local copy can be evicted with `/sdlc:evict-tickets <ref>`. The run never evicts it.
 
 ## Invariants
 

@@ -874,3 +874,112 @@ def test_a_deleted_mirror_comes_back_even_when_upstream_is_unreachable(
     assert (sdlc_home / GITHUB / "plan.md").read_bytes() == (
         WARNING + "# Plan\n"
     ).encode("utf-8")
+
+
+def test_a_closed_issue_with_no_pull_request_is_delivered(run_cli, bound, stub_issue):
+    stub_issue(issue={"state": "closed"})
+    assert run_cli("fetch", "github:1234").code == 0
+
+    result = run_cli("sync", "github:1234")
+
+    assert result.code == 0, result.err
+    assert result.json["delivered"] is True
+
+
+def test_an_open_issue_is_not_delivered(run_cli, github_ticket):
+    result = run_cli("sync", "github:1234")
+
+    assert result.code == 0, result.err
+    assert result.json["delivered"] is False
+    assert result.json["delivered_reason"] == "github:1234 is open upstream"
+
+
+@pytest.fixture
+def closed_ticket(run_cli, bound, stub_issue, sdlc_home) -> Path:
+    stub_issue(issue={"state": "closed"})
+    assert run_cli("fetch", "github:1234").code == 0
+    return sdlc_home / GITHUB
+
+
+@pytest.mark.parametrize(
+    ("parts", "verdict", "reason"),
+    [
+        ({}, False, "acme/billing-app#12 is still open"),
+        ({"isDraft": True}, False, "acme/billing-app#12 is still draft"),
+        (
+            {"state": "MERGED"},
+            True,
+            "github:1234 is closed upstream and no pull request is open",
+        ),
+        (
+            {"state": "CLOSED"},
+            True,
+            "github:1234 is closed upstream and no pull request is open",
+        ),
+    ],
+)
+def test_a_closed_issue_is_delivered_only_once_no_pull_request_is_open(
+    run_cli, closed_ticket, gh_stub, parts, verdict, reason
+):
+    write_plan(closed_ticket, pulls=(PULL,))
+    gh_stub.respond(f"pr view {PULL}", pull(**parts))
+
+    result = run_cli("sync", "github:1234")
+
+    assert result.code == 0, result.err
+    assert result.json["delivered"] is verdict
+    assert result.json["delivered_reason"] == reason
+
+
+def test_a_pull_request_on_no_known_host_keeps_a_closed_issue_undelivered(
+    run_cli, closed_ticket
+):
+    elsewhere = "https://example.test/pulls/7"
+    write_plan(closed_ticket, pulls=(elsewhere,))
+
+    result = run_cli("sync", "github:1234")
+
+    assert result.code == 0, result.err
+    assert result.json["delivered"] is False
+    assert elsewhere in result.json["delivered_reason"]
+
+
+STATES = (
+    "https://dev.azure.com/acme/billing-app/_apis/wit/workitemtypes/User%20Story/states"
+)
+
+
+@pytest.mark.parametrize(
+    ("state", "verdict"),
+    [("Closed", True), ("Removed", True), ("Active", False)],
+)
+def test_a_work_item_is_delivered_when_its_states_category_is_final(
+    run_cli, bound, stub_work_item, az_stub, state, verdict
+):
+    stub_work_item(fields={"System.State": state})
+    assert run_cli("fetch", "ado:1234").code == 0
+    probe(az_stub, 7)
+    az_stub.respond(
+        STATES,
+        {
+            "value": [
+                {"name": "Active", "category": "InProgress"},
+                {"name": "Closed", "category": "Completed"},
+                {"name": "Removed", "category": "Removed"},
+            ]
+        },
+    )
+
+    result = run_cli("sync", "ado:1234")
+
+    assert result.code == 0, result.err
+    assert result.json["delivered"] is verdict
+
+
+def test_a_local_ticket_is_never_delivered(run_cli, bound, make_ticket):
+    make_ticket("acme", "billing-app", "local", "cache-ledger")
+
+    result = run_cli("sync", "local:cache-ledger")
+
+    assert result.code == 0, result.err
+    assert result.json["delivered"] is False

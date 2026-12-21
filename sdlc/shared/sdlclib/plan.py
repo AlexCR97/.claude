@@ -15,6 +15,26 @@ MARKER = "sdlc-plan"
 # What the plan comment holds when a journal entry is posted before any plan exists.
 PLACEHOLDER = "No plan yet.\n"
 
+# A Progress row of a numbered phase: its name, with or without its anchor link,
+# and its status in the last cell, since older plans have an Estimate column too.
+PHASE_ROW = re.compile(
+    r"^\|\s*\[?(?P<name>Phase \d+[^\]|]*?)\]?(?:\([^)]*\))?\s*\|.*\|\s*(?P<status>[^|\n]*?)\s*\|\s*$",
+    re.MULTILINE,
+)
+
+
+def unfinished_phases(text: str) -> list[str]:
+    """
+    Each numbered phase whose Progress row is not `[x] Done`, as `{name} ({status})`.
+
+    The Prerequisites row is left out: it is often never ticked on work that was delivered.
+    """
+    return [
+        f"{row['name']} ({row['status']})"
+        for row in PHASE_ROW.finditer(text)
+        if not row["status"].startswith("[x]")
+    ]
+
 
 def posted(body: str) -> str:
     return f"{MARKER}\n\n{body}"
