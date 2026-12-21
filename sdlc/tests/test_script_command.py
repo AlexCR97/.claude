@@ -344,6 +344,14 @@ def test_wizard_help_exits_ok(script_tool: ScriptTool):
     assert result.code == 0
 
 
+def test_wizard_page_never_reaches_the_real_browser(script_tool: ScriptTool):
+    script_tool.profile("acme-dev")
+
+    script_tool.run("wizard.py", "--profile", "acme-dev", timeout=20)
+
+    assert script_tool.opened_urls == ["https://example.com/dashboard/api-keys"]
+
+
 def test_wizard_with_no_input_aborts_instead_of_waiting(script_tool: ScriptTool):
     script_tool.profile("acme-dev")
 

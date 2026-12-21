@@ -781,6 +781,15 @@ TEMPLATES = Path(__file__).resolve().parents[1] / "shared" / "script" / "templat
 SCRIPT_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "scripts"
 # Settings the templates and fixtures read; a developer's shell must not leak into a test.
 SCRIPT_VARIABLES = ("EXAMPLE_", "FIXTURE_", "PRODUCTION", "NO_COLOR")
+BROWSER_STUB = textwrap.dedent(
+    """
+    import sys
+    from pathlib import Path
+
+    with Path(__file__).with_name("opened.txt").open("a", encoding="utf-8") as log:
+        log.write(sys.argv[1] + chr(10))
+    """
+)
 
 
 def lines(text: str) -> list[str]:
@@ -792,6 +801,22 @@ class ScriptTool:
     """A script folder in a temporary directory: the templates, the script fixtures and its profiles."""
 
     dir: Path
+    browser: Path
+
+    @property
+    def opened_urls(self) -> list[str]:
+        """What the scripts asked the browser to open, oldest first."""
+        log = self.browser / "opened.txt"
+        return log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+
+    def _browser_env(self) -> dict[str, str]:
+        # `webbrowser` splits BROWSER like a POSIX shell, which would eat backslashes.
+        stub = self.browser / "wslview_stub.py"
+        env = {"BROWSER": f'"{Path(sys.executable).as_posix()}" "{stub.as_posix()}" %s'}
+        if sys.platform != "win32":
+            # Under WSL the templates try `wslview` first, whatever BROWSER says.
+            env["PATH"] = str(self.browser) + os.pathsep + os.environ["PATH"]
+        return env
 
     def profile(
         self,
@@ -826,7 +851,13 @@ class ScriptTool:
             encoding="utf-8",
             input=stdin,
             timeout=timeout,
-            env={**clean, "NO_COLOR": "1", "PYTHONIOENCODING": "utf-8", **(env or {})},
+            env={
+                **clean,
+                **self._browser_env(),
+                "NO_COLOR": "1",
+                "PYTHONIOENCODING": "utf-8",
+                **(env or {}),
+            },
         )
         return Result(completed.returncode, completed.stdout, completed.stderr)
 
@@ -840,4 +871,7 @@ def script_tool(tmp_path: Path) -> ScriptTool:
         if source.is_dir():
             for path in source.glob("*.py"):
                 (directory / path.name).write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
-    return ScriptTool(directory)
+    browser = tmp_path / "browser"
+    browser.mkdir()
+    install_launcher(browser, "wslview", BROWSER_STUB)
+    return ScriptTool(directory, browser)
