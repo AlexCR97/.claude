@@ -19,9 +19,9 @@ Evict the delivered remote tickets in what `$ARGUMENTS` names: delete each one's
 `evict [<scope>] [--context ...]`. It writes nothing and prints JSON:
 
 - `delivered`: each ticket closed upstream (a GitHub issue closed for any reason, an Azure DevOps state whose category is `Completed` or `Removed`) with no pull request open, a draft or on an unknown host, with its `reason`.
-- `gone`: each ticket upstream no longer has.
+- `gone`: each ticket upstream no longer has: its repository or project reads, and the ticket answers not found.
 - `held_back`: each delivered ticket whose directory holds what upstream lacks: a `plan.md` edited by hand or never published, or a journal entry posted elsewhere and not mirrored here. Kept unless the user names it.
-- `skipped`: each ticket that could not be read, with the error. Kept.
+- `skipped`: each ticket whose state or pull requests could not be read (a sign-in, the network, an account that cannot see the repository, a pull request on an unknown host, a mirror never fetched), with the error. Kept.
 - On every listed ticket, `worktrees`: each worktree its plan names on this machine, whether it is `removable` and why, and whether its branch is `branch_deletable`.
 - `digest`: what `--apply` takes back.
 
@@ -42,6 +42,7 @@ Under `ship`, ask nothing and evict nothing: report the listing and that `/sdlc:
 `evict [<scope>] --apply --digest <digest> [--include <ticket>]... [--worktrees] [--context ...]`. It prints the listing again with `evicted`, `worktrees_removed` and `branches_deleted`.
 
 - Exit 1 with "the batch changed since it was listed": a ticket's state moved between the listing and the yes. Nothing was evicted: list again and ask again.
+- Exit 1 with "--include names no held-back ticket": a named ticket is not held back in the listing as it stands now. Nothing was evicted: list again and ask again.
 
 ## Report
 

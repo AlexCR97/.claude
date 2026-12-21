@@ -297,6 +297,10 @@ def list_in_plan(
     return True
 
 
+class Unjudged(SdlcError):
+    """The ticket's state, or a pull request's, could not be read, so no verdict holds."""
+
+
 def judge(found: resolve.Found, raw: dict, lines: list[pulls.Line]) -> tuple[bool, str]:
     """
     Whether the ticket's work is delivered, judged from `raw`, the ticket as
@@ -310,15 +314,18 @@ def judge(found: resolve.Found, raw: dict, lines: list[pulls.Line]) -> tuple[boo
             raw, fetch.upstream_coordinates(configuration.load(), found)
         )
     except SdlcError as error:
-        # The verdict only advises; a sync that read everything else still succeeds.
-        return False, f"the state of {ticket.ref} could not be judged: {error.message}"
+        raise Unjudged(
+            f"the state of {ticket.ref} could not be judged: {error.message}"
+        ) from error
     if not final:
         return False, f"{ticket.ref} is {state} upstream"
     for line in lines:
+        status = line["status"].split(",")[0]
+        if status in OPEN_PULL:
+            return False, f"{line['label']} is still {status}"
+    for line in lines:
         if line["status"] == UNKNOWN_HOST:
-            return False, f"{line['url']} is {UNKNOWN_HOST}, so its state is unknown"
-        if line["status"].split(",")[0] in OPEN_PULL:
-            return False, f"{line['label']} is still {line['status'].split(',')[0]}"
+            raise Unjudged(f"{line['url']} is {UNKNOWN_HOST}, so its state is unknown")
     return True, f"{ticket.ref} is {state} upstream and no pull request is open"
 
 
@@ -330,7 +337,11 @@ def delivered(found: resolve.Found, lines: list[pulls.Line]) -> tuple[bool, str]
     mirror = ticket.dir / "raw" / "raw.json"
     if not mirror.is_file():
         return False, f"{ticket.ref} has no mirror to read its state from"
-    return judge(found, fetch.read_mirror(mirror), lines)
+    try:
+        return judge(found, fetch.read_mirror(mirror), lines)
+    except Unjudged as error:
+        # The verdict only advises; a sync that read everything else still succeeds.
+        return False, error.message
 
 
 def sync(

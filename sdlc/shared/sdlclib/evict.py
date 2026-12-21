@@ -17,6 +17,8 @@ import json
 import os
 import shutil
 import stat
+import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import TypedDict
 
@@ -25,7 +27,7 @@ from . import config as configuration
 from . import plan as plans
 from .config import Config
 from .errors import EXIT_NOT_FOUND, SdlcError
-from .layout import TicketDirectory
+from .layout import Product, TicketDirectory
 
 
 class Worktree(TypedDict):
@@ -72,16 +74,19 @@ def verdict(
     `sync`'s verdict on the ticket as upstream holds it now, read without
     writing the mirror, and the revision check it was read with.
     """
-    found = resolve.Found(ticket, True, None, {})
+    found = resolve.Found(ticket, exists=True, chosen=None, coordinates={})
     try:
         checked, latest = fetch.assess(config, found)
     except SdlcError as error:
-        if error.code == EXIT_NOT_FOUND:
+        # A not-found answer can come from a sub-resource or from an account that
+        # cannot see the repository; only the ticket's own absence is gone.
+        fetcher = providers.load_fetcher(ticket.source)
+        coordinates = fetch.upstream_coordinates(config, found)
+        if error.code == EXIT_NOT_FOUND and fetcher.gone(ticket.id, coordinates):
             raise Gone(error.message) from error
         raise
     if latest is None:
-        reason = checked.get("reason", f"{ticket.ref} has no mirror to judge")
-        return False, reason, checked
+        raise SdlcError(checked.get("reason", f"{ticket.ref} has no mirror to judge"))
     _, lines, _ = sync.refresh_pulls(found, latest, [])
     final, reason = sync.judge(found, latest, lines)
     return final, reason, checked
@@ -110,26 +115,38 @@ def digest_of(tickets: list[str]) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
-def removable(directory: Path) -> tuple[bool, str]:
-    """Whether removing the worktree loses nothing: a linked worktree, clean, with every commit pushed."""
-    _, git_dir = guard.git(directory, "rev-parse", "--absolute-git-dir")
-    _, common = guard.git(
+def common_dir(directory: Path) -> Path | None:
+    """The repository's shared git directory, whose parent is its main worktree."""
+    code, common = guard.git(
         directory, "rev-parse", "--path-format=absolute", "--git-common-dir"
     )
-    if Path(git_dir) == Path(common):
+    return Path(common) if code == 0 else None
+
+
+def removable(directory: Path) -> tuple[bool, str]:
+    """Whether removing the worktree loses nothing: a linked worktree, clean, with every commit pushed."""
+    git_code, git_dir = guard.git(directory, "rev-parse", "--absolute-git-dir")
+    common = common_dir(directory)
+    if git_code != 0 or common is None:
+        return False, "git could not read it"
+    if Path(git_dir) == common:
         return False, "the main worktree of its repository"
-    _, changes = guard.git(directory, "status", "--porcelain")
+    status_code, changes = guard.git(directory, "status", "--porcelain")
+    if status_code != 0:
+        return False, "git could not read its status"
     if changes:
         return False, "it has uncommitted changes"
     if guard.git(directory, "rev-parse", "--abbrev-ref", "@{upstream}")[0] != 0:
         return False, "its branch has no upstream, so its commits are not pushed"
-    _, ahead = guard.git(directory, "rev-list", "--count", "@{upstream}..HEAD")
+    count_code, ahead = guard.git(directory, "rev-list", "--count", "@{upstream}..HEAD")
+    if count_code != 0:
+        return False, "git could not count its unpushed commits"
     if ahead != "0":
         return False, f"{ahead} commits are not pushed"
     return True, "clean, and pushed to its upstream"
 
 
-def merged(directory: Path, branch: str, product) -> bool:
+def merged(directory: Path, branch: str, product: Product) -> bool:
     """Whether a pull request the branch heads merged; a host that cannot answer keeps the branch."""
     located = sync.locate(directory, branch, product)
     if isinstance(located, sync.NotLocated):
@@ -179,10 +196,10 @@ def worktrees_of(ticket: TicketDirectory) -> list[Worktree]:
 def remove_worktree(worktree: Worktree) -> tuple[bool, bool]:
     """Removes the worktree, then its branch when it may go; whether each happened."""
     directory = Path(worktree["path"])
-    _, common = guard.git(
-        directory, "rev-parse", "--path-format=absolute", "--git-common-dir"
-    )
-    main = Path(common).parent
+    common = common_dir(directory)
+    if common is None:
+        return False, False
+    main = common.parent
     if guard.git(main, "worktree", "remove", str(directory))[0] != 0:
         return False, False
     if not worktree["branch_deletable"]:
@@ -192,7 +209,7 @@ def remove_worktree(worktree: Worktree) -> tuple[bool, bool]:
     return True, guard.git(main, "branch", "-D", worktree["branch"])[0] == 0
 
 
-def writable(function, path: str, _error: BaseException) -> None:
+def writable(function: Callable[[str], object], path: str, _error: object) -> None:
     """Clears a read-only mark Windows refuses to delete through, then deletes again."""
     os.chmod(path, stat.S_IWRITE)
     function(path)
@@ -200,10 +217,28 @@ def writable(function, path: str, _error: BaseException) -> None:
 
 def remove(ticket: TicketDirectory) -> None:
     """The ticket's whole directory, then its source directory when nothing else is left in it."""
-    shutil.rmtree(ticket.dir, onexc=writable)
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(ticket.dir, onexc=writable)
+    else:
+        # `onexc` arrived in 3.12, and the scripts promise 3.11.
+        shutil.rmtree(ticket.dir, onerror=writable)
     source_dir: Path = ticket.dir.parent
     if source_dir.is_dir() and not any(source_dir.iterdir()):
         source_dir.rmdir()
+
+
+def placed(config: Config, ticket: TicketDirectory) -> tuple[str | None, str]:
+    """The list the ticket goes in (`gone`, `held_back` or `delivered`, or None when its work is not delivered), and why."""
+    try:
+        final, reason, checked = verdict(config, ticket)
+    except Gone as answer:
+        return "gone", str(answer)
+    if not final:
+        return None, reason
+    held = held_back_by(ticket, checked)
+    if held:
+        return "held_back", held
+    return "delivered", reason
 
 
 def evict(
@@ -223,48 +258,33 @@ def evict(
     skipped: list[Skipped] = []
     chosen: list[TicketDirectory] = []
     named = set(include or [])
+    lists = {"gone": gone, "held_back": held_back, "delivered": delivered}
     for ticket in scope.tickets:
         if not providers.is_remote(ticket.source):
             continue
         try:
-            final, reason, checked = verdict(config, ticket)
-        except Gone as answer:
-            gone.append(
-                {
-                    "ticket": ticket.qualified,
-                    "reason": str(answer),
-                    "worktrees": worktrees_of(ticket),
-                }
-            )
-            chosen.append(ticket)
-            continue
-        except SdlcError as error:
-            skipped.append({"ticket": ticket.qualified, "error": error.message})
-            continue
-        if not final:
-            continue
-        held = held_back_by(ticket, checked)
-        if held:
-            held_back.append(
-                {
-                    "ticket": ticket.qualified,
-                    "reason": held,
-                    "worktrees": worktrees_of(ticket),
-                }
-            )
-            if ticket.qualified in named:
-                chosen.append(ticket)
-            continue
-        delivered.append(
-            {
+            kind, reason = placed(config, ticket)
+            if kind is None:
+                continue
+            entry: Listed = {
                 "ticket": ticket.qualified,
                 "reason": reason,
                 "worktrees": worktrees_of(ticket),
             }
+        except SdlcError as error:
+            skipped.append({"ticket": ticket.qualified, "error": error.message})
+            continue
+        lists[kind].append(entry)
+        if kind != "held_back" or ticket.qualified in named:
+            chosen.append(ticket)
+    stray = sorted(named - {entry["ticket"] for entry in held_back})
+    if stray:
+        raise SdlcError(
+            f"--include names no held-back ticket: {', '.join(stray)}; nothing was evicted",
+            hint="Name a ticket the listing held back, by its qualified reference.",
         )
-        chosen.append(ticket)
-    listed = digest_of([found["ticket"] for found in delivered + gone])
-    if apply and digest != listed:
+    batch = digest_of([entry["ticket"] for entry in delivered + gone])
+    if apply and digest != batch:
         raise SdlcError(
             "the batch changed since it was listed; nothing was evicted",
             hint="List again, and pass the new digest once the batch is confirmed.",
@@ -272,18 +292,18 @@ def evict(
     evicted: list[str] = []
     worktrees_removed: list[str] = []
     branches_deleted: list[str] = []
-    found = {
+    worktrees_by_ticket = {
         entry["ticket"]: entry["worktrees"] for entry in delivered + gone + held_back
     }
     if apply:
         for ticket in chosen:
-            for worktree in found[ticket.qualified] if worktrees else []:
+            for worktree in worktrees_by_ticket[ticket.qualified] if worktrees else []:
                 if not worktree["removable"]:
                     continue
-                gone_worktree, gone_branch = remove_worktree(worktree)
-                if gone_worktree:
+                is_removed, is_branch_deleted = remove_worktree(worktree)
+                if is_removed:
                     worktrees_removed.append(worktree["path"])
-                if gone_branch:
+                if is_branch_deleted:
                     branches_deleted.append(worktree["branch"])
             remove(ticket)
             evicted.append(ticket.qualified)
@@ -293,7 +313,7 @@ def evict(
         "held_back": held_back,
         "gone": gone,
         "skipped": skipped,
-        "digest": listed,
+        "digest": batch,
         "applied": apply,
         "evicted": evicted,
         "worktrees_removed": worktrees_removed,

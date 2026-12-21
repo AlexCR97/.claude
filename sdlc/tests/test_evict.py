@@ -266,6 +266,7 @@ def test_a_ticket_whose_upstream_cannot_be_read_is_skipped_and_kept(
 def test_a_ticket_gone_upstream_is_listed_as_gone_and_evicted(
     run_cli, closed_ticket, gh_stub
 ):
+    gh_stub.respond("repos/acme/billing-app", {"full_name": "acme/billing-app"})
     gh_stub.fail(ISSUE, "gh: Not Found (HTTP 404)")
     listing = run_cli("evict")
 
@@ -275,6 +276,57 @@ def test_a_ticket_gone_upstream_is_listed_as_gone_and_evicted(
     assert [gone["ticket"] for gone in listing.json["gone"]] == [QUALIFIED]
     assert result.json["evicted"] == [QUALIFIED]
     assert not closed_ticket.exists()
+
+
+@pytest.mark.parametrize(
+    "missing",
+    [f"{ISSUE}/dependencies/blocked_by", "repos/acme/billing-app"],
+)
+def test_a_not_found_answer_that_is_not_the_ticket_itself_skips_it(
+    run_cli, closed_ticket, gh_stub, missing
+):
+    gh_stub.respond("repos/acme/billing-app", {"full_name": "acme/billing-app"})
+    if missing == "repos/acme/billing-app":
+        gh_stub.fail(ISSUE, "gh: Not Found (HTTP 404)")
+    gh_stub.fail(missing, "gh: Not Found (HTTP 404)")
+    digest = run_cli("evict").json["digest"]
+
+    result = run_cli("evict", "--apply", "--digest", digest)
+
+    assert result.json["gone"] == []
+    assert [skipped["ticket"] for skipped in result.json["skipped"]] == [QUALIFIED]
+    assert closed_ticket.is_dir()
+
+
+def test_a_pull_request_on_no_known_host_skips_the_ticket(run_cli, closed_ticket):
+    (closed_ticket / "plan.md").write_text(
+        "# Plan\n\n## Pull requests\n\n- https://example.test/pulls/7\n",
+        encoding="utf-8",
+    )
+
+    result = run_cli("evict")
+
+    assert result.code == 0, result.err
+    [skipped] = result.json["skipped"]
+    assert skipped["ticket"] == QUALIFIED
+    assert "https://example.test/pulls/7" in skipped["error"]
+
+
+def test_an_include_that_names_no_held_back_ticket_is_refused(run_cli, closed_ticket):
+    digest = run_cli("evict").json["digest"]
+
+    result = run_cli(
+        "evict",
+        "--apply",
+        "--digest",
+        digest,
+        "--include",
+        "acme/billing-app/github:99",
+    )
+
+    assert result.code == 1
+    assert "acme/billing-app/github:99" in result.err
+    assert closed_ticket.is_dir()
 
 
 def test_apply_with_a_digest_that_no_longer_matches_deletes_nothing(
@@ -468,3 +520,22 @@ def test_the_remote_branch_is_never_deleted(run_cli, ticket_worktree, tmp_path):
     assert result.json["branches_deleted"] == [BRANCH]
     remote = tmp_path / "billing-app.git"
     assert git(remote, "branch", "--list", BRANCH) != ""
+
+
+def test_a_work_item_whose_states_cannot_be_read_is_skipped(
+    run_cli, bound, stub_work_item, az_stub
+):
+    stub_work_item(fields={"System.State": "Closed"})
+    assert run_cli("fetch", "ado:1234").code == 0
+    az_stub.respond(
+        "https://dev.azure.com/acme/_apis/wit/workItems/1234?fields=System.Rev",
+        {"id": 1234, "rev": 7, "fields": {"System.Rev": 7}},
+    )
+
+    result = run_cli("evict")
+
+    assert result.code == 0, result.err
+    assert result.json["delivered"] == []
+    assert [skipped["ticket"] for skipped in result.json["skipped"]] == [
+        "acme/billing-app/ado:1234"
+    ]

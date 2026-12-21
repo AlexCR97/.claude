@@ -463,6 +463,27 @@ def terminal(raw: dict, coordinates: dict) -> tuple[bool, str]:
     return state == "closed", state
 
 
+def gone(ticket_id: str, coordinates: dict) -> bool:
+    """
+    Whether the issue itself no longer exists. GitHub answers 404 too for a
+    repository the signed-in account cannot see, so the repository reads first.
+    """
+    repository = f"{coordinates['owner']}/{coordinates['repository']}"
+    try:
+        api(f"repos/{repository}")
+    except SdlcError as error:
+        if error.code == EXIT_NOT_FOUND:
+            return False
+        raise
+    try:
+        api(f"repos/{repository}/issues/{ticket_id}")
+    except SdlcError as error:
+        if error.code == EXIT_NOT_FOUND:
+            return True
+        raise
+    return False
+
+
 def check(ticket_id: str, coordinates: dict, mirror: dict) -> dict:
     """The live fingerprint and what was read to compute it; nothing is downloaded or written."""
     upstream = read_issue(ticket_id, coordinates)

@@ -8,8 +8,8 @@ A delivered remote ticket is now evicted: its whole directory is deleted, and on
 - **Remote tickets only.** A local ticket's directory is its only home, so it is never listed, even when named.
 - **The whole directory goes,** `artifacts/` included, plus the `{source}` directory once it is empty. Product and namespace directories stay, since they hold configuration.
 - **One yes for the batch shown.** `evict` lists first and writes nothing. `--apply` takes back the listing's digest and refuses a batch whose state moved since.
-  - A ticket that upstream no longer has is listed as gone and evicted with the batch.
-  - A ticket that could not be read is skipped and reported.
+  - A ticket that upstream no longer has is listed as gone and evicted with the batch. Not found counts as gone only while the ticket's repository or project still reads, since GitHub answers not found for a repository the account cannot see.
+  - A ticket whose state or pull requests could not be read is skipped and reported.
   - A ticket whose directory holds what upstream lacks is held back unless named: a `plan.md` edited by hand or never published, or a journal entry not mirrored.
 - **Worktrees and branches take their own yes.** A worktree is removed only when it is a linked worktree, clean, and fully pushed. A local branch is deleted only when a pull request it heads merged. A remote branch is never deleted.
 - **Offered, never automatic.** Every skill that syncs a delivered ticket offers `/sdlc:evict-tickets` as its last step. A ship run only reports that the ticket can go.

@@ -545,6 +545,31 @@ def terminal(raw: dict, coordinates: dict) -> tuple[bool, str]:
     return categories.get(state) in FINAL_CATEGORIES, state
 
 
+def gone(ticket_id: str, coordinates: dict) -> bool:
+    """
+    Whether the work item itself no longer exists. Azure DevOps answers an
+    item the account cannot read alike, so the project reads first.
+    """
+    organization_url = f"https://dev.azure.com/{coordinates['organization']}"
+    try:
+        get_json(
+            f"{organization_url}/_apis/projects/{quote(coordinates['project'], safe='')}"
+        )
+    except SdlcError as error:
+        if error.code == EXIT_NOT_FOUND:
+            return False
+        raise
+    try:
+        get_json(
+            f"{organization_url}/_apis/wit/workItems/{ticket_id}", ["fields=System.Rev"]
+        )
+    except SdlcError as error:
+        if error.code == EXIT_NOT_FOUND:
+            return True
+        raise
+    return False
+
+
 def check(ticket_id: str, coordinates: dict, mirror: dict) -> dict:
     """
     The live revision, in the shape `fetch` records; nothing is downloaded or written.
