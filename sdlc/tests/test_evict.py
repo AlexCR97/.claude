@@ -1,6 +1,7 @@
 """`evict`: list the delivered remote tickets in a scope, and with `--apply` delete exactly the batch listed."""
 
 import hashlib
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -323,3 +324,147 @@ def test_a_closed_work_item_is_listed_and_evicted(
     ]
     assert result.json["evicted"] == ["acme/billing-app/ado:1234"]
     assert not (sdlc_home / "acme" / "billing-app" / "ado").exists()
+
+
+BRANCH = "feat/1234-cache-ledger"
+MERGED = {
+    "number": 12,
+    "url": PULL,
+    "state": "MERGED",
+    "isDraft": False,
+    "reviewDecision": "",
+    "statusCheckRollup": [],
+}
+
+
+def git(cwd: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", *args], cwd=cwd, capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+
+@pytest.fixture
+def ticket_worktree(
+    run_cli, bound, stub_issue, gh_stub, make_repository, write_config, tmp_path
+) -> tuple[Path, Path]:
+    """A closed ticket whose published plan names a pushed ticket worktree, and that worktree's clone."""
+    clone = make_repository("billing-app")
+    worktree = tmp_path / "worktrees" / "billing-app" / BRANCH.replace("/", "-")
+    worktree.parent.mkdir(parents=True)
+    clone.git("worktree", "add", "-b", BRANCH, str(worktree))
+    git(worktree, "commit", "--allow-empty", "-m", "cache the ledger")
+    git(worktree, "push", "-u", "origin", BRANCH)
+    clone.git("remote", "set-url", "origin", "https://github.com/acme/billing-app.git")
+    write_config(
+        "acme/billing-app/product.json",
+        {
+            "sources": {"github": {"repository": "billing-app"}},
+            "worktree_root": str(tmp_path / "worktrees"),
+        },
+    )
+    plan = (
+        "sdlc-plan\n\n# Plan\n\n## Workspace\n\n### Worktrees\n\n"
+        f"| Repository | Branch | Kind |\n| --- | --- | --- |\n| billing-app | {BRANCH} | linked |\n\n"
+        "## Pull requests\n\nNone yet.\n"
+    )
+    stub_issue(issue={"state": "closed"}, comments=[comment(901, plan)])
+    gh_stub.respond(f"pr list acme/billing-app {BRANCH}", [MERGED])
+    assert run_cli("fetch", "github:1234").code == 0
+    return clone.path, worktree
+
+
+def test_a_clean_pushed_worktree_is_removed_with_its_merged_branch_only_under_worktrees(
+    run_cli, ticket_worktree
+):
+    _clone, worktree = ticket_worktree
+    listing = run_cli("evict")
+    [listed] = listing.json["delivered"]
+    digest = listing.json["digest"]
+
+    assert listing.code == 0, listing.err
+    assert listed["worktrees"] == [
+        {
+            "repository": "billing-app",
+            "branch": BRANCH,
+            "path": str(worktree),
+            "removable": True,
+            "reason": "clean, and pushed to its upstream",
+            "branch_deletable": True,
+        }
+    ]
+
+    kept = run_cli("evict", "--apply", "--digest", digest)
+    assert kept.json["worktrees_removed"] == []
+    assert worktree.is_dir()
+
+
+def test_worktrees_removes_the_worktree_and_deletes_the_merged_branch(
+    run_cli, ticket_worktree
+):
+    clone, worktree = ticket_worktree
+    digest = run_cli("evict").json["digest"]
+
+    result = run_cli("evict", "--apply", "--digest", digest, "--worktrees")
+
+    assert result.code == 0, result.err
+    assert result.json["worktrees_removed"] == [str(worktree)]
+    assert result.json["branches_deleted"] == [BRANCH]
+    assert not worktree.exists()
+    assert git(clone, "branch", "--list", BRANCH) == ""
+
+
+def test_a_worktree_with_uncommitted_changes_is_kept(run_cli, ticket_worktree):
+    _clone, worktree = ticket_worktree
+    (worktree / "draft.txt").write_text("half done", encoding="utf-8")
+    listing = run_cli("evict")
+
+    result = run_cli(
+        "evict", "--apply", "--digest", listing.json["digest"], "--worktrees"
+    )
+
+    [found] = listing.json["delivered"][0]["worktrees"]
+    assert found["removable"] is False
+    assert found["reason"] == "it has uncommitted changes"
+    assert result.json["worktrees_removed"] == []
+    assert (worktree / "draft.txt").is_file()
+
+
+def test_a_worktree_with_an_unpushed_commit_is_kept(run_cli, ticket_worktree):
+    _clone, worktree = ticket_worktree
+    git(worktree, "commit", "--allow-empty", "-m", "not pushed")
+    listing = run_cli("evict")
+
+    result = run_cli(
+        "evict", "--apply", "--digest", listing.json["digest"], "--worktrees"
+    )
+
+    [found] = listing.json["delivered"][0]["worktrees"]
+    assert found["reason"] == "1 commits are not pushed"
+    assert result.json["worktrees_removed"] == []
+    assert worktree.is_dir()
+
+
+def test_a_branch_whose_pull_request_closed_unmerged_is_kept(
+    run_cli, ticket_worktree, gh_stub
+):
+    clone, worktree = ticket_worktree
+    gh_stub.respond(
+        f"pr list acme/billing-app {BRANCH}", [{**MERGED, "state": "CLOSED"}]
+    )
+    digest = run_cli("evict").json["digest"]
+
+    result = run_cli("evict", "--apply", "--digest", digest, "--worktrees")
+
+    assert result.json["worktrees_removed"] == [str(worktree)]
+    assert result.json["branches_deleted"] == []
+    assert git(clone, "branch", "--list", BRANCH) != ""
+
+
+def test_the_remote_branch_is_never_deleted(run_cli, ticket_worktree, tmp_path):
+    digest = run_cli("evict").json["digest"]
+
+    result = run_cli("evict", "--apply", "--digest", digest, "--worktrees")
+
+    assert result.json["branches_deleted"] == [BRANCH]
+    remote = tmp_path / "billing-app.git"
+    assert git(remote, "branch", "--list", BRANCH) != ""

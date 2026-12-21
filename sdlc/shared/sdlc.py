@@ -22,7 +22,7 @@ Usage:
     python sdlc.py archive export [<namespace> | <namespace>/<product> | <ref>] [--out <path>]
                                   [--context namespace[/product]]
     python sdlc.py evict [<namespace> | <namespace>/<product> | <ref>]
-                       [--apply --digest <digest> [--include <ticket>]...]
+                       [--apply --digest <digest> [--include <ticket>]... [--worktrees]]
                        [--context namespace[/product]]
     python sdlc.py archive import <zip> [--apply --digest <digest>
                                   [--take-theirs <ticket>]... [--keep-mine <ticket>]...]
@@ -198,6 +198,7 @@ def verb_evict(args: argparse.Namespace) -> int:
             apply=args.apply,
             digest=args.digest,
             include=args.include,
+            worktrees=args.worktrees,
         )
     )
     return EXIT_OK
@@ -501,6 +502,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=[],
         metavar="TICKET",
         help="--apply: evict a held-back ticket too, once per ticket, by its qualified reference",
+    )
+    evicting.add_argument(
+        "--worktrees",
+        action="store_true",
+        help="--apply: also remove each evicted ticket's clean, pushed worktrees, "
+        "and the local branches whose pull request merged",
     )
     evicting.set_defaults(handler=verb_evict)
 
