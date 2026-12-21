@@ -815,6 +815,7 @@ class ScriptTool:
         env = {"BROWSER": f'"{Path(sys.executable).as_posix()}" "{stub.as_posix()}" %s'}
         if sys.platform != "win32":
             # Under WSL the templates try `wslview` first, whatever BROWSER says.
+            # On Windows a `.cmd` launcher found there would fail to start, bypassing the stub.
             env["PATH"] = str(self.browser) + os.pathsep + os.environ["PATH"]
         return env
 
