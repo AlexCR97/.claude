@@ -118,7 +118,7 @@ Run the tests from the repository root:
 uvx --python 3.14 --with pytest pytest sdlc/tests -q
 ```
 
-Tests run the `sdlc.py` command line against a scratch `SDLC_HOME`, with `gh` and `az` replaced by launcher stubs; nothing reaches the network. The script templates in `shared/script/templates/` are tested the same way: each test copies them, with the fixture commands in `tests/fixtures/scripts/`, into a temporary script folder and runs a command against a profile there.
+Tests run the `sdlc.py` command line against a scratch `SDLC_HOME`, with `gh` and `az` replaced by launcher stubs; nothing reaches the network. The script templates in `shared/script/templates/` are tested the same way: each test copies them, with the fixture commands in `tests/fixtures/scripts/`, into a temporary script folder and runs a command against a profile there, with the browser replaced by a stub that records the URL.
 
 Lint and type-check the templates from `shared/script/templates/`:
 
