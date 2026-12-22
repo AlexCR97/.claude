@@ -37,6 +37,7 @@ For a repository whose remote is on GitHub (`https://github.com/{owner}/{reposit
 - **Create.** `gh pr create --repo ... --draft --base {target} --head {branch} --title ... --body-file ...`; it prints the URL, whose last segment is the number.
 - **Update.** `gh pr edit {n} --repo ... --title ... --body-file ...`.
 - **Ready.** `gh pr ready {n} --repo ...`; a no-op on one already ready.
+- **Back to draft.** `gh pr ready {n} --repo ... --undo`, run only by `/sdlc:rescope` after a yes; `pr` itself never moves one back. `gh` says draft pull requests depend on the repository's GitHub billing plan.
 - **Status** is `sync`'s to read: it records each pull request's state, checks and review ([`sync.md`](../sync.md)); `pr` reads none.
 - A body over 65,536 characters is refused.
 - **The ticket link.** `Closes #{n}`, or `Closes {owner}/{repository}#{n}`, lists the issue in the pull request's Development section and closes it on merge, but only when the target is the default branch: against another branch GitHub ignores the keyword, and `pr` reports it. The merge itself is a hard stop. `AB#{id}` links an Azure DevOps work item when the Azure Boards app connects the repository to its project.
