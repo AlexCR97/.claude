@@ -6,7 +6,7 @@ argument-hint: "[<ticket reference>] [new requirements]"
 
 # Re-scope
 
-Re-scope the ticket `$ARGUMENTS` names: settle its new scope, write it to the ticket, then revise the plan around the work already delivered. Run scripts as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). The plan's format and statuses are `${CLAUDE_PLUGIN_ROOT}/shared/plan.md`, the types `${CLAUDE_PLUGIN_ROOT}/shared/types.md`, the branch rules `${CLAUDE_PLUGIN_ROOT}/shared/guard.md`, the sync `${CLAUDE_PLUGIN_ROOT}/shared/sync.md`, the grilling companion `${CLAUDE_PLUGIN_ROOT}/shared/companions.md`, and each host's pull request commands `${CLAUDE_PLUGIN_ROOT}/shared/providers/{github,ado}.md`. Terms mean what `${CLAUDE_PLUGIN_ROOT}/GLOSSARY.md` says, and why delivered work is kept is [ADR 0023](../../docs/adr/0023-a-re-scope-keeps-delivered-work.md).
+Re-scope the ticket `$ARGUMENTS` names: settle its new scope, write it to the ticket, then revise the plan around the work already delivered. Run scripts as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). The plan's format and statuses are `${CLAUDE_PLUGIN_ROOT}/shared/plan.md`, the types `${CLAUDE_PLUGIN_ROOT}/shared/types.md`, the branch rules `${CLAUDE_PLUGIN_ROOT}/shared/guard.md`, the sync `${CLAUDE_PLUGIN_ROOT}/shared/sync.md`, the grilling companion `${CLAUDE_PLUGIN_ROOT}/shared/companions.md`, and each host's pull request commands `${CLAUDE_PLUGIN_ROOT}/shared/providers/{github,ado}.md`. Terms mean what `${CLAUDE_PLUGIN_ROOT}/GLOSSARY.md` says, and why delivered work is kept is [ADR 0024](../../docs/adr/0024-a-re-scope-keeps-delivered-work.md).
 
 ## Inputs
 
