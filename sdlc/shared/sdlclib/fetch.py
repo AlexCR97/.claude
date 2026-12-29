@@ -311,6 +311,19 @@ def mirror_proofs(
     return proof.mirror(comments, ticket.dir / "proofs")
 
 
+def mirror_diagnoses(
+    reference_text: str,
+    coordinate_arguments: list[str],
+    context_text: str | None,
+    cwd: Path,
+) -> marked.Mirrored:
+    """Mirror only the diagnosis comments upstream, as `mirror_proofs` does the proofs, after `diagnosis post`."""
+    ticket, comments = comments_upstream(
+        reference_text, coordinate_arguments, context_text, cwd
+    )
+    return diagnosis.mirror(comments, ticket.dir / "diagnoses")
+
+
 def comments_upstream(
     reference_text: str,
     coordinate_arguments: list[str],

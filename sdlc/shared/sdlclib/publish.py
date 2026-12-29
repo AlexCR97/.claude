@@ -1,7 +1,7 @@
 """
-`plan publish`, `journal post` and `proof post`: a remote ticket's plan,
-journal entries and proofs are written upstream, then read back, so the local
-files only ever hold what upstream holds.
+`plan publish`, `journal post`, `proof post` and `diagnosis post`: a remote
+ticket's plan, journal entries, proofs and diagnoses are written upstream, then
+read back, so the local files only ever hold what upstream holds.
 """
 
 import re
@@ -9,7 +9,18 @@ from pathlib import Path
 from typing import NotRequired, TypedDict
 
 from . import config as configuration
-from . import fetch, journal, layout, plan, proof, providers, pulls, resolve
+from . import (
+    diagnosis,
+    fetch,
+    journal,
+    layout,
+    marked,
+    plan,
+    proof,
+    providers,
+    pulls,
+    resolve,
+)
 from .errors import SdlcError
 
 
@@ -338,25 +349,20 @@ def post_proof(
     )
     ticket = found.ticket
     fetcher = providers.load_fetcher(ticket.source)
-    report = ProofPostReport(
-        ref=ticket.ref, ticket_dir=str(ticket.dir), comment={}, attached=[], dropped=[]
-    )
     status, latest = upstream_now(found)
     if parsed["name"] in [item["name"] for item in proof.proofs(fetcher.comments_of(latest))]:
-        raise SdlcError(
-            f"{ticket.ref} already holds the proof {parsed['name'].removesuffix('.md')}",
-            hint="A proof is posted once; a rerun of the proof posts a new directory.",
-        )
-    plan_id = plan.find(
-        [comment["text"] for comment in fetcher.comments_of(latest)],
-        fetcher.comment_ids(latest),
-    )
-    if plan_id is None:
-        report["plan"] = open_plan_comment(fetcher, ticket, coordinates, plan.PLACEHOLDER)
+        raise proof_already_held(ticket, parsed["name"])
+    opened = open_missing_plan(fetcher, ticket, coordinates, latest)
     posted = fetcher.post_proof(ticket.id, coordinates, body, images, directory)
-    report.update(
-        comment=comment_of(posted), attached=posted["attached"], dropped=posted["dropped"]
+    report = ProofPostReport(
+        ref=ticket.ref,
+        ticket_dir=str(ticket.dir),
+        comment=comment_of(posted),
+        attached=posted["attached"],
+        dropped=posted["dropped"],
     )
+    if opened is not None:
+        report["plan"] = opened
     if status in ONLY_SDLC_MOVED:
         # The whole ticket is read back, not only `proofs/`: a new plan comment
         # must reach the mirror, and `pr` links each verdict through the
@@ -369,6 +375,26 @@ def post_proof(
             reference_text, coordinate_arguments, context_text, cwd
         )
     return report
+
+
+def proof_already_held(ticket: layout.TicketDirectory, name: str) -> SdlcError:
+    return SdlcError(
+        f"{ticket.ref} already holds the proof {name.removesuffix('.md')}",
+        hint="A proof is posted once; a rerun of the proof posts a new directory.",
+    )
+
+
+def open_missing_plan(
+    fetcher, ticket: layout.TicketDirectory, coordinates: dict[str, str], latest: dict
+) -> dict | None:
+    """Post the placeholder plan when the ticket has no plan comment, so the plan stays its first sdlc comment."""
+    plan_id = plan.find(
+        [comment["text"] for comment in fetcher.comments_of(latest)],
+        fetcher.comment_ids(latest),
+    )
+    if plan_id is not None:
+        return None
+    return open_plan_comment(fetcher, ticket, coordinates, plan.PLACEHOLDER)
 
 
 def comment_of(posted: dict) -> dict:
@@ -408,10 +434,7 @@ def keep_local_proof(
     stem = parsed["name"].removesuffix(".md")
     target = proofs_dir / parsed["name"]
     if target.exists() or (proofs_dir / stem).exists():
-        raise SdlcError(
-            f"{ticket.ref} already holds the proof {stem}",
-            hint="A proof is posted once; a rerun of the proof posts a new directory.",
-        )
+        raise proof_already_held(ticket, stem)
     text = proof.retarget(
         parsed["proof"], {image["reference"]: f"{stem}/{image['name']}" for image in images}
     )
@@ -452,4 +475,87 @@ def post_proof_on_pull(
         comment=comment_of(posted),
         attached=posted["attached"],
         dropped=posted["dropped"],
+    )
+
+
+class DiagnosisPostReport(TypedDict):
+    ref: str
+    ticket_dir: str
+    comment: dict
+    plan: NotRequired[dict]
+    diagnoses: NotRequired[marked.Mirrored]
+
+
+def diagnosis_already_held(ticket: layout.TicketDirectory, name: str) -> SdlcError:
+    return SdlcError(
+        f"{ticket.ref} already holds the diagnosis {name.removesuffix('.md')}",
+        hint="A diagnosis is posted once; a later run posts its own, under the time it started.",
+    )
+
+
+def post_diagnosis(
+    reference_text: str,
+    *,
+    body_path: str,
+    coordinate_arguments: list[str],
+    context_text: str | None,
+    cwd: Path,
+) -> DiagnosisPostReport:
+    """
+    Post one diagnosis as one comment, and mirror it back into `diagnoses/`.
+
+    The body file is never changed, so a failed post is posted again with the
+    same command.
+    """
+    body = read_body(body_path)
+    parsed = diagnosis.parse_text(body)
+    if parsed is None:
+        raise SdlcError(
+            f"{body_path}: does not open with a diagnosis's marker line",
+            hint="Its first line is `sdlc-diagnosis `{YYYY-MM-DDTHH-MM-SSZ}`` (`diagnoses.md`).",
+        )
+    local = local_ticket(reference_text, coordinate_arguments, context_text, cwd)
+    if local is not None:
+        return keep_local_diagnosis(local, parsed)
+    found, coordinates = locate_remote(
+        reference_text, coordinate_arguments, context_text, cwd
+    )
+    ticket = found.ticket
+    fetcher = providers.load_fetcher(ticket.source)
+    status, latest = upstream_now(found)
+    held = diagnosis.diagnoses(fetcher.comments_of(latest))
+    if parsed["name"] in [item["name"] for item in held]:
+        raise diagnosis_already_held(ticket, parsed["name"])
+    opened = open_missing_plan(fetcher, ticket, coordinates, latest)
+    # A diagnosis is posted as a proof without images: both are Markdown
+    # comments that may hold a `<details>` block.
+    posted = fetcher.post_proof(ticket.id, coordinates, body, [], cwd)
+    report = DiagnosisPostReport(
+        ref=ticket.ref, ticket_dir=str(ticket.dir), comment=comment_of(posted)
+    )
+    if opened is not None:
+        report["plan"] = opened
+    if status in ONLY_SDLC_MOVED:
+        fetched = fetch.fetch(reference_text, coordinate_arguments, context_text, cwd)
+        report["diagnoses"] = fetched["fetched"]["diagnoses"]
+    else:
+        # Content that moved upstream is left for the next sync to report.
+        report["diagnoses"] = fetch.mirror_diagnoses(
+            reference_text, coordinate_arguments, context_text, cwd
+        )
+    return report
+
+
+def keep_local_diagnosis(
+    ticket: layout.TicketDirectory, parsed: diagnosis.Diagnosis
+) -> DiagnosisPostReport:
+    """A local ticket has nowhere to post: the diagnosis is kept in its `diagnoses/`, as a remote one's mirror holds it."""
+    target = ticket.dir / "diagnoses" / parsed["name"]
+    if target.exists():
+        raise diagnosis_already_held(ticket, parsed["name"])
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open("x", encoding="utf-8", newline="\n") as file:
+        file.write(parsed["diagnosis"])
+    return DiagnosisPostReport(
+        ref=ticket.ref, ticket_dir=str(ticket.dir), comment={"path": str(target)}
     )
