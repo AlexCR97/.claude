@@ -10,7 +10,7 @@ ADO_BOTH = ["--coordinate", "organization=acme", "--coordinate", "project=billin
 ADO_ITEM = "https://dev.azure.com/acme/_apis/wit/workItems/1234"
 
 NAME = "2026-12-29T10-00-00Z"
-DIAGNOSIS = "🔴 Confirmed: the export job skips tenants without a region.\n\n**Evidence** 12 runs.\n"
+DIAGNOSIS = "✅ Confirmed: the export job skips tenants without a region.\n\n**Evidence** 12 runs.\n"
 
 
 def posted(name: str = NAME, diagnosis: str = DIAGNOSIS) -> str:

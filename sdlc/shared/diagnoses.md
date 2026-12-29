@@ -27,7 +27,7 @@ A reproduction runs only when reads cannot separate the causes left, and only in
 
 ## Production evidence
 
-A diagnosis comment is read by everyone who can read the ticket, which on a public repository is everyone. From production it holds **technical facts only**:
+A diagnosis comment, and a ticket `/sdlc:troubleshoot` files, are read by everyone who can read the tracker, which on a public repository is everyone. From production they hold **technical facts only**:
 
 | May appear                                                                                                                          | Never appears                                                                                                                     |
 | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
@@ -41,7 +41,7 @@ Evidence from a non-production environment follows the same table for personal d
 
 ## The diagnosis comment
 
-Each run is posted as one comment, whichever way it started and whatever its verdict. It is written for whoever fixes the issue, who reads the cause first and the evidence next:
+Each run that has a ticket, from the start or by the end, is posted on it as one comment, whatever its verdict. It is written for whoever fixes the issue, who reads the cause first and the evidence next:
 
 ````markdown
 sdlc-diagnosis `2026-12-29T10-00-00Z`
@@ -76,7 +76,7 @@ sdlc-diagnosis `2026-12-29T10-00-00Z`
 - **Observed in** names the environment and the commit running there (`{repository}@{short sha}`), marked `(assumed)` when it was not read from the deployment. **Replaces** names the newest earlier diagnosis on the ticket, and is left out when there is none.
 - **Evidence** has one line per check of [Verdicts](#verdicts), each with the deciding fact. Any verdict but confirmed adds a **Missing** line per check that does not hold, with what would settle it.
 - **Impact** is who and how much is affected, and since when. **Next step** is the one action to take: a fix, a data repair, a configuration change, or the check that would settle the cause.
-- **Cause in** names the commit and the files that hold the cause, one `{repository}@{short sha}` per repository, since `/sdlc:plan` compares those files with the default branch. The commit is one the repository holds. A cause outside the code says so: `**Cause in:** configuration, not code`.
+- **Cause in** names the commit and the files that hold the cause, one `{repository}@{short sha}` per repository, since `/sdlc:plan` compares those files with the default branch. The commit is one the repository holds. A cause outside the code says so: `**Cause in:** configuration, not code`. An issue that works as designed or is already fixed says `**Cause in:** nothing to fix`.
 - **About 200 words above the details.** On Azure DevOps `diagnosis post` turns the details block into a `#### Details` heading.
 - **Posted once, never edited.** A later run posts its own comment, and the newest diagnosis is the one that counts.
 
@@ -84,8 +84,9 @@ sdlc-diagnosis `2026-12-29T10-00-00Z`
 
 A `bug` ticket's newest diagnosis, the greatest name in `diagnoses/`, decides whether its plan opens with the investigation phase (reproduce the bug and find its cause, [`types.md`](types.md)):
 
-- **Confirmed, and still true of the code**: no investigation phase. The plan opens at the fix phase, whose first slice is the failing regression test, and that phase names the diagnosis it rests on. Still true means that every file under **Cause in** is unchanged since the diagnosed commit, a read in each repository: `git diff --quiet {commit} origin/{default branch} -- {files}`. A cause outside the code has no file to compare and stands.
-- **Confirmed, but the files changed**, or this clone lacks the commit: the cause counts as probable.
+- **Confirmed, and still true of the code**: no investigation phase. The plan opens at the fix phase, whose first slice is the failing regression test, and that phase names the diagnosis it rests on. Still true means that every file under **Cause in** is unchanged since the diagnosed commit, by three reads in each repository: `git cat-file -e {commit}:{file}` finds each file, since a mistyped path never differs; `git ls-remote origin {default branch}` answers the commit `origin/{default branch}` is at, so the clone is not behind; and `git diff --quiet {commit} origin/{default branch} -- {files}` exits 0. A cause outside the code has no file to compare and stands.
+- **Confirmed, with nothing to fix**: there is nothing to plan. Say so, and ask whether to plan all the same; under `ship`, that is a question the run cannot settle: stop and report it.
+- **Confirmed, but the files changed**, or one of those reads could not answer: the cause counts as probable. A clone that is behind is said first, so the developer can fetch it and keep the shorter plan.
 - **Probable or undetermined**: the investigation phase stays and starts from the diagnosis: its leading cause first, its missing checks next, and what it ruled out left ruled out.
 - **None**: the investigation phase as `types.md` says. `/sdlc:troubleshoot` can find the cause first, when the bug shows in a live system.
 
@@ -93,4 +94,4 @@ A `bug` ticket's newest diagnosis, the greatest name in `diagnoses/`, decides wh
 
 - **On the ticket**: `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" diagnosis post <ref> --body-file <path>` (adding `--context` when the session has one) posts the comment and mirrors it into the ticket's `diagnoses/`, where only `fetch` writes a remote ticket's. On a local ticket it writes the same body, without the marker line, to `diagnoses/{YYYY-MM-DDTHH-MM-SSZ}.md`. The body file goes in the system temp directory and is deleted once posted; a failed post leaves it, to post again with the same command.
 - **Under `artifacts/diagnoses/{YYYY-MM-DDTHH-MM-SSZ}/`**, once the run has a ticket: its scripts and the output captured from non-production environments, as [`artifacts.md`](artifacts.md) says. Until then they stay in the session's scratchpad.
-- **A production result** is kept nowhere but as the technical facts in the comment and its mirror.
+- **A production result** is kept nowhere: only the technical facts above stay, in the comment, the ticket a run files and their mirrors.

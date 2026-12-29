@@ -221,22 +221,9 @@ def post_journal(
         "comment": {},
         "journal": {"written": [], "kept": []},
     }
-    if plan_comment(fetcher, found) is None:
-        # A plan written before plans lived upstream goes up in the placeholder's
-        # place, with the pull requests its `pulls.md` recorded: the fetch back
-        # makes the plan comment the only source of `plan.md`.
-        local = ticket.dir / "plan.md"
-        first = plan.PLACEHOLDER
-        if local.is_file():
-            first = local.read_text(encoding="utf-8")
-            unlisted = [
-                url
-                for url in pulls.recorded(ticket.dir / "pulls.md")
-                if url not in pulls.listed(local)
-            ]
-            if unlisted:
-                first = pulls.with_urls(first, unlisted)
-        report["plan"] = open_plan_comment(fetcher, ticket, coordinates, first)
+    opened = open_missing_plan(fetcher, ticket, coordinates, upstream_now(found)[1])
+    if opened is not None:
+        report["plan"] = opened
     report["comment"] = {"id": fetcher.post_comment(ticket.id, coordinates, body)["id"]}
     if "plan" in report:
         # The plan comment is new to the mirror, so the whole ticket is read
@@ -387,14 +374,31 @@ def proof_already_held(ticket: layout.TicketDirectory, name: str) -> SdlcError:
 def open_missing_plan(
     fetcher, ticket: layout.TicketDirectory, coordinates: dict[str, str], latest: dict
 ) -> dict | None:
-    """Post the placeholder plan when the ticket has no plan comment, so the plan stays its first sdlc comment."""
+    """
+    Post a plan comment when the ticket has none, so the plan stays its first sdlc comment.
+
+    A plan written before plans lived upstream goes up in the placeholder's
+    place, with the pull requests its `pulls.md` recorded: the fetch back
+    makes the plan comment the only source of `plan.md`.
+    """
     plan_id = plan.find(
         [comment["text"] for comment in fetcher.comments_of(latest)],
         fetcher.comment_ids(latest),
     )
     if plan_id is not None:
         return None
-    return open_plan_comment(fetcher, ticket, coordinates, plan.PLACEHOLDER)
+    local = ticket.dir / "plan.md"
+    first = plan.PLACEHOLDER
+    if local.is_file():
+        first = local.read_text(encoding="utf-8")
+        unlisted = [
+            url
+            for url in pulls.recorded(ticket.dir / "pulls.md")
+            if url not in pulls.listed(local)
+        ]
+        if unlisted:
+            first = pulls.with_urls(first, unlisted)
+    return open_plan_comment(fetcher, ticket, coordinates, first)
 
 
 def comment_of(posted: dict) -> dict:

@@ -524,6 +524,10 @@ AZ_STUB = textwrap.dedent(
         output.write_text(json.dumps(route["json"]), encoding="utf-8")
     if "b64" in route:
         output.write_bytes(base64.b64decode(route["b64"]))
+    if "into" in route:
+        written = {"id": route["json"]["id"], "text": sent["text"], "createdBy": {"displayName": "Pablo"}}
+        routes[route["into"]]["json"]["comments"].append(written)
+        (here / "routes.json").write_text(json.dumps(routes), encoding="utf-8")
     sys.exit(route.get("code", 0))
     """
 )
@@ -618,6 +622,11 @@ class AzStub:
 
     def respond(self, route: str, payload: object) -> None:
         self.routes[route] = {"json": payload}
+        self.save()
+
+    def respond_commenting(self, route: str, listing: str, payload: dict) -> None:
+        """Answer a post of a comment with `payload`, and from then on list the comment sent under `listing`."""
+        self.routes[route] = {"json": payload, "into": listing}
         self.save()
 
     def respond_bytes(self, route: str, content: bytes) -> None:

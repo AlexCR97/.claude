@@ -9,13 +9,15 @@ ADO = "acme/billing-app/ado/1234"
 BASE = "repos/acme/billing-app/issues/1234"
 ADO_BOTH = ["--coordinate", "organization=acme", "--coordinate", "project=billing-app"]
 ADO_ITEM = "https://dev.azure.com/acme/_apis/wit/workItems/1234"
-ADO_COMMENTS = "https://dev.azure.com/acme/billing-app/_apis/wit/workItems/1234/comments"
+ADO_COMMENTS = (
+    "https://dev.azure.com/acme/billing-app/_apis/wit/workItems/1234/comments"
+)
 LOCAL = "acme/billing-app/local:retry-exports"
 NAME = "2026-12-29T10-00-00Z"
 PLAN = "sdlc-plan\n\nNo plan yet.\n"
 
 DIAGNOSIS = (
-    "🔴 **Confirmed** — the export job skips tenants without a region.\n\n"
+    "✅ **Confirmed** — the export job skips tenants without a region.\n\n"
     "**Evidence** 12 runs, 12 skipped.\n\n"
     "<details>\n<summary>Ruled out</summary>\n\n- A timeout: no run passed 40 s.\n\n</details>\n"
 )
@@ -76,9 +78,13 @@ def mirrored_with_plan(run_cli, bound, stub_issue):
 def test_a_diagnosis_is_posted_verbatim_as_one_comment_and_mirrored_back(
     run_cli, mirrored_with_plan, gh_stub, body_file, sdlc_home
 ):
-    gh_stub.respond_writing(f"POST {BASE}/comments", f"{BASE}/comments", comment(902, posted()))
+    gh_stub.respond_writing(
+        f"POST {BASE}/comments", f"{BASE}/comments", comment(902, posted())
+    )
 
-    result = run_cli("diagnosis", "post", "github:1234", "--body-file", str(body_file()))
+    result = run_cli(
+        "diagnosis", "post", "github:1234", "--body-file", str(body_file())
+    )
 
     assert result.code == 0, result.err
     [sent] = gh_stub.inputs
@@ -89,14 +95,60 @@ def test_a_diagnosis_is_posted_verbatim_as_one_comment_and_mirrored_back(
     assert mirrored.read_text(encoding="utf-8") == DIAGNOSIS
 
 
+def test_the_revision_check_after_a_post_lets_an_edit_or_a_plan_go_on(
+    run_cli, mirrored_with_plan, gh_stub, body_file
+):
+    gh_stub.respond_writing(
+        f"POST {BASE}/comments", f"{BASE}/comments", comment(902, posted())
+    )
+    assert (
+        run_cli(
+            "diagnosis", "post", "github:1234", "--body-file", str(body_file())
+        ).code
+        == 0
+    )
+
+    report = run_cli("fetch", "github:1234", "--check").json
+
+    assert report["status"] in ("unchanged", "journal_only")
+    assert report["diagnoses"] == {"upstream": [f"{NAME}.md"], "unmirrored": []}
+
+
+def test_a_local_plan_never_published_goes_up_before_the_diagnosis_and_is_not_lost(
+    run_cli, bound, stub_issue, gh_stub, body_file, sdlc_home
+):
+    stub_issue()
+    assert run_cli("fetch", "github:1234").code == 0
+    plan_file = sdlc_home / GITHUB / "plan.md"
+    plan_file.write_text("# Implementation Plan\n\nKeep me.\n", encoding="utf-8")
+    gh_stub.respond_writing_in_turn(
+        f"POST {BASE}/comments",
+        f"{BASE}/comments",
+        comment(901, "sdlc-plan\n\n# Implementation Plan\n\nKeep me.\n"),
+        comment(902, posted()),
+    )
+
+    result = run_cli(
+        "diagnosis", "post", "github:1234", "--body-file", str(body_file())
+    )
+
+    assert result.code == 0, result.err
+    assert "Keep me." in gh_stub.inputs[0]["input"]["body"]
+    assert "Keep me." in plan_file.read_text(encoding="utf-8")
+
+
 def test_a_ticket_without_a_plan_comment_gets_the_placeholder_plan_before_the_diagnosis(
     run_cli, bound, stub_issue, gh_stub, body_file
 ):
     stub_issue()
     assert run_cli("fetch", "github:1234").code == 0
-    gh_stub.respond_writing(f"POST {BASE}/comments", f"{BASE}/comments", comment(901, PLAN))
+    gh_stub.respond_writing(
+        f"POST {BASE}/comments", f"{BASE}/comments", comment(901, PLAN)
+    )
 
-    result = run_cli("diagnosis", "post", "github:1234", "--body-file", str(body_file()))
+    result = run_cli(
+        "diagnosis", "post", "github:1234", "--body-file", str(body_file())
+    )
 
     assert result.code == 0, result.err
     posts = [call["input"]["body"] for call in gh_stub.inputs if "POST" in call["args"]]
@@ -109,9 +161,13 @@ def test_a_ticket_edited_upstream_still_gets_the_diagnosis_and_its_edit_waits_fo
     stub_issue(issue={"title": "Now something else"}, comments=[comment(900, PLAN)])
     raw = sdlc_home / GITHUB / "raw" / "raw.json"
     before = raw.read_bytes()
-    gh_stub.respond_writing(f"POST {BASE}/comments", f"{BASE}/comments", comment(902, posted()))
+    gh_stub.respond_writing(
+        f"POST {BASE}/comments", f"{BASE}/comments", comment(902, posted())
+    )
 
-    result = run_cli("diagnosis", "post", "github:1234", "--body-file", str(body_file()))
+    result = run_cli(
+        "diagnosis", "post", "github:1234", "--body-file", str(body_file())
+    )
 
     assert result.code == 0, result.err
     assert (sdlc_home / GITHUB / "diagnoses" / f"{NAME}.md").exists()
@@ -138,7 +194,9 @@ def test_a_diagnosis_already_upstream_is_refused_before_any_write(
     stub_issue(comments=[comment(900, PLAN), comment(901, posted())])
     assert run_cli("fetch", "github:1234").code == 0
 
-    result = run_cli("diagnosis", "post", "github:1234", "--body-file", str(body_file()))
+    result = run_cli(
+        "diagnosis", "post", "github:1234", "--body-file", str(body_file())
+    )
 
     assert result.code == 1
     assert "already holds the diagnosis" in result.err
@@ -160,13 +218,15 @@ def test_a_failed_post_leaves_the_body_file_and_the_mirror_as_they_were(
 
 
 def test_a_work_item_gets_one_markdown_comment_with_its_details_under_a_heading(
-    run_cli, bound, stub_work_item, az_stub, body_file
+    run_cli, bound, stub_work_item, az_stub, body_file, sdlc_home
 ):
     plan_comment = {"id": 500, "text": PLAN, "createdBy": {"displayName": "Pablo"}}
     stub_work_item(comments=[plan_comment])
     az_stub.respond(f"{ADO_ITEM}?fields=System.Rev", {"rev": 7})
     assert run_cli("fetch", "ado:1234", *ADO_BOTH).code == 0
-    az_stub.respond(f"{ADO_COMMENTS}?format=markdown", {"id": 502, "version": 1})
+    az_stub.respond_commenting(
+        f"{ADO_COMMENTS}?format=markdown", ADO_COMMENTS, {"id": 502, "version": 1}
+    )
 
     result = run_cli(
         "diagnosis", "post", "ado:1234", *ADO_BOTH, "--body-file", str(body_file())
@@ -178,6 +238,8 @@ def test_a_work_item_gets_one_markdown_comment_with_its_details_under_a_heading(
     assert "#### Ruled out\n\n- A timeout" in sent["input"]["text"]
     assert "<details>" not in sent["input"]["text"]
     assert result.json["comment"] == {"id": 502}
+    mirrored = sdlc_home / ADO / "diagnoses" / f"{NAME}.md"
+    assert "#### Ruled out" in mirrored.read_text(encoding="utf-8")
 
 
 @pytest.fixture
@@ -191,7 +253,7 @@ def local_ticket(make_ticket):
     return directory
 
 
-def test_a_local_ticket_keeps_the_diagnosis_in_its_diagnoses_folder(
+def test_a_local_ticket_keeps_the_diagnosis_in_its_diagnoses_directory(
     run_cli, local_ticket, gh_stub, az_stub, body_file
 ):
     result = run_cli("diagnosis", "post", LOCAL, "--body-file", str(body_file()))

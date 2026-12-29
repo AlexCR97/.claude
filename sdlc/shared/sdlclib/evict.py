@@ -100,9 +100,7 @@ def held_back_by(
     upstream lacks, or its plan has numbered phases not done.
     """
     if checked["status"] == "journal_unmirrored":
-        return (
-            "a journal entry posted elsewhere is not mirrored here (journal_unmirrored)"
-        )
+        return "a journal entry, proof or diagnosis posted elsewhere is not mirrored here (journal_unmirrored)"
     fetcher = providers.load_fetcher(ticket.source)
     path = ticket.dir / "plan.md"
     if path.is_file():
