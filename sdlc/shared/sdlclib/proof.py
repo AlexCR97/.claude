@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import TypedDict
 
 from . import marked
-from .marked import Comment, Mirrored
+from .marked import Comment, Compared, Mirrored
 
 MARKER = re.compile(r"sdlc-proof `(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z)`")
 DETAILS = re.compile(
@@ -25,11 +25,6 @@ IMAGE = re.compile(
 class Proof(TypedDict):
     name: str
     proof: str
-
-
-class Compared(TypedDict):
-    upstream: list[str]
-    unmirrored: list[str]
 
 
 def parse_text(text: str) -> Proof | None:
@@ -52,8 +47,7 @@ def proofs(comments: list[Comment]) -> list[Proof]:
 
 
 def compare(comments: list[Comment], proofs_dir: Path) -> Compared:
-    names = [proof["name"] for proof in proofs(comments)]
-    return {"upstream": names, "unmirrored": marked.missing(names, proofs_dir)}
+    return marked.compare([proof["name"] for proof in proofs(comments)], proofs_dir)
 
 
 def retarget(body: str, targets: dict[str, str]) -> str:

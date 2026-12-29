@@ -23,6 +23,11 @@ class Mirrored(TypedDict):
     kept: list[str]
 
 
+class Compared(TypedDict):
+    upstream: list[str]
+    unmirrored: list[str]
+
+
 Item = TypeVar("Item")
 
 
@@ -44,8 +49,12 @@ def oldest_first(named: Iterable[tuple[str, Item]]) -> list[Item]:
     return [found[name] for name in sorted(found)]
 
 
-def missing(names: Iterable[str], directory: Path) -> list[str]:
-    return [name for name in names if not (directory / name).exists()]
+def compare(names: list[str], directory: Path) -> Compared:
+    """The names upstream, and those the directory does not mirror yet."""
+    return {
+        "upstream": names,
+        "unmirrored": [name for name in names if not (directory / name).exists()],
+    }
 
 
 def mirror(files: Iterable[tuple[str, str]], directory: Path) -> Mirrored:

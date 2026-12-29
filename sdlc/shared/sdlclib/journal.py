@@ -58,9 +58,12 @@ def mirror(comments: list[Comment], journal_dir: Path) -> Mirrored:
 
 def compare(comments: list[Comment], journal_dir: Path) -> Comparison:
     found = entries(comments)
-    names = [entry["name"] for entry in found]
-    unmirrored = marked.missing(names, journal_dir)
-    report: Comparison = {"upstream": names, "unmirrored": unmirrored}
-    if unmirrored:
-        report["newest_unmirrored"] = found[names.index(unmirrored[-1])]
+    report: Comparison = {
+        **marked.compare([entry["name"] for entry in found], journal_dir)
+    }
+    if report["unmirrored"]:
+        newest = report["unmirrored"][-1]
+        report["newest_unmirrored"] = next(
+            entry for entry in found if entry["name"] == newest
+        )
     return report
