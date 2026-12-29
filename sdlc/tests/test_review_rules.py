@@ -45,7 +45,7 @@ def test_a_file_gets_the_plugins_general_rules_and_those_of_its_language(
     report = review(run_cli, repository.path, "src/Billing.cs")
 
     rules = rules_of(report, "src/Billing.cs")
-    assert {rule["topic"] for rule in rules.values()} == {"general", "csharp"}
+    assert {rule["topic"] for rule in rules.values()} == {"general", "smells", "csharp"}
     assert rules["general/UntrustedInput"]["severity"] == "critical"
     rule = rules["csharp/AsyncLambdaAsAction"]
     assert rule["id"] == "csharp/AsyncLambdaAsAction@plugin"
@@ -66,8 +66,35 @@ def test_a_touched_language_with_no_topic_is_named(run_cli, repository):
     assert report["languages_without_topic"] == ["go"]
     assert group_of(report, "tools/seed.go")["language"] == "go"
     assert {rule["topic"] for rule in rules_of(report, "tools/seed.go").values()} == {
-        "general"
+        "general",
+        "smells",
     }
+
+
+def test_every_rule_the_plugin_ships_resolves(run_cli, repository):
+    names = ["Billing.cs", "billing.py"]
+    for name in names:
+        write(repository.path, name)
+
+    report = review(run_cli, repository.path, *names)
+
+    assert report["skipped"] == []
+    shipped = {folder.name for folder in PLUGIN_GUIDELINES.iterdir()}
+    assert {rule["topic"] for rule in report["rules"]} == shipped
+    # A heading at another depth is no rule: its text joins the rule above it.
+    assert [
+        rule["id"] for rule in report["rules"] if rule["text"].count("**Fix**: ") != 1
+    ] == []
+
+
+def test_every_smell_says_it_is_a_judgement_call(run_cli, repository):
+    write(repository.path, "Billing.cs")
+
+    report = review(run_cli, repository.path, "Billing.cs")
+
+    smells = [rule for rule in report["rules"] if rule["topic"] == "smells"]
+    assert len(smells) == 12
+    assert all(rule["text"].startswith("Judgement call. ") for rule in smells)
 
 
 def test_a_folder_stands_for_the_files_git_does_not_ignore(run_cli, repository):
