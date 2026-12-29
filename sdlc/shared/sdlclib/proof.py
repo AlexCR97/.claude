@@ -1,16 +1,15 @@
 """
 A ticket's proof comments: the ones `/sdlc:prove` posted, one per proof run.
 
-The marker is defined in `proofs.md`. As a journal entry's, it is read
-tolerantly of the whitespace a source may add around it, but must be the
-comment's whole first line: a comment that merely quotes one is a human's.
+The marker is defined in `proofs.md`, and read as `marked.py` says.
 """
 
 import re
 from pathlib import Path
 from typing import TypedDict
 
-from .journal import Comment, Mirrored
+from . import marked
+from .marked import Comment, Mirrored
 
 MARKER = re.compile(r"sdlc-proof `(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z)`")
 DETAILS = re.compile(
@@ -34,12 +33,11 @@ class Compared(TypedDict):
 
 
 def parse_text(text: str) -> Proof | None:
-    text = (text or "").replace("\r\n", "\n").lstrip("\ufeff \t\n")
-    first, _, rest = text.partition("\n")
-    match = MARKER.fullmatch(first.strip())
-    if not match:
+    found = marked.read(MARKER, text)
+    if found is None:
         return None
-    return Proof(name=f"{match.group(1)}.md", proof=rest.lstrip("\n").rstrip() + "\n")
+    name, proof = found
+    return Proof(name=f"{name}.md", proof=proof)
 
 
 def parse(comment: Comment) -> Proof | None:
@@ -48,20 +46,14 @@ def parse(comment: Comment) -> Proof | None:
 
 def proofs(comments: list[Comment]) -> list[Proof]:
     """Every proof upstream, oldest first; a name posted twice counts once, as first posted."""
-    found: dict[str, Proof] = {}
-    for comment in comments:
-        proof = parse(comment)
-        if proof:
-            found.setdefault(proof["name"], proof)
-    return [found[name] for name in sorted(found)]
+    return marked.oldest_first(
+        (proof["name"], proof) for proof in map(parse, comments) if proof
+    )
 
 
 def compare(comments: list[Comment], proofs_dir: Path) -> Compared:
     names = [proof["name"] for proof in proofs(comments)]
-    return {
-        "upstream": names,
-        "unmirrored": [name for name in names if not (proofs_dir / name).exists()],
-    }
+    return {"upstream": names, "unmirrored": marked.missing(names, proofs_dir)}
 
 
 def retarget(body: str, targets: dict[str, str]) -> str:
@@ -75,18 +67,9 @@ def retarget(body: str, targets: dict[str, str]) -> str:
 
 
 def mirror(comments: list[Comment], proofs_dir: Path) -> Mirrored:
-    written: list[str] = []
-    kept: list[str] = []
-    for proof in proofs(comments):
-        path = proofs_dir / proof["name"]
-        if path.exists():
-            kept.append(proof["name"])
-            continue
-        proofs_dir.mkdir(parents=True, exist_ok=True)
-        with path.open("x", encoding="utf-8", newline="\n") as file:
-            file.write(proof["proof"])
-        written.append(proof["name"])
-    return {"written": written, "kept": kept}
+    return marked.mirror(
+        ((proof["name"], proof["proof"]) for proof in proofs(comments)), proofs_dir
+    )
 
 
 def text_only(body: str, images: list[dict], reason: str) -> str:
