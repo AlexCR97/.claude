@@ -37,6 +37,7 @@ Usage:
     python sdlc.py surface list
     python sdlc.py surface check
     python sdlc.py review rules [--severity <lowest>] [--at <commit>] <path>...
+    python sdlc.py review post --pr <url> --body-file <path> [--dry-run]
 
 Exit codes:
     0  ok
@@ -72,6 +73,7 @@ from sdlclib import (
     importing,
     publish,
     resolve,
+    review_post,
     review_rules,
     surfaces,
     sync,
@@ -257,6 +259,12 @@ def verb_surface(args: argparse.Namespace) -> int:
 
 
 def verb_review(args: argparse.Namespace) -> int:
+    if args.action == "post":
+        report = review_post.post(args.pr, args.body_file, args.dry_run)
+        emit(report)
+        if "refused" in report and not args.dry_run:
+            return EXIT_REFUSED
+        return EXIT_ERROR if report.get("not_posted") else EXIT_OK
     emit(
         review_rules.rules(
             args.paths,
@@ -628,7 +636,8 @@ def build_parser() -> argparse.ArgumentParser:
     surfacing.set_defaults(handler=verb_surface)
 
     reviewing = verbs.add_parser(
-        "review", help="report which review rules apply to the files under review"
+        "review",
+        help="report which review rules apply to files, or post findings on a pull request",
     )
     review_actions = reviewing.add_subparsers(dest="action", required=True)
     ruling = review_actions.add_parser(
@@ -651,6 +660,27 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="COMMIT",
         help="read the directory's and modules' rules from this commit, "
         "and list the rule files that differ from it",
+    )
+    posting = review_actions.add_parser(
+        "post", help="post the chosen findings of a review on a pull request"
+    )
+    posting.add_argument(
+        "--pr",
+        required=True,
+        metavar="URL",
+        help="a GitHub or Azure DevOps pull request",
+    )
+    posting.add_argument(
+        "--body-file",
+        required=True,
+        help="JSON: the full `commit` reviewed, a `summary` and the `findings`, each with "
+        "its `file`, `line`, `severity` and `text`, and optionally `end_line`, `code` and "
+        "`again`, which posts it although a comment there already raises it",
+    )
+    posting.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="send nothing: print what would be posted, and the comments already there",
     )
     reviewing.set_defaults(handler=verb_review)
     return parser

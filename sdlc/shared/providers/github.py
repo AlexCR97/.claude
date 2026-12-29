@@ -10,12 +10,13 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, TypedDict
 from urllib.parse import unquote, urlparse
 
 from sdlclib import journal, layout, plan, process, proof
 from sdlclib.errors import EXIT_NOT_FOUND, SdlcError
 from sdlclib.pulls import Line
+from sdlclib.review_post import Comment, Finding, Outgoing, Target, Write
 
 GH_HINT = "Install the GitHub CLI and run `gh auth login`, then try again."
 
@@ -660,3 +661,146 @@ def pulls_linked(raw: dict, coordinates: dict) -> list[Line]:
         "nodes"
     ]
     return [line for node in nodes if (line := pull_at(node["url"]))]
+
+
+# Reviews of a pull request, for `review post`.
+
+
+def pull_state(pull: dict) -> str:
+    if pull["merged"]:
+        return "merged"
+    return "draft" if pull["state"] == "open" and pull["draft"] else pull["state"]
+
+
+def review_comment(comment: dict, commit: str) -> Comment:
+    """
+    A review comment, on its lines as they stand at `commit`.
+
+    GitHub moves a comment's `line` as the head moves, and empties it once the
+    code is gone; the lines it was left on stay in the `original_` fields.
+    """
+    left_on = (
+        "original_"
+        if comment.get("original_commit_id") == commit or not comment.get("line")
+        else ""
+    )
+    end = comment.get(f"{left_on}line")
+    return Comment(
+        id=comment["id"],
+        url=comment["html_url"],
+        author=(comment["user"] or {}).get("login"),
+        file=comment["path"],
+        start=comment.get(f"{left_on}start_line") or end,
+        end=end,
+        text=comment["body"],
+        reply=comment.get("in_reply_to_id") is not None,
+    )
+
+
+def summary_comment(review: dict) -> Comment:
+    return Comment(
+        id=review["id"],
+        url=review["html_url"],
+        author=(review["user"] or {}).get("login"),
+        file=None,
+        start=None,
+        end=None,
+        text=review["body"],
+    )
+
+
+HUNK = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", re.MULTILINE)
+
+
+def hunks_of(patch: str) -> list[range]:
+    """The lines each hunk shows of the new file, the only ones GitHub takes a comment on."""
+    return [
+        range(int(start), int(start) + int(count or 1))
+        for start, count in HUNK.findall(patch)
+    ]
+
+
+class PullPlace(TypedDict):
+    api: str
+    # The hunks of each file in the diff of the commit reviewed.
+    hunks: dict[str, list[range]]
+
+
+def review_target(url: str, commit: str) -> Target:
+    """
+    The pull request at `url`, the review comments already on it, and the diff of `commit`.
+
+    Once the head has moved, the pull request's own diff is another commit's,
+    so the one reviewed is read by comparing it with the base.
+    """
+    match = PULL_URL.fullmatch(url.strip())
+    if not match:
+        raise SdlcError(f"'{url}' is not the URL of a pull request on GitHub")
+    base = f"repos/{match['owner']}/{match['repository']}/pulls/{match['number']}"
+    pull = api(base)
+    if pull["head"]["sha"] == commit:
+        files = api(f"{base}/files?per_page=100", paginate=True)
+    else:
+        repository = f"repos/{match['owner']}/{match['repository']}"
+        files = api(f"{repository}/compare/{pull['base']['sha']}...{commit}")["files"]
+    return Target(
+        url=pull["html_url"],
+        title=pull["title"],
+        state=pull_state(pull),
+        head=pull["head"]["sha"],
+        comments=[
+            review_comment(comment, commit)
+            for comment in api(f"{base}/comments", paginate=True)
+        ]
+        + [
+            summary_comment(review)
+            for review in api(f"{base}/reviews", paginate=True)
+            # A pending review is a draft only its author sees.
+            if review["body"] and review["state"] != "PENDING"
+        ],
+        place=PullPlace(
+            api=base,
+            hunks={file["filename"]: hunks_of(file.get("patch") or "") for file in files},
+        ),
+    )
+
+
+def lands_inline(target: Target, finding: Finding) -> bool:
+    """Whether GitHub takes a comment on these lines: it refuses the whole review for one it does not."""
+    return any(
+        finding.start in hunk and finding.end in hunk
+        for hunk in target.place["hunks"].get(finding.file, [])
+    )
+
+
+def inline_comment(finding: Finding) -> dict:
+    placed = {
+        "path": finding.file,
+        "body": finding.comment,
+        "line": finding.end,
+        "side": "RIGHT",
+    }
+    if finding.start != finding.end:
+        placed |= {"start_line": finding.start, "start_side": "RIGHT"}
+    return placed
+
+
+def review_writes(target: Target, out: Outgoing) -> list[Write]:
+    """The one review that carries every finding; `COMMENT` neither approves nor requests changes."""
+    return [
+        Write(
+            findings=sorted([*out.in_summary, *out.inline]),
+            body={
+                "commit_id": out.commit,
+                "event": "COMMENT",
+                # GitHub takes no comment review without a body, so the summary is always in it.
+                "body": "\n\n".join([out.summary, *out.sections]),
+                "comments": [inline_comment(finding) for finding in out.inline.values()],
+            },
+        )
+    ]
+
+
+def send_review(target: Target, body: dict) -> dict:
+    sent = send(f"{target.place['api']}/reviews", "POST", body)
+    return {"id": sent["id"], "url": sent["html_url"]}
