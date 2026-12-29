@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
 from . import config as configuration
-from . import filing, journal, layout, proof, providers, resolve
+from . import diagnosis, filing, journal, layout, marked, proof, providers, resolve
 from . import plan as plans
 from .config import Config, describe
 from .errors import EXIT_AMBIGUOUS, SdlcError
@@ -55,7 +55,8 @@ class CheckReport(TypedDict):
     coordinates: NotRequired[dict[str, str]]
     last_fetched_at: NotRequired[str | None]
     journal: NotRequired[journal.Comparison]
-    proofs: NotRequired[proof.Compared]
+    proofs: NotRequired[marked.Compared]
+    diagnoses: NotRequired[marked.Compared]
 
 
 def in_current_layout(fetcher, mirror: dict) -> bool:
@@ -187,6 +188,9 @@ def fetch(
 
     mirrored_journal = journal.mirror(mirrored["comments"], ticket.dir / "journal")
     mirrored_proofs = proof.mirror(mirrored["comments"], ticket.dir / "proofs")
+    mirrored_diagnoses = diagnosis.mirror(
+        mirrored["comments"], ticket.dir / "diagnoses"
+    )
     plan_state = mirror_plan(fetcher, ticket.dir, mirrored["url"], before)
 
     record_path = ticket.dir / "ticket.json"
@@ -208,6 +212,7 @@ def fetch(
             **mirrored["report"],
             "journal": mirrored_journal,
             "proofs": mirrored_proofs,
+            "diagnoses": mirrored_diagnoses,
             "plan": plan_state,
         },
     )
@@ -304,6 +309,19 @@ def mirror_proofs(
         reference_text, coordinate_arguments, context_text, cwd
     )
     return proof.mirror(comments, ticket.dir / "proofs")
+
+
+def mirror_diagnoses(
+    reference_text: str,
+    coordinate_arguments: list[str],
+    context_text: str | None,
+    cwd: Path,
+) -> marked.Mirrored:
+    """Mirror only the diagnosis comments upstream, as `mirror_proofs` does the proofs, after `diagnosis post`."""
+    ticket, comments = comments_upstream(
+        reference_text, coordinate_arguments, context_text, cwd
+    )
+    return diagnosis.mirror(comments, ticket.dir / "diagnoses")
 
 
 def comments_upstream(
@@ -425,6 +443,7 @@ def assess(config: Config, found: resolve.Found) -> tuple[CheckReport, dict | No
     comments = fetcher.comments_of(upstream or mirror)
     entries = journal.compare(comments, ticket.dir / "journal")
     proofs = proof.compare(comments, ticket.dir / "proofs")
+    diagnoses = diagnosis.compare(comments, ticket.dir / "diagnoses")
     # Every checkpoint and plan edit posts a comment, which moves the revision;
     # telling those apart keeps `resume` and `submit` from calling for a
     # refresh of the ticket's content after each one.
@@ -439,8 +458,8 @@ def assess(config: Config, found: resolve.Found) -> tuple[CheckReport, dict | No
         fetcher, mirror
     ):
         status = "plan_changed"
-    elif entries["unmirrored"] or proofs["unmirrored"]:
-        # A proof another machine posted is mirrored by the same refresh as an entry.
+    elif entries["unmirrored"] or proofs["unmirrored"] or diagnoses["unmirrored"]:
+        # A proof or a diagnosis another machine posted is mirrored by the same refresh as an entry.
         status = "journal_unmirrored"
     else:
         status = "journal_only" if changed else "unchanged"
@@ -449,4 +468,5 @@ def assess(config: Config, found: resolve.Found) -> tuple[CheckReport, dict | No
     report["last_fetched_at"] = record.get("last_fetched_at")
     report["journal"] = entries
     report["proofs"] = proofs
+    report["diagnoses"] = diagnoses
     return report, upstream or mirror

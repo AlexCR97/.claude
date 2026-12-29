@@ -17,6 +17,7 @@ The layout of the SDLC home and the keys of a ticket's `ticket.json`. Terms are 
                 plan.md
                 journal/
                 proofs/
+                diagnoses/
                 artifacts/
 ```
 
@@ -30,6 +31,7 @@ The layout of the SDLC home and the keys of a ticket's `ticket.json`. Terms are 
 | `plan.md`                                     | the plan; a remote ticket's is the mirror of its `sdlc-plan` comment, written only by `fetch` under a warning not to edit it, and kept when edited by hand ([plan.md](plan.md) "Upstream"), until then its local plan | [plan.md](plan.md)                                                                                           |
 | `journal/`                                    | one file per journal entry; a remote ticket's is part of its mirror, written only by `fetch`                                     | [journal.md](journal.md)                                                                                     |
 | `proofs/`                                     | one file per proof comment; a remote ticket's is part of its mirror, written only by `fetch`; a local ticket's is written by `proof post`, its images in `proofs/{time}/` | [proofs.md](proofs.md#the-proof-comment)                                                                     |
+| `diagnoses/`                                  | one file per diagnosis comment; a remote ticket's is part of its mirror, written only by `fetch`; a local ticket's is written by `diagnosis post` | [diagnoses.md](diagnoses.md#the-diagnosis-comment)                                                           |
 | `artifacts/`                                  | a session cache of scouts and their captures; what lasts goes into the journal or the plan                                       | [artifacts.md](artifacts.md)                                                                                 |
 
 ## ticket.json

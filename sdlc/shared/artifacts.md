@@ -2,15 +2,16 @@
 
 Everything a run produces that is not a change to the workspace lives under the ticket directory's `artifacts/`. An artifact is a record of how the ticket was investigated, never a deliverable: it is not copied into a repository unless a plan step says to. Nothing generated is written directly in the ticket directory.
 
-`artifacts/` is a session cache of this machine: it does not travel with a remote ticket, and is not uploaded anywhere. What must outlast it, a spike's finding or a decision a scout settled, goes inline into the journal entry or the plan, which live upstream for a remote ticket ([ADR 0021](../docs/adr/0021-a-remote-ticket-lives-upstream.md)). The one exception is a proof: `proof post` posts its `comment.md` as the proof comment, and uploads the images that comment references with it ([ADR 0022](../docs/adr/0022-a-proof-is-its-own-comment.md)).
+`artifacts/` is a session cache of this machine: it does not travel with a remote ticket, and is not uploaded anywhere. What must outlast it, a spike's finding or a decision a scout settled, goes inline into the journal entry or the plan, which live upstream for a remote ticket ([ADR 0021](../docs/adr/0021-a-remote-ticket-lives-upstream.md)). The one exception is a proof: `proof post` posts its `comment.md` as the proof comment, and uploads the images that comment references with it ([ADR 0022](../docs/adr/0022-a-proof-is-its-own-comment.md)). A diagnosis comment is no artifact: `diagnosis post` posts it from a scratch file ([`diagnoses.md`](diagnoses.md#the-record)).
 
 ```
 {ticket directory}/artifacts/
-├── planning/        research done to build the plan; written by `plan`
-├── shared/          artifacts more than one step reads; written by `implement`
-├── step-{N}.{M}/    everything one plan step produced; written by `implement`
-├── proofs/{time}/   one proof's scripts, captures and comment.md; written by `prove`
-└── scripts/{name}/  one-off scripts and their profiles; written by `/sdlc:script`
+├── planning/         research done to build the plan; written by `plan`
+├── shared/           artifacts more than one step reads; written by `implement`
+├── step-{N}.{M}/     everything one plan step produced; written by `implement`
+├── proofs/{time}/    one proof's scripts, captures and comment.md; written by `prove`
+├── diagnoses/{time}/ one diagnosis's scripts and non-production captures; written by `troubleshoot`
+└── scripts/{name}/   one-off scripts and their profiles; written by `/sdlc:script`
 ```
 
 Directories are created when a run first needs one. `implement` reads `planning/` to see why a step is shaped as it is and never writes to it. A step's directory number matches its `### Step {N}.{M}` heading, so renumbering a step renames its directory and every path in `plan.md` that names it.
@@ -25,7 +26,7 @@ Directories are created when a run first needs one. `implement` reads `planning/
 
 ## Running a script
 
-Writing a script needs no permission. Running one needs it unless the script only reads ([ADR 0002](../docs/adr/0002-read-only-scripts-run-without-approval.md)). This section governs scouts and proof scripts. A script `/sdlc:script` writes, under `scripts/` or in a repository, carries no header: it runs under the gate of [`script.md`](script.md#running-a-script), set by `--apply` and its profile ([ADR 0019](../docs/adr/0019-scripts-are-standalone-and-gated-by-apply.md)).
+Writing a script needs no permission. Running one needs it unless the script only reads ([ADR 0002](../docs/adr/0002-read-only-scripts-run-without-approval.md)). This section governs scouts, proof scripts and diagnosis scripts. A script `/sdlc:script` writes, under `scripts/` or in a repository, carries no header: it runs under the gate of [`script.md`](script.md#running-a-script), set by `--apply` and its profile ([ADR 0019](../docs/adr/0019-scripts-are-standalone-and-gated-by-apply.md)).
 
 Every script opens, within its first 15 lines and in its language's comment syntax, with:
 
@@ -44,4 +45,4 @@ python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" effect {script} [--context {namesp
 
 The report holds `declared_effect`, `cost`, `reasons` and `run_without_asking`. When it is `true`, run the script. Otherwise `reasons` says why: a `writes` declaration, a header that is absent or that the code contradicts, `cost: heavy`, or a target the effective config lists under `sensitive`. Then show what the script does, what it reads and where its output lands, and wait for the user's approval of that run. The approval covers that run, not the script forever, and a plan step authorizing the work does not authorize running a script the step produces.
 
-Never run anything that writes to an external system, approved or not. There are two exceptions: a proof's writes, run through `connection run` under a proof plan the user approved ([`proofs.md`](proofs.md#proof-plans), [ADR 0013](../docs/adr/0013-proof-plans-approve-a-proofs-writes.md)), and a script's `--apply` run, under its own gate.
+Never run anything that writes to an external system, approved or not. There are three exceptions: a proof's writes, run through `connection run` under a proof plan the user approved ([`proofs.md`](proofs.md#proof-plans), [ADR 0013](../docs/adr/0013-proof-plans-approve-a-proofs-writes.md)); a reproduction's writes, run the same way under a reproduction plan, never on production ([`diagnoses.md`](diagnoses.md#reproduction-plans)); and a script's `--apply` run, under its own gate.

@@ -174,7 +174,7 @@ The confirmed workspace, the pull requests that deliver the ticket, and the work
 _Avoid_: Implementation plan, plan file, digest
 
 **Plan comment**:
-The one comment on a remote ticket, first among sdlc's, whose first line is the marker `sdlc-plan` and which holds the plan verbatim. Written only by the `sdlc.py` verbs: `plan publish` posts or edits it, `journal post` opens it when a journal entry comes first, and `sync` edits it to list a new pull request; pinned on GitHub.
+The one comment on a remote ticket, first among sdlc's, whose first line is the marker `sdlc-plan` and which holds the plan verbatim. Written only by the `sdlc.py` verbs: `plan publish` posts or edits it, `journal post`, `proof post` and `diagnosis post` open it when their comment comes first, and `sync` edits it to list a new pull request; pinned on GitHub.
 _Avoid_: Plan pointer, plan attachment
 
 **Phase**:
@@ -368,6 +368,24 @@ _Avoid_: Test plan, script approval
 **Asynchronous operation**:
 Work a system goes on doing after the call that starts it returns, such as a job, a workflow run, a sync or a build. A proof triggers it through its entry-point surface, waits for it in separate short calls, and reads its outcome on its consumer surface; a write that started one is read back, never made again, when its outcome is lost.
 _Avoid_: Job, background process (when they name this role)
+
+### Diagnosing an issue
+
+**Issue**:
+Something in a running system that does not behave as expected, which a diagnosis explains. It exists before any ticket reports it. A GitHub issue is named in full.
+_Avoid_: Issue for the ticket itself (that is a Ticket)
+
+**Diagnosis**:
+What causes an issue, with a verdict on how sure that is and the live evidence it rests on. Its verdicts are its own: confirmed when all four checks hold, else probable or undetermined, never a proof's proved, disproved or inconclusive. Written by `/sdlc:troubleshoot`, which stops there and fixes nothing; its format is `shared/diagnoses.md`.
+_Avoid_: Root cause analysis, investigation (that names a bug plan's first phase), Proof (that settles a claim about a change)
+
+**Diagnosis comment**:
+One diagnosis posted on its ticket as one comment, never edited: the marker ``sdlc-diagnosis `{time}` `` on its first line, then the verdict and cause, the evidence, the impact, the next step and the commit and files that hold the cause, with the details last. Posted by `diagnosis post`; mirrored into the ticket's `diagnoses/`, and kept there as a file on a local ticket. The newest one counts.
+_Avoid_: Findings comment, triage note
+
+**Reproduction plan**:
+The writes a reproduction needs, shown before it runs in a non-production environment: the causes it separates and the result that would rule each out, with what a Proof plan holds for the writes. One yes covers exactly that plan.
+_Avoid_: Repro steps (that names a ticket's own field), Proof plan (that proves a claim)
 
 ### Reaching external systems
 

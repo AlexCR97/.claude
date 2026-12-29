@@ -1,0 +1,15 @@
+# Troubleshooting observes before it reproduces
+
+`/sdlc:query` answers questions of live systems and `/sdlc:prove` shows that a change works, but nothing found out why something is broken. The debugging skills of other plugins start elsewhere: mattpocock-skills' `diagnosing-bugs` and superpowers' `systematic-debugging` build a reproduction first and carry on into the fix, and pstack's playbooks assume a codebase, not a production system that may only be read. `/sdlc:troubleshoot` finds the cause of an issue from live evidence and stops at a diagnosis. It rests on five decisions.
+
+- **The method is sdlc's own.** It borrows ranked falsifiable hypotheses, checks at each system boundary, comparison with a working case, halving the problem space, and suspecting the observation first, and calls no other plugin's skill. We rejected handing over to `diagnosing-bugs`: its loop is built on a reproduction this skill often may not make, and it ends in an edit. It keeps its place in a bug's investigation phase, where code may be run and changed ([ADR 0012](./0012-mattpocock-skills-is-a-recommended-companion.md)).
+- **Observe first, reproduce last.** The symptom is confirmed in live data, and causes are ruled out by reads. A reproduction runs only when reads cannot separate the causes left, never on production, and only under one approved plan of its writes and cleanup, as a proof plan is ([ADR 0013](./0013-proof-plans-approve-a-proofs-writes.md)).
+- **A checklist, not a percentage.** A cause is confirmed when four checks hold ([`diagnoses.md`](../../shared/diagnoses.md#verdicts)), and otherwise probable or undetermined, naming what is missing. We rejected a confidence score: a model's percentage is not calibrated, and "80%" does not say what to check next.
+- **A diagnosis is its own comment, posted unasked.** Every run that has a ticket, from the start or by the end, posts one comment on it whatever its verdict, so a diagnosis is always found in one place. We rejected writing it into the body of a ticket the session files: the body would hold it on some tickets and a comment on others, and a later diagnosis could not replace it without editing the ticket.
+- **A confirmed diagnosis replaces the bug plan's investigation phase.** `/sdlc:plan` starts at the fix, unless the files that hold the cause changed since the diagnosed commit. Any other verdict keeps the phase, which starts from the diagnosis.
+
+The costs:
+
+- Technical facts read from production (counts, timestamps, error text, statuses, opaque IDs) are posted without a last look, on a public tracker too, and stay in the comment's local mirror: a narrow exception to never saving a production result. The user accepted this over a confirmation on public trackers. What the comment may hold is a rule the model applies, which no script can check.
+- A cause can be confirmed and still be wrong. The plan's first slice, a regression test that fails on the old code, is what catches it.
+- An issue that shows only in production, and that reads cannot settle, ends undetermined.

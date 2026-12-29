@@ -1,6 +1,6 @@
 ---
 name: query
-description: Asks questions of one or more external databases or APIs through their connections, without the model ever seeing their credentials, and prints the answer. Use when a request names a connection, or when troubleshooting, debugging, research or reporting needs live data from systems that have one; a connection it infers is confirmed before use.
+description: Asks questions of one or more external databases or APIs through their connections, without the model ever seeing their credentials, and prints the answer. Use when a request names a connection, or when a question, research or a report needs live data from systems that have one; a connection it infers is confirmed before use. Finding out why something is broken is /sdlc:troubleshoot.
 argument-hint: "[<connection>...] <what to look at> [save] [ship]"
 ---
 
@@ -11,7 +11,7 @@ Answer the question `$ARGUMENTS` asks of the connections it needs, by running co
 ## Inputs
 
 - **The connections**, optional: profile names the request gives. Without them the skill infers the connections from the conversation, as [Choosing the connections](../../shared/connections.md#choosing-the-connections) says.
-- **What to look at**: the question, in the user's words. It may span several systems, as troubleshooting, debugging, research and reporting often do.
+- **What to look at**: the question, in the user's words. It may span several systems, as research and reporting often do. A question whose answer is a cause to be found, not a value to be read, is `/sdlc:troubleshoot`'s: say so and offer it.
 - **`save`**: the literal word. Save the results under a ticket's `artifacts/` (see Saving).
 - **A ticket**, optional: for `save`, and as a clue to which connections the work uses. Without one the skill works the same and has nowhere to save.
 - **`ship`**: the [ship flag](../../shared/conventions.md#ship-runs), never part of the question. Under it the run uses only connections its invocation or the ticket names, as Policy says.
