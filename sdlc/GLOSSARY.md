@@ -161,7 +161,7 @@ A directory in a workspace that is outside every repository. Referred to by its 
 
 **Project**:
 A directory holding one unit that is built and changed together, detected by a build or deployment file. It lives in one worktree or plain directory, and it is where code changes happen.
-_Avoid_: Service, application, module, component
+_Avoid_: Service, application, component, module (that names a subdirectory with review rules of its own)
 
 **Workspace**:
 Everything a ticket's code work happens in: its repositories with the worktrees the work happens in, its plain directories, and the projects inside them, plus the scan roots it was found from.
@@ -334,6 +334,24 @@ Where a ship run stops: a ready pull request, or a named environment the work is
 **Hard stop**:
 An action a ship run never takes without an explicit yes, because it cannot be undone or it reaches production: merging into a protected branch, deploying to a production environment, changing the upstream ticket's state, or writing through a connection or reaching a production one.
 _Avoid_: Gate, checkpoint (that names recording a session)
+
+### Reviewing code
+
+**Review rule**:
+One thing that must hold in code, with what goes wrong otherwise and the fix, which `/sdlc:code-review` checks code against. It belongs to a topic, has a code unique there, as in `general/MissingTimeout`, and a severity, set by the file it is written in. Its format is `shared/review-rules.md`.
+_Avoid_: Guideline (`guidelines/` names the directory rules are kept in), check (that names one fact a script asserts), standard (that names what a `CLAUDE.md` or a file like it says about code)
+
+**Rule level**:
+Where a review rule comes from, which decides the files it applies to and which rule wins: the plugin, the directory under review, or a module in it. The level nearest the file wins.
+_Avoid_: Tier (that names how close a proof came to real use), scope
+
+**Module**:
+A subdirectory with review rules of its own, which apply to the files beneath it. One module may sit inside another.
+_Avoid_: Project (that names a unit built and changed together), component, package
+
+**Finding**:
+One defect a code review reports, with its place, severity and fix: a broken review rule or documented standard, or a bug no rule covers, called suspected while part of its path is unconfirmed. What a scout, a spike or a session learns is a finding in the word's ordinary sense.
+_Avoid_: Violation, issue (that names what a diagnosis explains), review comment (that names a finding once posted on a pull request)
 
 ### Proving the work
 
