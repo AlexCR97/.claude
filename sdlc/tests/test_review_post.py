@@ -348,8 +348,35 @@ def test_a_comment_is_followed_to_the_lines_it_moved_to(github_pull, post):
     assert raised_by(report) == [31, 32]
 
 
+def test_a_finding_not_picked_still_answers_to_its_own_comment(
+    github_pull, gh_stub, post
+):
+    github_pull(comments=[comment_on(12, "python/MutableDefault, I think.", start=10)])
+    gh_stub.respond(f"POST {REVIEWS}", {"id": 900, "html_url": PULL_URL})
+    wide, narrow = finding(line=10, end_line=12), finding(line=11, end_line=11)
+    previewed = post(wide, narrow, dry_run=True).json
+
+    report = post({**wide, "skip": True}, narrow).json
+
+    assert raised_by(previewed) == raised_by(report) == [31, None]
+    assert landings(report) == ["nowhere", "inline"]
+    assert [item["findings"] for item in report["posted"]] == [[1]]
+    (sent,) = gh_stub.inputs
+    assert [comment["line"] for comment in sent["input"]["comments"]] == [11]
+
+
+def test_nothing_is_sent_when_every_finding_is_skipped(github_pull, gh_stub, post):
+    github_pull()
+
+    report = post(finding(skip=True), finding(line=30, end_line=30, skip=True)).json
+
+    assert landings(report) == ["nowhere", "nowhere"]
+    assert report["writes"] == report["posted"] == report["not_posted"] == []
+    assert gh_stub.inputs == []
+
+
 def test_a_raised_finding_is_posted_when_the_body_file_asks_again(github_pull, post):
-    github_pull(comments=[comment_on(12, BODY, start=11)])
+    github_pull(comments=[comment_on(12, "Same as python/MutableDefault.", start=11)])
 
     report = post(finding(again=True), dry_run=True).json
 
@@ -589,6 +616,23 @@ def test_after_a_thread_fails_a_rerun_posts_only_the_rest(azure_pull, az_stub, p
     assert places(az_stub.inputs[first_run:]) == [10, 50]
 
 
+def test_a_rerun_does_not_repeat_a_finding_posted_again(azure_pull, az_stub, post):
+    azure_pull(threads=[thread("python/MutableDefault, as I said.", line=11)])
+    az_stub.respond_threading(f"POST {AZURE}/threads", THREADS, 2)
+    findings = [finding(again=True), finding(line=50, end_line=50)]
+
+    failed = post(*findings, url=AZURE_URL, code=1).json
+
+    assert [item["findings"] for item in failed["posted"]] == [[], [0]]
+    assert [item["findings"] for item in failed["not_posted"]] == [[1]]
+    first_run = len(az_stub.inputs)
+
+    report = post(*findings, url=AZURE_URL).json
+
+    assert landings(report) == ["nowhere", "inline"]
+    assert places(az_stub.inputs[first_run:]) == [50]
+
+
 def test_nothing_follows_a_summary_that_fails(azure_pull, az_stub, post):
     azure_pull()
     az_stub.respond_threading(f"POST {AZURE}/threads", THREADS, 0)
@@ -635,6 +679,8 @@ def test_a_review_github_refuses_is_reported_as_not_posted(github_pull, gh_stub,
         ([finding(line=12, end_line=11)], {}, "end_line"),
         ([finding(line="11")], {}, "line"),
         ([finding(agian=True)], {}, "agian"),
+        ([finding(skip="yes")], {}, "`skip` is not true or false"),
+        ([finding(skip=True, again=True)], {}, "both `skip` and `again`"),
         ([finding(), {"file": "src/ledger.py"}], {}, "finding 1"),
     ],
 )

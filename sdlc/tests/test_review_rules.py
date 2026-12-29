@@ -304,35 +304,6 @@ def test_an_off_entry_with_no_reason_or_an_unknown_code_is_a_problem(
     ]
 
 
-def test_the_winning_rules_own_severity_decides_what_severity_leaves_out(
-    run_cli, repository
-):
-    guideline(repository.path, "tenancy/medium.md", "TEN-1: Kept")
-    guideline(repository.path, "tenancy/low.md", "TEN-2: Left out")
-    guideline(
-        repository.path,
-        "csharp/low.md",
-        "AsyncLambdaAsAction: Re-graded",
-        folder="src/api",
-    )
-    write(repository.path, "src/web/Page.cs")
-    write(repository.path, "src/api/Startup.cs")
-    names = ["src/web/Page.cs", "src/api/Startup.cs"]
-
-    report = review(run_cli, repository.path, "--severity", "medium", *names)
-
-    in_web, in_api = (rules_of(report, name) for name in names)
-    assert report["severity"] == "medium"
-    assert "tenancy/TEN-1" in in_web
-    assert "tenancy/TEN-2" not in in_web
-    assert in_web["csharp/AsyncLambdaAsAction"]["level"] == "plugin"
-    assert "csharp/AsyncLambdaAsAction" not in in_api
-    assert "csharp/AsyncLambdaAsAction@module:src/api" not in [
-        rule["id"] for rule in report["rules"]
-    ]
-    assert [entry["level"] for entry in report["overrides"]] == ["module:src/api"]
-
-
 def test_what_is_written_wrong_is_reported_as_skipped_and_stops_nothing(
     run_cli, repository
 ):
@@ -403,6 +374,50 @@ def test_a_heading_inside_a_code_fence_is_part_of_its_rule(run_cli, repository):
     assert "tenancy/TEN-9" not in rules
     assert rules["tenancy/TEN-1"]["text"] == "```python\n## TEN-9: a comment\n```"
     assert rules["tenancy/TEN-2"]["title"] == "Second"
+
+
+def test_an_entry_inside_a_code_fence_turns_nothing_off(run_cli, repository):
+    write(
+        repository.path,
+        ".sdlc/code-review/guidelines/general/off.md",
+        "```markdown\n- UntrustedInput: example only\n```\n\n"
+        "- MissingTimeout: The gateway sets it\n",
+    )
+    write(repository.path, "src/Billing.cs")
+
+    report = review(run_cli, repository.path, "src/Billing.cs")
+
+    assert "general/UntrustedInput" in rules_of(report, "src/Billing.cs")
+    assert [entry["code"] for entry in report["off"]] == ["MissingTimeout"]
+    assert report["skipped"] == []
+
+
+def test_a_code_fence_that_never_closes_is_reported_with_its_line(run_cli, repository):
+    folder = ".sdlc/code-review/guidelines/general"
+    write(
+        repository.path,
+        f"{folder}/high.md",
+        "## TEN-1: First\n\n```python\nrows = []\n\n## TEN-2: Second\n",
+    )
+    write(
+        repository.path,
+        f"{folder}/off.md",
+        "- MissingTimeout: The gateway sets it\n\n~~~\n- UntrustedInput: Lost\n",
+    )
+    write(repository.path, "src/Billing.cs")
+
+    report = review(run_cli, repository.path, "src/Billing.cs")
+
+    rules = rules_of(report, "src/Billing.cs")
+    assert "general/TEN-1" in rules
+    assert "general/TEN-2" not in rules
+    assert "general/UntrustedInput" in rules
+    assert [entry["code"] for entry in report["off"]] == ["MissingTimeout"]
+    reason = "the code fence never closes, so no rule or entry after it was read"
+    assert [tuple(entry.values()) for entry in report["skipped"]] == [
+        (f"{folder}/high.md", 3, reason),
+        (f"{folder}/off.md", 3, reason),
+    ]
 
 
 @pytest.fixture
@@ -540,6 +555,80 @@ def test_documented_standards_rank_below_their_own_levels_rules_and_above_the_fa
     ]
 
 
+def standards_of(report, name):
+    return [
+        (entry["level"], entry["source"])
+        for entry in group_of(report, name)["precedence"]
+        if entry["kind"] == "standard"
+    ]
+
+
+def test_standards_in_a_tools_folder_apply_from_the_folder_that_holds_it(
+    run_cli, repository
+):
+    for name in [
+        "CLAUDE.md",
+        ".claude/CLAUDE.md",
+        ".github/CONTRIBUTING.md",
+        ".github/AGENTS.md",
+        "src/api/.claude/CLAUDE.md",
+    ]:
+        write(repository.path, name)
+    names = ["src/api/Startup.cs", ".github/build.py", ".claude/hook.py"]
+    for name in names:
+        write(repository.path, name)
+
+    report = review(run_cli, repository.path, *names)
+
+    in_directory = [
+        ("directory", "CLAUDE.md"),
+        ("directory", ".claude/CLAUDE.md"),
+        ("directory", ".github/CONTRIBUTING.md"),
+    ]
+    assert {name: standards_of(report, name) for name in names} == {
+        "src/api/Startup.cs": [
+            ("module:src/api", "src/api/.claude/CLAUDE.md"),
+            *in_directory,
+        ],
+        ".github/build.py": [("module:.github", ".github/AGENTS.md"), *in_directory],
+        ".claude/hook.py": in_directory,
+    }
+
+
+@pytest.mark.parametrize("is_repository", [True, False])
+def test_the_developers_own_claude_file_is_no_standard(run_cli, home, is_repository):
+    write(home, ".claude/CLAUDE.md")
+    write(home, ".claude/.claude/CLAUDE.md")
+    write(home, ".claude/hook.py")
+    write(home, "Billing.cs")
+    if is_repository:
+        git(home / ".claude", "init", "--initial-branch=main")
+
+    in_home = review(run_cli, home, "Billing.cs")
+    in_claude = review(run_cli, home / ".claude", "hook.py")
+
+    assert standards_of(in_home, "Billing.cs") == []
+    assert standards_of(in_claude, "hook.py") == [("directory", ".claude/CLAUDE.md")]
+
+
+def test_a_change_to_the_developers_own_claude_file_is_not_listed(run_cli, home):
+    folder = home / ".claude"
+    write(folder, "CLAUDE.md")
+    write(folder, "hook.py")
+    git(folder, "init", "--initial-branch=main")
+    git(folder, "config", "user.name", "Test")
+    git(folder, "config", "user.email", "test@example.com")
+    git(folder, "add", ".")
+    git(folder, "commit", "-m", "target")
+    write(folder, "CLAUDE.md", "Changed.\n")
+    write(folder, "AGENTS.md")
+
+    report = review(run_cli, folder, "--at", "HEAD", "hook.py")
+
+    assert standards_of(report, "hook.py") == []
+    assert report["at"]["differs"] == [{"file": "AGENTS.md", "change": "added"}]
+
+
 def test_at_a_commit_the_rules_are_its_own_and_what_differs_from_it_is_listed(
     run_cli, repository
 ):
@@ -585,6 +674,41 @@ def test_at_a_commit_the_rules_are_its_own_and_what_differs_from_it_is_listed(
             {"file": f"src/api/{folder}/csharp/low.md", "change": "added"},
         ],
     }
+
+
+def test_at_a_commit_a_path_only_it_has_gets_the_rules_that_cover_it_there(
+    run_cli, repository
+):
+    guideline(
+        repository.path, "tenancy/high.md", "TEN-1: In billing", folder="src/billing"
+    )
+    write(repository.path, "src/billing/Invoice.cs")
+    write(repository.path, "src/billing/deep/Line.cs")
+    repository.git("add", ".")
+    repository.git("commit", "-m", "target")
+    repository.git("mv", "src/billing", "src/pay")
+    repository.git("commit", "-m", "rename")
+    moved = ["src/pay/Invoice.cs", "src/billing/Invoice.cs"]
+
+    report = review(run_cli, repository.path, "--at", "HEAD~1", *moved)
+
+    assert "tenancy/TEN-1" not in rules_of(report, "src/pay/Invoice.cs")
+    old = rules_of(report, "src/billing/Invoice.cs")["tenancy/TEN-1"]
+    assert old["level"] == "module:src/billing"
+
+    folder = review(run_cli, repository.path, "--at", "HEAD~1", "src/billing/deep")
+    assert [group["files"] for group in folder["groups"]] == [
+        ["src/billing/deep/Line.cs"]
+    ]
+
+    in_neither = run_cli(
+        *("review", "rules", "--at", "HEAD~1", *moved, "src/billing/Gone.cs"),
+        cwd=repository.path,
+    )
+    without_at = run_cli("review", "rules", *moved, cwd=repository.path)
+    assert in_neither.code == without_at.code == 1
+    assert "no such file or folder: src/billing/Gone.cs" in in_neither.err
+    assert "no such file or folder: src/billing/Invoice.cs" in without_at.err
 
 
 def test_a_commit_that_cannot_be_read_is_an_error(run_cli, home, repository):

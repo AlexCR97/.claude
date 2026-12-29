@@ -29,6 +29,8 @@ class Finding:
     text: str
     # Post it although a comment there already raises it.
     again: bool = False
+    # Never post it. It stays in the file so a comment that raises it answers for no other.
+    skip: bool = False
 
     @property
     def comment(self) -> str:
@@ -48,7 +50,7 @@ class Finding:
 
 @dataclass(frozen=True)
 class Review:
-    """What the body file holds: the findings chosen, and the commit they were found at."""
+    """What the body file holds: the findings previewed, and the commit they were found at."""
 
     commit: str
     summary: str
@@ -116,7 +118,7 @@ def lines(start: int | None, end: int | None) -> str | None:
 
 
 REVIEW_KEYS = {"commit", "summary", "findings"}
-FINDING_KEYS = {"file", "line", "end_line", "severity", "code", "text", "again"}
+FINDING_KEYS = {"file", "line", "end_line", "severity", "code", "text", "again", "skip"}
 FULL_SHA = re.compile(r"[0-9a-f]{40}")
 
 
@@ -138,6 +140,7 @@ def read_finding(raw: object, where: str) -> Finding:
     end_line = raw.get("end_line", line)
     code = raw.get("code")
     again = raw.get("again", False)
+    skip = raw.get("skip", False)
     if not is_text(raw.get("file")):
         raise SdlcError(f"{where} names no `file`")
     if not is_line(line):
@@ -152,6 +155,10 @@ def read_finding(raw: object, where: str) -> Finding:
         raise SdlcError(f"{where} has no `text`")
     if not isinstance(again, bool):
         raise SdlcError(f"{where}: `again` is not true or false")
+    if not isinstance(skip, bool):
+        raise SdlcError(f"{where}: `skip` is not true or false")
+    if skip and again:
+        raise SdlcError(f"{where} asks for both `skip` and `again`")
     return Finding(
         # Both hosts write a path with forward slashes, on Windows too.
         file=raw["file"].replace("\\", "/"),
@@ -161,6 +168,7 @@ def read_finding(raw: object, where: str) -> Finding:
         code=code,
         text=raw["text"].replace("\r\n", "\n").strip(),
         again=again,
+        skip=skip,
     )
 
 
@@ -287,13 +295,22 @@ def carries_summary(text: str, summary: str) -> bool:
     return before_sections.strip() == summary.strip()
 
 
+def is_chosen(finding: Finding, raising: Raising | None) -> bool:
+    if finding.skip:
+        return False
+    if raising is None:
+        return True
+    # Its own comment is there once it was posted, so a rerun does not repeat it.
+    return finding.again and not raising.is_the_comment_of(finding)
+
+
 def outgoing(
     host: ModuleType, target: Target, review: Review, raised: dict[int, Raising]
 ) -> Outgoing:
     chosen = {
         position: finding
         for position, finding in enumerate(review.findings)
-        if finding.again or position not in raised
+        if is_chosen(finding, raised.get(position))
     }
     inline = {
         position: finding
@@ -358,7 +375,7 @@ def send_all(host: ModuleType, target: Target, writes: list[Write]) -> dict:
     return {"posted": posted, "not_posted": not_posted}
 
 
-def post(pull_url: str, body_path: str, dry_run: bool) -> dict:
+def post(pull_url: str, body_path: str, *, dry_run: bool) -> dict:
     review = read_review(body_path)
     host = host_of(pull_url)
     target = host.review_target(pull_url, review.commit)

@@ -36,7 +36,7 @@ Usage:
     python sdlc.py environment check
     python sdlc.py surface list
     python sdlc.py surface check
-    python sdlc.py review rules [--severity <lowest>] [--at <commit>] <path>...
+    python sdlc.py review rules [--at <commit>] <path>...
     python sdlc.py review post --pr <url> --body-file <path> [--dry-run]
 
 Exit codes:
@@ -260,19 +260,12 @@ def verb_surface(args: argparse.Namespace) -> int:
 
 def verb_review(args: argparse.Namespace) -> int:
     if args.action == "post":
-        report = review_post.post(args.pr, args.body_file, args.dry_run)
+        report = review_post.post(args.pr, args.body_file, dry_run=args.dry_run)
         emit(report)
         if "refused" in report and not args.dry_run:
             return EXIT_REFUSED
         return EXIT_ERROR if report.get("not_posted") else EXIT_OK
-    emit(
-        review_rules.rules(
-            args.paths,
-            Path.cwd(),
-            lowest_severity=args.severity,
-            revision=args.at,
-        )
-    )
+    emit(review_rules.rules(args.paths, Path.cwd(), revision=args.at))
     return EXIT_OK
 
 
@@ -650,16 +643,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="a reviewed file, or a folder standing for the files in it",
     )
     ruling.add_argument(
-        "--severity",
-        choices=review_rules.SEVERITIES,
-        default=review_rules.SEVERITIES[-1],
-        help="the lowest severity to list (default: %(default)s, every rule)",
-    )
-    ruling.add_argument(
         "--at",
         metavar="COMMIT",
         help="read the directory's and modules' rules from this commit, "
-        "and list the rule files that differ from it",
+        "and list the rule files that differ from it; a path only it has is accepted",
     )
     posting = review_actions.add_parser(
         "post", help="post the chosen findings of a review on a pull request"
@@ -674,8 +661,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--body-file",
         required=True,
         help="JSON: the full `commit` reviewed, a `summary` and the `findings`, each with "
-        "its `file`, `line`, `severity` and `text`, and optionally `end_line`, `code` and "
-        "`again`, which posts it although a comment there already raises it",
+        "its `file`, `line`, `severity` and `text`, and optionally `end_line`, `code`, "
+        "`again`, which posts it although another's comment there already raises it, and "
+        "`skip`, which never posts it",
     )
     posting.add_argument(
         "--dry-run",

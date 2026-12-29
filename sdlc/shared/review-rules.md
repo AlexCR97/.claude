@@ -41,11 +41,11 @@ A query with no tenant filter returns other customers' rows, and nothing fails w
 
 - **The nearest level wins** on a match of topic and code, its severity included: module, then outer module, then directory, then plugin. The same code in another severity file of a nearer level therefore grades the rule again there.
 - **`off.md` turns rules off** for the files its level covers, one `- {Code}: {reason}` item each. An entry with no reason is not applied. A nearer level turns the rule on again by defining it.
-- **Documented standards count too**: what `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, `CODING_STANDARDS.md` and `.editorconfig` say about code applies from the folder each sits in. At one level the rule files come first and the standards next, and both come before every farther level: a directory's `CLAUDE.md` beats a plugin rule, and loses to the directory's own rule files. A developer's personal `~/.claude` rules are no level.
+- **Documented standards count too**: what `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, `CODING_STANDARDS.md` and `.editorconfig` say about code applies from the folder each sits in, and `.claude/CLAUDE.md` and `.github/CONTRIBUTING.md` from the folder that holds the `.claude` or `.github`. At one level the rule files come first and the standards next, and both come before every farther level: a directory's `CLAUDE.md` beats a plugin rule, and loses to the directory's own rule files. A developer's personal files, `~/.claude/CLAUDE.md` and the rules beside it, are no level.
 
 ## What `review rules` reports
 
-`review rules [--severity <lowest>] [--at <commit>] <path>...` prints JSON, the same on every run. `--severity` leaves out the rules graded below it. `--at` reads the directory's and modules' rules and standards from a commit; the plugin's always come from the plugin.
+`review rules [--at <commit>] <path>...` prints JSON, the same on every run. It lists the rules of every severity, since context may raise a finding above its rule's. `--at` reads the directory's and modules' rules and standards from a commit; the plugin's always come from the plugin.
 
 | Key                          | Holds                                                                                                                                                                                                              |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -53,12 +53,12 @@ A query with no tenant filter returns other customers' rows, and nothing fails w
 | `at`                         | With `--at`: the `commit`, and in `differs` every rule file and standard that is not the same in the working tree                                                                                                  |
 | `groups`                     | The files the same rules apply to, the IDs of those rules, those that are `off`, and `precedence`: the rule folders and standards in their order, `place` 1 winning                                                |
 | `rules`                      | Each rule once, with its full text                                                                                                                                                                                 |
-| `overrides`, `off`, `skipped` | Rules that replaced farther ones; rules turned off, with the reason; what a rules folder holds that was not applied, with why                                                                                      |
+| `overrides`, `off`, `skipped` | Rules that replaced farther ones; rules turned off, with the reason; what a rules folder holds that was not applied, with why, a code fence that never closes included                                            |
 | `languages_without_topic`    | Languages under review that have no topic of their own                                                                                                                                                             |
 
 A standard is only listed: whoever reviews opens it, with `git show {commit}:{path}` under `--at`, since the working tree's copy is not the one that applies.
 
-- **A path that does not exist is an error**, so files the change deletes are left out of the call.
+- **A path that does not exist is an error**, so files the change deletes are left out of the call. Under `--at`, one that only the commit has is accepted, and gets the rules that cover it there.
 - **Files of several repositories are an error**: one run per repository.
 - **Outside git, a folder stands for everything in it but dot folders.** Name the source folders where it also holds dependencies or build output.
 

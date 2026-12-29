@@ -24,7 +24,9 @@ Both rules go into every reviewer's brief.
    The head commit is recorded once: it is the commit reviewed and the commit posted on, even if the pull request moves on meanwhile.
 4. **Check it out** at the head commit, as below.
 5. **Read the change**: in the worktree, `git diff <target commit>...<head commit>`.
-6. **Resolve the rules** from the worktree with `review rules --at <target commit>`, so that the pull request cannot loosen its own review. `at.differs` also lists files the target branch changed since the pull request left it: the ones this pull request changes are those its own diff names too. The report lists them, and says they do not apply yet.
+6. **Resolve the rules** from the worktree with `review rules --at <target commit>`, so that the pull request cannot loosen its own review. For each file it renames (`git diff --find-renames --name-status <target commit>...<head commit>`), pass the old path too, unless the target branch no longer has it: moving a file must not free it from the rules of the place it left. The rules of both places then apply to the file, the old place's as the target branch has them: read the group that lists the old path as covering the file at its new path, and count a rule that is on in either place, at the higher of its severities. Name each pair of paths in the brief of a reviewer that checks rules.
+
+   `at.differs` also lists files the target branch changed since the pull request left it: the ones this pull request changes are those its own diff names too. The report lists them, and says they do not apply yet.
 
 ## The temporary worktree
 
@@ -54,12 +56,12 @@ A write to a system outside this machine, in the user's own name. A ship run nev
    }
    ```
 
-   - Every finding of the report goes in, for the preview. `end_line` is optional, and `code` is left out when no rule covers the finding.
+   - Every finding of the report goes in, and stays in. `end_line` is optional, and `code` is left out when no rule covers the finding.
    - `text` is written for the author of the pull request: what is wrong, the input and path of a bug, the fix. It says "suspected" or "judgement call" where the report does, since the comment adds only the severity and the code. It names no path of this machine and quotes no secret.
    - `line` is a line of the file at the head commit. For something the pull request deleted, use the line where the breakage shows.
    - `summary` says what was reviewed and holds whichever findings are picked, so it gives no count.
 2. **Preview**: `review post --pr <url> --body-file <path> --dry-run`. It sends nothing. A `refused` in it means the pull request is closed or merged: say so and stop.
 3. **Show** the summary and, per finding, the exact text and where it `lands` (on its lines, or in the summary when they are outside the diff). Say when `head_moved`: the review stays on the commit reviewed. Mark each finding that is **already raised**, with the comment's author and link: those with `raised` set, and those that one of the `comments` raises in other words, which is yours to judge (`same_code` points at likely ones).
 4. **Ask which to post.** The default is every finding not already raised. Nothing goes up without the user's answer.
-5. **Post** the picked ones: rewrite the body file with them alone, and run the command without `--dry-run`. One that `raised` holds back needs `"again": true`. Any text not shown yet, such as a finding the user reworded, is previewed, shown and approved first.
-6. **Read the command's own report**, since the preview locks nothing and the pull request may have changed in between. Say what was `posted`, with its link, and what differs from the preview: a finding dropped as raised or moved to the summary. Exit 1 with `not_posted`: say what failed and why, and offer to run the same command again, which posts only the rest. Exit 4: the pull request closed meanwhile, and nothing was posted.
+5. **Post** the picked ones: add `"skip": true` to every other finding in the body file, and run the command without `--dry-run`. A skipped finding is never sent, and stays in the file because taking it out could hand the comment that raises it to a picked one. A picked one that `raised` holds back needs `"again": true`, which cannot go with `skip`; one whose own exact comment is already there is not sent even then. Any text not shown yet, such as a finding the user reworded, is previewed, shown and approved first.
+6. **Read the command's own report**, since the preview locks nothing and the pull request may have changed in between. Say what was `posted`, with its link, and what differs from the preview: a finding dropped as raised or moved to the summary. Exit 1 with `not_posted`: say what failed and why, and offer to run the same command again with the same file, which posts only the rest, the `again` ones included. Exit 4: the pull request closed meanwhile, and nothing was posted.

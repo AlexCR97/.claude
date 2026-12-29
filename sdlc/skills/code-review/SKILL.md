@@ -33,7 +33,7 @@ This skill runs in the main session, which dispatches the reviewers: in a subage
 1. **Settle the target.** Make a **scratch directory**, a new one under the system's temporary directory: everything this run writes goes there or under the ticket, never in the reviewed directory. Then name three things: the files under review, the command that shows the change (none for whole files), and the **intent**, two or three sentences on what the change is for, from the user's words, the commit messages, the pull request or the ticket. Nothing under review: say so and stop.
 
    The files on disk must be the code under review. When they are not (a branch not checked out, or a commit or range that does not end at `HEAD` or whose tree has uncommitted changes), check the commit out in [a temporary worktree](PULL-REQUEST.md#the-temporary-worktree), and review and remove it as that section says.
-2. **Resolve the rules.** Run `review rules [--severity <lowest>] <path>...` over the files under review, leaving out those the change deletes, and send its output to a file in the scratch directory: the reviewers read it there. Files of several repositories take one run each. Read all of it but the rules' `text`, for the report's header. An error: report it and stop. A change that only deletes files has no rules to resolve, and gets a review for bugs alone.
+2. **Resolve the rules.** Run `review rules <path>...` over the files under review, leaving out those the change deletes, and send its output to a file in the scratch directory: the reviewers read it there. Files of several repositories take one run each. Read all of it but the rules' `text`, for the report's header; step 5 reads the text of each rule a finding cites. An error: report it and stop. A change that only deletes files has no rules to resolve, and gets a review for bugs alone.
 3. **Choose the reviewers.**
    - **One, for rules and bugs together**, when the review covers at most 10 files and 300 lines (changed lines, or whole files), lock files and generated code not counted, and none of it is risky.
    - **Two in parallel, one for rules and one for bugs**, otherwise, and when in doubt.
@@ -41,12 +41,12 @@ This skill runs in the main session, which dispatches the reviewers: in a subage
    Risky is code that touches: sign-in, permissions or secrets; stored data, its schema, or deleting it; money; an API, message, file format or command line others depend on; input from outside; concurrency, transactions or retries.
 4. **Dispatch** them in one message, each a fresh [worker](../../shared/workers.md) briefed by its template and its Reviewer lines. A reviewer that comes back `Blocked`, or never, is retried once as `workers.md` says; failing again, the report opens with the check that did not run.
 5. **Check every finding** yourself, in the code, by [Findings](../../shared/review-rules.md#findings); read that section first. A reviewer's report is a claim.
-   - **A rule**: it is one of the file's `group`, the code does break it, and no source with a better place in `precedence` says otherwise.
+   - **A rule**: read its `text` in the report first, since its exemptions are there. It is one of the file's `group`, the code does break it, and no source with a better place in `precedence` says otherwise.
    - **A bug**: follow its path from the input to the wrong result. Where reading leaves a doubt, a cheap throwaway check may settle it, on the developer's own code alone (never a pull request's, or a commit someone else wrote): in the scratch directory, on copies of the files it needs, since running code in place leaves caches behind, and reaching no other system. What is still unproven is suspected.
    - **What the target covers**: when the target is a change, a defect the change neither adds nor exposes is left out.
    - **One finding per defect**, citing the most specific rule: the nearest level, then a language's topic over `general`, and `smells` last.
 
-   Then drop what falls below the lowest severity to show. This step is done when each finding a reviewer returned is kept, merged into another or dropped for a reason you can state.
+   Then drop what falls below the lowest severity to show: here and no earlier, since context may have raised a finding above its rule's severity. This step is done when each finding a reviewer returned is kept, merged into another or dropped for a reason you can state.
 6. **Report**, as below, and end with the offers of [After the report](#after-the-report).
 
 ## Report

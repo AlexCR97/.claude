@@ -40,11 +40,14 @@ OFF_FILE = "off.md"
 # to match: they are listed with their place, and the reviewer reads them.
 STANDARD_FILES = (
     "CLAUDE.md",
+    ".claude/CLAUDE.md",
     "AGENTS.md",
     "CONTRIBUTING.md",
+    ".github/CONTRIBUTING.md",
     "CODING_STANDARDS.md",
     ".editorconfig",
 )
+STANDARD_NAMES = {PurePosixPath(file).name for file in STANDARD_FILES}
 
 OFF_ITEM = re.compile(r"[-*+][ \t]+(?P<item>.+)")
 OFF_ENTRY = re.compile(rf"(?P<code>{CODE})(?::[ \t]*(?P<reason>.*))?")
@@ -95,6 +98,13 @@ LANGUAGE_OF = {
     for language, extensions in LANGUAGE_EXTENSIONS.items()
     for extension in extensions
 }
+
+
+@dataclass(frozen=True)
+class MarkdownLine:
+    number: int
+    text: str
+    is_fenced: bool
 
 
 @dataclass(frozen=True)
@@ -232,26 +242,35 @@ def language_of(file: Path) -> str | None:
     return LANGUAGE_OF.get(file.suffix.lower())
 
 
-def sections(text: str) -> list[tuple[int, str, str]]:
-    """Each `##` section as its line number, heading and body, ignoring headings inside code fences."""
-    found: list[tuple[int, str, list[str]]] = []
+def markdown_lines(text: str) -> tuple[list[MarkdownLine], int | None]:
+    """The lines, a code fence's own marks among the fenced, and where a fence that never closes opens."""
+    lines = []
     fence = ""
-    is_open = False
+    opened_at = None
     for number, line in enumerate(text.splitlines(), start=1):
         mark = FENCE.match(line)
-        if fence:
-            if mark and mark["fence"].startswith(fence) and not mark["info"].strip():
-                fence = ""
-        elif mark:
-            fence = mark["fence"]
-        elif SECTION_END.match(line):
-            heading = RULE_HEADING.match(line)
+        lines.append(MarkdownLine(number, line, bool(fence or mark)))
+        if not mark:
+            continue
+        if not fence:
+            fence, opened_at = mark["fence"], number
+        elif mark["fence"].startswith(fence) and not mark["info"].strip():
+            fence, opened_at = "", None
+    return lines, opened_at
+
+
+def sections(lines: list[MarkdownLine]) -> list[tuple[int, str, str]]:
+    """Each `##` section as its line number, heading and body."""
+    found: list[tuple[int, str, list[str]]] = []
+    is_open = False
+    for line in lines:
+        if not line.is_fenced and SECTION_END.match(line.text):
+            heading = RULE_HEADING.match(line.text)
             is_open = heading is not None
             if heading:
-                found.append((number, heading["heading"], []))
-            continue
-        if is_open:
-            found[-1][2].append(line)
+                found.append((line.number, heading["heading"], []))
+        elif is_open:
+            found[-1][2].append(line.text)
     return [
         (number, heading, "\n".join(body).strip()) for number, heading, body in found
     ]
@@ -293,10 +312,21 @@ class Commit:
         )
         if code != 0:
             raise SdlcError(f"{revision} is not a commit of the repository at {root}")
-        listed = git_output(root, "ls-tree", "-r", "-z", "--name-only", self.sha)
+        self.names = names_in(
+            git_output(root, "ls-tree", "-r", "-z", "--name-only", self.sha)
+        )
         self.files = {
-            name for name in names_in(listed) if is_rule_source(PurePosixPath(name))
+            name for name in self.names if is_rule_source(PurePosixPath(name))
         }
+
+    def files_in(self, path: Path) -> list[Path]:
+        """The files a path names here, a folder standing for the files in it."""
+        name = path.relative_to(self.root).as_posix()
+        return [
+            self.root / file
+            for file in self.names
+            if file == name or file.startswith(f"{name}/")
+        ]
 
     def markdown_files(self, folder: PurePosixPath) -> list[PurePosixPath]:
         prefix = f"{folder}/"
@@ -332,8 +362,13 @@ class Commit:
         return [
             {"file": name, "change": changes[name]}
             for name in sorted(changes)
-            if is_rule_source(PurePosixPath(name))
+            if is_rule_source(PurePosixPath(name)) and not is_personal(self.root / name)
         ]
+
+
+@cache
+def commit_at(root: Path, revision: str) -> Commit:
+    return Commit(root, revision)
 
 
 def names_in(output: bytes) -> list[str]:
@@ -344,7 +379,12 @@ def names_in(output: bytes) -> list[str]:
 def is_rule_source(file: PurePosixPath) -> bool:
     """Whether a file holds rules, or is a documented standard."""
     in_guidelines = f"/{RULES_FOLDER}/" in f"/{file}"
-    return file.name in STANDARD_FILES or (in_guidelines and is_markdown(file.name))
+    return file.name in STANDARD_NAMES or (in_guidelines and is_markdown(file.name))
+
+
+def is_personal(file: Path) -> bool:
+    """Whether a file is the developer's own `CLAUDE.md`, which holds for them and not for the code."""
+    return file.resolve() == (Path.home() / ".claude" / "CLAUDE.md").resolve()
 
 
 def reading_order(path: PurePosixPath) -> tuple[str, int, str]:
@@ -370,17 +410,23 @@ def load_level(
             continue
         topic = file.parent.name.lower()
         text = tree.read(guidelines / file).decode("utf-8-sig", errors="replace")
+        lines, unclosed_at = markdown_lines(text)
+        if unclosed_at:
+            reason = (
+                "the code fence never closes, so no rule or entry after it was read"
+            )
+            level.skipped.append(Skipped(source, unclosed_at, reason))
         if file.name == OFF_FILE:
-            read_off_file(level, topic, source, text)
+            read_off_file(level, topic, source, lines)
         else:
-            read_rule_file(level, topic, file.stem, source, text)
+            read_rule_file(level, topic, file.stem, source, lines)
     return level
 
 
 def read_rule_file(
-    level: Level, topic: str, severity: str, source: str, text: str
+    level: Level, topic: str, severity: str, source: str, lines: list[MarkdownLine]
 ) -> None:
-    found = sections(text)
+    found = sections(lines)
     if not found:
         reason = "the file holds no `## CODE: title`"
         level.skipped.append(Skipped(source, None, reason))
@@ -402,25 +448,27 @@ def read_rule_file(
         )
 
 
-def off_items(text: str) -> list[tuple[int, str]]:
+def off_items(lines: list[MarkdownLine]) -> list[tuple[int, str]]:
     """Each top-level list item with its line number, the lines indented under it joined to it."""
     items: list[tuple[int, str]] = []
     is_open = False
-    for number, line in enumerate(text.splitlines(), start=1):
-        item = OFF_ITEM.match(line)
+    for line in lines:
+        item = None if line.is_fenced else OFF_ITEM.match(line.text)
         if item:
-            items.append((number, item["item"].strip()))
+            items.append((line.number, item["item"].strip()))
             is_open = True
-        elif is_open and line.strip() and line[0].isspace():
+        elif is_open and line.text.strip() and line.text[0].isspace():
             start, so_far = items[-1]
-            items[-1] = (start, f"{so_far} {line.strip()}")
+            items[-1] = (start, f"{so_far} {line.text.strip()}")
         else:
             is_open = False
     return items
 
 
-def read_off_file(level: Level, topic: str, source: str, text: str) -> None:
-    items = off_items(text)
+def read_off_file(
+    level: Level, topic: str, source: str, lines: list[MarkdownLine]
+) -> None:
+    items = off_items(lines)
     if not items:
         reason = "the file holds no `- CODE: reason`"
         level.skipped.append(Skipped(source, None, reason))
@@ -468,21 +516,36 @@ def resolve_levels(levels: list[Level]) -> Resolution:
     return resolution
 
 
-def reviewed_files(targets: list[str], cwd: Path) -> list[Path]:
-    """Every file the paths name, a folder standing for the files in it that git does not ignore."""
-    missing = [target for target in targets if not (cwd / target).exists()]
-    if missing:
-        raise SdlcError(
-            f"no such file or folder: {', '.join(missing)}",
-            hint="Leave out a file the change deletes.",
-        )
+def reviewed_files(targets: list[str], cwd: Path, revision: str | None) -> list[Path]:
+    """
+    Every file the paths name, a folder standing for the files in it that git
+    does not ignore. One not on disk may name files of the revision.
+    """
+    missing = []
     files: set[Path] = set()
     for target in targets:
         path = cwd / target
         # The parent alone is resolved: a link belongs to the folder it sits in.
         path = path.resolve() if path.is_dir() else path.parent.resolve() / path.name
-        files.update(files_in(path) if path.is_dir() else [path])
+        if path.is_dir():
+            files.update(files_in(path))
+        elif path.exists():
+            files.add(path)
+        elif revision and (found := files_at(path, revision)):
+            files.update(found)
+        else:
+            missing.append(target)
+    if missing:
+        raise SdlcError(
+            f"no such file or folder: {', '.join(missing)}",
+            hint="Leave out a file the change deletes.",
+        )
     return sorted(files)
+
+
+def files_at(path: Path, revision: str) -> list[Path]:
+    root = git_root(path.parent)
+    return commit_at(root, revision).files_in(path) if root else []
 
 
 def files_in(folder: Path) -> list[Path]:
@@ -593,6 +656,9 @@ class Levels:
                 str(folder / file)
                 for file in STANDARD_FILES
                 if self.tree.holds(folder / file)
+                # The level above has it already, as `.claude/CLAUDE.md`.
+                and f"{folder.name}/{file}" not in STANDARD_FILES
+                and not is_personal(self.tree.root / folder / file)
             ]
             is_level = level.guidelines or level.standards
             self.by_folder[folder] = level if is_level else None
@@ -644,16 +710,15 @@ def rules(
     targets: list[str],
     cwd: Path,
     *,
-    lowest_severity: str = SEVERITIES[-1],
     revision: str | None = None,
 ) -> Mapping[str, object]:
-    files = reviewed_files(targets, cwd)
+    files = reviewed_files(targets, cwd, revision)
     if not files:
         raise SdlcError("there is no file to review in the paths given")
     root, root_found_by = find_root(files, cwd)
     if revision and not git_root(root):
         raise SdlcError(f"--at reads a commit, and {root} is not in a git repository")
-    commit = Commit(root, revision) if revision else None
+    commit = commit_at(root, revision) if revision else None
     levels = Levels(commit or WorkingTree(root))
 
     grouped: dict[tuple[tuple[str, ...], str | None], Group] = {}
@@ -668,14 +733,7 @@ def rules(
         group.files.append(name.as_posix())
 
     groups = list(grouped.values())
-    # Taken from the rules that won, so one graded down never brings a farther version back.
-    shown = SEVERITIES[: SEVERITIES.index(lowest_severity) + 1]
-    applied = {
-        rule.id: rule
-        for group in groups
-        for rule in group.rules
-        if rule.severity in shown
-    }
+    applied = {rule.id: rule for group in groups for rule in group.rules}
     replaced = {
         rule: group.resolution.replaced[rule]
         for group in groups
@@ -697,12 +755,11 @@ def rules(
         "at": {"commit": commit.sha, "differs": commit.differences()}
         if commit
         else None,
-        "severity": lowest_severity,
         "groups": [
             {
                 "files": group.files,
                 "language": group.language,
-                "rules": [rule.id for rule in group.rules if rule.id in applied],
+                "rules": [rule.id for rule in group.rules],
                 "off": [entry.id for entry in group.off],
                 "precedence": group.precedence,
             }
