@@ -6,7 +6,6 @@ token is read, printed or stored here.
 import hashlib
 import json
 import re
-import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -35,7 +34,7 @@ MAX_COMMENT_LENGTH = 65536
 
 
 def gh(args: list[str]) -> subprocess.CompletedProcess:
-    executable = shutil.which("gh")
+    executable = process.find("gh")
     if not executable:
         raise SdlcError("the GitHub CLI ('gh') was not found on PATH", hint=GH_HINT)
     return process.run([executable, *args])
@@ -173,7 +172,7 @@ def post_proof(
         attachments: list[str] = []
         for image in images:
             attachments += ["--attach", f"{image['reference']}#{image['alt'] or image['name']}"]
-        executable = shutil.which("gh")
+        executable = process.find("gh")
         if not executable:
             raise SdlcError("the GitHub CLI ('gh') was not found on PATH", hint=GH_HINT)
         command = [
@@ -684,13 +683,16 @@ def review_comment(comment: dict, commit: str) -> Comment:
         if comment.get("original_commit_id") == commit or not comment.get("line")
         else ""
     )
-    end = comment.get(f"{left_on}line")
+    start, end = comment.get(f"{left_on}start_line"), comment.get(f"{left_on}line")
+    if comment.get("side") == "LEFT":
+        # A deleted line is numbered in the old file, and findings are in the new one.
+        start = end = None
     return Comment(
         id=comment["id"],
         url=comment["html_url"],
         author=(comment["user"] or {}).get("login"),
         file=comment["path"],
-        start=comment.get(f"{left_on}start_line") or end,
+        start=start or end,
         end=end,
         text=comment["body"],
         reply=comment.get("in_reply_to_id") is not None,

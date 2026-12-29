@@ -187,7 +187,7 @@ def read_review(path: str) -> Review:
         raise SdlcError(f"{path}: `findings` lists no finding")
     return Review(
         commit=raw["commit"],
-        summary=raw["summary"].strip(),
+        summary=raw["summary"].replace("\r\n", "\n").strip(),
         findings=[
             read_finding(item, f"{path}: finding {position}")
             for position, item in enumerate(raw["findings"])

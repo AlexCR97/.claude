@@ -1,5 +1,7 @@
 """The review rules that apply to each file, through `review rules`."""
 
+import os
+import shutil
 from pathlib import Path
 
 import pytest
@@ -717,10 +719,23 @@ def test_a_commit_that_cannot_be_read_is_an_error(run_cli, home, repository):
     unknown = run_cli(
         "review", "rules", "--at", "no-such-ref", "README.md", cwd=repository.path
     )
+    empty = run_cli("review", "rules", "--at", "", "README.md", cwd=repository.path)
     outside = run_cli(
         "review", "rules", "--at", "main", "Billing.cs", cwd=home / "work"
     )
 
-    assert unknown.code == outside.code == 1
+    assert unknown.code == empty.code == outside.code == 1
     assert "no-such-ref" in unknown.err
+    assert "is not a commit" in empty.err
     assert "git repository" in outside.err
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows looks for a program here")
+def test_a_git_in_the_reviewed_directory_is_never_run(run_cli, repository, monkeypatch):
+    monkeypatch.delenv("NoDefaultCurrentDirectoryInExePath", raising=False)
+    not_git = Path(os.environ["SystemRoot"], "System32", "where.exe")
+    shutil.copy(not_git, repository.path / "git.exe")
+
+    report = review(run_cli, repository.path, "--at", "HEAD", "README.md")
+
+    assert report["root_found_by"] == "git"

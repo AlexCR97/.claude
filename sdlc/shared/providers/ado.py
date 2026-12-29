@@ -6,7 +6,6 @@ credentials: no token is read, printed or stored here.
 import html
 import json
 import re
-import shutil
 import tempfile
 from pathlib import Path
 from typing import TypedDict
@@ -42,7 +41,7 @@ def az_rest(
     method: str = "get",
     body: Path | None = None,
 ) -> None:
-    executable = shutil.which("az")
+    executable = process.find("az")
     if not executable:
         raise SdlcError("the Azure CLI ('az') was not found on PATH", hint=AZ_HINT)
     # Parameters travel as their own arguments: an `&` inside the URL would be
@@ -145,7 +144,7 @@ def upload(coordinates: dict, image: dict) -> str:
     `curl` sends the bytes, signed in with a token `az` issues. The token
     reaches `curl` on its standard input, never on a command line.
     """
-    curl = shutil.which("curl")
+    curl = process.find("curl")
     if not curl:
         raise SdlcError("curl was not found on PATH", hint="Install curl, then post the proof again.")
     token = az_token()
@@ -178,7 +177,7 @@ def upload(coordinates: dict, image: dict) -> str:
 
 
 def az_token() -> str:
-    executable = shutil.which("az")
+    executable = process.find("az")
     if not executable:
         raise SdlcError("the Azure CLI ('az') was not found on PATH", hint=AZ_HINT)
     result = process.run(

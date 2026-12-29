@@ -348,6 +348,15 @@ def test_a_comment_is_followed_to_the_lines_it_moved_to(github_pull, post):
     assert raised_by(report) == [31, 32]
 
 
+def test_a_comment_on_a_deleted_line_is_not_on_the_new_files_lines(github_pull, post):
+    github_pull(comments=[comment_on(12, BODY, start=11, side="LEFT")])
+
+    report = post(finding(), dry_run=True).json
+
+    assert raised_by(report) == [None]
+    assert report["findings"][0]["same_code"] == [31]
+
+
 def test_a_finding_not_picked_still_answers_to_its_own_comment(
     github_pull, gh_stub, post
 ):
@@ -655,6 +664,15 @@ def test_a_later_choice_adds_to_the_summary_already_there(azure_pull, az_stub, p
     post(finding(file="src/gone.py", line=1, end_line=1), url=AZURE_URL)
 
     assert contents(az_stub.inputs) == [f"#### `src/gone.py`, line 1\n\n{BODY}"]
+
+
+def test_a_summary_there_is_found_whatever_its_line_endings(azure_pull, az_stub, post):
+    azure_pull(threads=[thread("Two findings.\n\nBoth on the ledger.", number=90)])
+    az_stub.respond_threading(f"POST {AZURE}/threads", THREADS)
+
+    post(finding(), url=AZURE_URL, summary="Two findings.\r\n\r\nBoth on the ledger.")
+
+    assert contents(az_stub.inputs) == [BODY]
 
 
 def test_a_review_github_refuses_is_reported_as_not_posted(github_pull, gh_stub, post):

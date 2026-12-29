@@ -231,7 +231,7 @@ class Group:
 
 def git_output(directory: Path, *args: str) -> bytes:
     """Git's output as bytes: a file name or a file need not be UTF-8, and `guard.git` strips it."""
-    result = process.run(["git", *args], cwd=directory)
+    result = process.run([guard.git_program(), *args], cwd=directory)
     if result.returncode != 0:
         message = result.stderr.decode("utf-8", errors="replace").strip()
         raise SdlcError(f"git {args[0]} failed: {message}")
@@ -311,7 +311,7 @@ class Commit:
             root, "rev-parse", "--verify", "--quiet", f"{revision}^{{commit}}"
         )
         if code != 0:
-            raise SdlcError(f"{revision} is not a commit of the repository at {root}")
+            raise SdlcError(f"`{revision}` is not a commit of the repository at {root}")
         self.names = names_in(
             git_output(root, "ls-tree", "-r", "-z", "--name-only", self.sha)
         )
@@ -531,7 +531,7 @@ def reviewed_files(targets: list[str], cwd: Path, revision: str | None) -> list[
             files.update(files_in(path))
         elif path.exists():
             files.add(path)
-        elif revision and (found := files_at(path, revision)):
+        elif revision is not None and (found := files_at(path, revision)):
             files.update(found)
         else:
             missing.append(target)
@@ -716,9 +716,9 @@ def rules(
     if not files:
         raise SdlcError("there is no file to review in the paths given")
     root, root_found_by = find_root(files, cwd)
-    if revision and not git_root(root):
+    if revision is not None and not git_root(root):
         raise SdlcError(f"--at reads a commit, and {root} is not in a git repository")
-    commit = commit_at(root, revision) if revision else None
+    commit = commit_at(root, revision) if revision is not None else None
     levels = Levels(commit or WorkingTree(root))
 
     grouped: dict[tuple[tuple[str, ...], str | None], Group] = {}
