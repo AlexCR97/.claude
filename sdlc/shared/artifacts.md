@@ -11,6 +11,7 @@ Everything a run produces that is not a change to the workspace lives under the 
 ├── step-{N}.{M}/     everything one plan step produced; written by `implement`
 ├── proofs/{time}/    one proof's scripts, captures and comment.md; written by `prove`
 ├── diagnoses/{time}/ one diagnosis's scripts and non-production captures; written by `troubleshoot`
+├── reviews/          one file per code review saved, with the findings picked; written by `code-review`
 ├── scripts/{name}/   one-off scripts and their profiles; written by `/sdlc:script`
 └── workers/          the full report of each worker; written by the worker, or by `plan` for its explorers
 ```

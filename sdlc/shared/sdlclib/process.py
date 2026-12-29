@@ -25,6 +25,28 @@ def timeout_seconds() -> float:
         return DEFAULT_TIMEOUT_SECONDS
 
 
+def find(tool: str) -> str | None:
+    """
+    A program's full path, found on PATH alone.
+
+    Windows, and `shutil.which` there, look in the working directory first, which
+    may be the checkout of a pull request that brings a `git.exe` of its own.
+    """
+    endings = [""]
+    if os.name == "nt":
+        endings = os.environ.get("PATHEXT", ".COM;.EXE;.BAT;.CMD").split(";")
+    for folder in os.get_exec_path():
+        for ending in endings:
+            program = Path(folder, f"{tool}{ending}")
+            if (
+                program.is_absolute()
+                and program.is_file()
+                and os.access(program, os.X_OK)
+            ):
+                return str(program)
+    return None
+
+
 def run(
     command: list[str],
     *,

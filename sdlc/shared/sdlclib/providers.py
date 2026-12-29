@@ -67,7 +67,10 @@ def load_fetcher(source: str) -> ModuleType:
     coordinates, mirror)`, and, over the shape of `raw/raw.json`,
     `comments_of(raw)`, `signature(raw)` and `fields(raw)`. The source's host
     of pull requests, for `sync`, is `pull_host(remote_url)`,
-    `pulls_headed_by(place, branch)`, `pull_at(url)` and `PULL_URL`.
+    `pulls_headed_by(place, branch)`, `pull_at(url)` and `PULL_URL`. For
+    `review post` the host also exposes `review_target(url, commit)`,
+    `lands_inline(target, finding)`, `review_writes(target, outgoing)` and
+    `send_review(target, body)`, over the types of `review_post.py`.
     """
     path = PROVIDERS_DIR / f"{source}.py"
     if not path.is_file():

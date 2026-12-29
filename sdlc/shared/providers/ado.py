@@ -6,7 +6,6 @@ credentials: no token is read, printed or stored here.
 import html
 import json
 import re
-import shutil
 import tempfile
 from pathlib import Path
 from typing import TypedDict
@@ -15,6 +14,7 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 from sdlclib import journal, layout, plan, process, proof
 from sdlclib.errors import EXIT_NOT_FOUND, SdlcError
 from sdlclib.pulls import Line
+from sdlclib.review_post import Comment, Finding, Outgoing, Target, Write
 
 AZ_HINT = "Install the Azure CLI and run `az login`, then try again."
 # What `az` prints when the sign-in, not the request, is what failed.
@@ -41,7 +41,7 @@ def az_rest(
     method: str = "get",
     body: Path | None = None,
 ) -> None:
-    executable = shutil.which("az")
+    executable = process.find("az")
     if not executable:
         raise SdlcError("the Azure CLI ('az') was not found on PATH", hint=AZ_HINT)
     # Parameters travel as their own arguments: an `&` inside the URL would be
@@ -144,7 +144,7 @@ def upload(coordinates: dict, image: dict) -> str:
     `curl` sends the bytes, signed in with a token `az` issues. The token
     reaches `curl` on its standard input, never on a command line.
     """
-    curl = shutil.which("curl")
+    curl = process.find("curl")
     if not curl:
         raise SdlcError("curl was not found on PATH", hint="Install curl, then post the proof again.")
     token = az_token()
@@ -177,7 +177,7 @@ def upload(coordinates: dict, image: dict) -> str:
 
 
 def az_token() -> str:
-    executable = shutil.which("az")
+    executable = process.find("az")
     if not executable:
         raise SdlcError("the Azure CLI ('az') was not found on PATH", hint=AZ_HINT)
     result = process.run(
@@ -755,8 +755,8 @@ def pulls_headed_by(place: Place, branch: str) -> list[Line]:
     return [pull_line(place, pull) for pull in listed["value"]]
 
 
-def pull_at(url: str) -> Line | None:
-    """The record line of the pull request at `url`; None when it is not an Azure Repos pull request."""
+def pull_place(url: str) -> tuple[Place, str] | None:
+    """Where the pull request at `url` lives, and its number; None when it is not an Azure Repos pull request."""
     match = PULL_URL.fullmatch(url.strip())
     if not match:
         return None
@@ -765,7 +765,16 @@ def pull_at(url: str) -> Line | None:
         project=unquote(match["project"]),
         repository=unquote(match["repository"]),
     )
-    return pull_line(place, get_json(f"{pulls_url(place)}/{match['number']}"))
+    return place, match["number"]
+
+
+def pull_at(url: str) -> Line | None:
+    """The record line of the pull request at `url`; None when it is not an Azure Repos pull request."""
+    found = pull_place(url)
+    if not found:
+        return None
+    place, number = found
+    return pull_line(place, get_json(f"{pulls_url(place)}/{number}"))
 
 
 PULL_LINK = re.compile(
@@ -798,3 +807,157 @@ def pulls_linked(raw: dict, coordinates: dict) -> list[Line]:
         )
         lines.append(pull_line(place, pull))
     return lines
+
+
+# Reviews of a pull request, for `review post`.
+
+CHANGES_PAGE = 2000  # the most changes one request returns
+
+
+class ReviewPlace(TypedDict):
+    api: str
+    # The iteration whose source is the commit reviewed.
+    iteration: int
+    # The tracking id of each file that iteration changes and still has.
+    changes: dict[str, int]
+
+
+def changed_files(pull_api: str, iteration: int) -> dict[str, int]:
+    """Each file the iteration changes from the target branch, with its tracking id; deleted files are left out."""
+    changes: dict[str, int] = {}
+    skip = 0
+    while True:
+        page = get_json(
+            f"{pull_api}/iterations/{iteration}/changes",
+            [f"$skip={skip}", f"$top={CHANGES_PAGE}"],
+        )
+        changes |= {
+            entry["item"]["path"].lstrip("/"): entry["changeTrackingId"]
+            for entry in page["changeEntries"]
+            if "delete" not in entry["changeType"]
+        }
+        skip = page.get("nextSkip") or 0
+        if not skip:
+            return changes
+
+
+def thread_comments(thread: dict) -> list[Comment]:
+    """What people wrote in a thread; the messages Azure DevOps writes itself are left out."""
+    context = thread.get("threadContext") or {}
+    start = (context.get("rightFileStart") or {}).get("line")
+    end = (context.get("rightFileEnd") or {}).get("line")
+    path = context.get("filePath")
+    return [
+        Comment(
+            id=thread["id"],
+            url=None,
+            author=(comment.get("author") or {}).get("displayName"),
+            file=path.lstrip("/") if path else None,
+            start=start,
+            end=end,
+            text=comment.get("content") or "",
+            reply=position > 0,
+        )
+        for position, comment in enumerate(thread["comments"])
+        if not comment.get("isDeleted") and comment.get("commentType") != "system"
+    ]
+
+
+def review_target(url: str, commit: str) -> Target:
+    """The pull request at `url`, the threads already on it, and the iteration `commit` is the source of."""
+    found = pull_place(url)
+    if not found:
+        raise SdlcError(f"'{url}' is not the URL of a pull request on Azure Repos")
+    place, number = found
+    pull_api = f"{pulls_url(place)}/{number}"
+    pull = get_json(pull_api)
+    sources = {
+        iteration["id"]: iteration["sourceRefCommit"]["commitId"]
+        for iteration in get_json(f"{pull_api}/iterations")["value"]
+    }
+    iteration = max(
+        (each for each, source in sources.items() if source == commit), default=None
+    )
+    if iteration is None:
+        raise SdlcError(
+            f"{commit} was never the head of {url}",
+            hint="Azure DevOps places a comment on an iteration, one per push: "
+            "review the commit of one.",
+        )
+    # Asked for an iteration, Azure DevOps answers each thread on its lines there.
+    threads = get_json(f"{pull_api}/threads", [f"$iteration={iteration}"])["value"]
+    state = PULL_STATES.get(pull["status"], pull["status"])
+    return Target(
+        url=url.strip(),
+        title=pull["title"],
+        state="draft" if state == "open" and pull.get("isDraft") else state,
+        head=sources[max(sources)],
+        comments=[
+            comment
+            for thread in threads
+            if not thread.get("isDeleted")
+            for comment in thread_comments(thread)
+        ],
+        place=ReviewPlace(
+            api=pull_api,
+            iteration=iteration,
+            changes=changed_files(pull_api, iteration),
+        ),
+    )
+
+
+def lands_inline(target: Target, finding: Finding) -> bool:
+    """Whether a thread can sit on the finding's lines: any line of a file the pull request changes."""
+    return finding.file in target.place["changes"]
+
+
+def thread_body(text: str) -> dict:
+    # 1 is a text comment, and an active thread.
+    return {
+        "comments": [{"parentCommentId": 0, "content": text, "commentType": 1}],
+        "status": 1,
+    }
+
+
+def finding_thread(place: ReviewPlace, finding: Finding) -> dict:
+    iteration = place["iteration"]
+    return thread_body(finding.comment) | {
+        "threadContext": {
+            "filePath": f"/{finding.file}",
+            "rightFileStart": {"line": finding.start, "offset": 1},
+            "rightFileEnd": {"line": finding.end, "offset": 1},
+        },
+        "pullRequestThreadContext": {
+            "changeTrackingId": place["changes"][finding.file],
+            # The same iteration twice compares it with the target branch, the diff reviewed.
+            "iterationContext": {
+                "firstComparingIteration": iteration,
+                "secondComparingIteration": iteration,
+            },
+        },
+    }
+
+
+def review_writes(target: Target, out: Outgoing) -> list[Write]:
+    """One thread for the summary, then one per finding that sits on its lines; no vote is ever set."""
+    writes = [
+        Write(findings=[position], body=finding_thread(target.place, finding))
+        for position, finding in out.inline.items()
+    ]
+    parts = [*([] if out.summary_there else [out.summary]), *out.sections]
+    if parts:
+        summary = thread_body("\n\n".join(parts))
+        # First and required, so a rerun never finds the findings without their summary.
+        writes.insert(0, Write(findings=[*out.in_summary], body=summary, required=True))
+    return writes
+
+
+def send_review(target: Target, body: dict) -> dict:
+    sent = send(
+        f"{target.place['api']}/threads",
+        method="post",
+        params=[],
+        api_version=API_VERSION,
+        payload=body,
+    )
+    return {"id": sent["id"], "url": None}

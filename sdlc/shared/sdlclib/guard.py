@@ -12,7 +12,6 @@ A fast-forward is allowed here but not run here: the model runs
 """
 
 import fnmatch
-import shutil
 from pathlib import Path
 from typing import TypedDict
 
@@ -64,11 +63,15 @@ class ProtectedReport(TypedDict):
     protected: bool
 
 
-def git(repo: Path, *args: str) -> tuple[int, str]:
-    executable = shutil.which("git")
+def git_program() -> str:
+    executable = process.find("git")
     if not executable:
         raise SdlcError("git was not found on PATH")
-    result = process.run([executable, *args], cwd=repo, text=True)
+    return executable
+
+
+def git(repo: Path, *args: str) -> tuple[int, str]:
+    result = process.run([git_program(), *args], cwd=repo, text=True)
     return result.returncode, (result.stdout or result.stderr).strip()
 
 

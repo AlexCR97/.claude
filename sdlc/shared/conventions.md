@@ -28,7 +28,7 @@ The rules the terms in [`GLOSSARY.md`](../GLOSSARY.md) carry. The glossary says 
 
 ## Words that are not used
 
-The `_Avoid_` lines of the glossary list the words to avoid. A retired word keeps its ordinary meaning where it names something else: the `git checkout` command, a network service to connect to, a user role such as an integrating service, a frontend UI component, a Python module, a C# or XML namespace, a MIME type, a ticket's _Component_ field, a directory literally named `repos`, the context a session has loaded.
+The `_Avoid_` lines of the glossary list the words to avoid. A retired word keeps its ordinary meaning where it names something else: the `git checkout` command, a network service to connect to, a user role such as an integrating service, a frontend UI component, a Python module, a C# or XML namespace, a MIME type, a ticket's _Component_ field, a directory literally named `repos`, the context a session has loaded. _Module_ is avoided only for a project: it is the term for a subdirectory with [review rules](review-rules.md) of its own.
 
 A source's own vocabulary, such as the repository a GitHub source reads issues from and its `--repo` flag, or an Azure DevOps organization or project, belongs to that source's provider and never means a glossary term. In a binding it is a coordinate: never a namespace, a product or a project.
 

@@ -38,6 +38,8 @@ Invoke each sdlc skill with the Skill tool (`sdlc:intake`, `sdlc:plan` and so on
    3. `/sdlc:checkpoint <ref> ship`.
    4. After the first phase that committed anything: `/sdlc:pr <ref> ship`, which opens the pull request as a draft.
 
+   A `Code Review` phase looks for broken review rules and bugs only: nothing in the run checks the diff against its ticket for missing or extra work, an accepted cost ([ADR 0027](../../docs/adr/0027-code-review-applies-layered-rules.md)).
+
    A `Human Review` phase is the developer's: the run ends before it as Failure says, with the review it waits for as the failure, and the step left as it is.
 7. **Mark it ready.** `/sdlc:pr <ref> ready ship`: the body rewritten from the net change, with the run's decisions a reviewer must weigh under Pre-merge, and the pull request marked ready. A run that committed nothing (a spike writes only under `artifacts/`) has no pull request: say where its finding is.
 8. **Deploy**, when the end point is an environment: `/sdlc:deploy <environment> <ref> ship`. A production environment, or a merge into a protected branch that the deployment needs, is a hard stop, and a manual step or a user-only delegate is a wait: each waits as Waiting says.

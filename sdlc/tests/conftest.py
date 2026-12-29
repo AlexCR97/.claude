@@ -514,7 +514,32 @@ AZ_STUB = textwrap.dedent(
     url = values("--url")[0]
     params = sorted(p for p in values("--url-parameters") if not p.startswith("api-version="))
     key = url + ("?" + "&".join(params) if params else "")
+    method = values("--method")[0].upper()
+    if method + " " + key in routes:
+        key = method + " " + key
     route = routes.get(key, {"stderr": "stub has no route for " + key, "code": 1})
+
+    if isinstance(route, list):
+        turn = route.pop(0) if len(route) > 1 else route[0]
+        (here / "routes.json").write_text(json.dumps(routes), encoding="utf-8")
+        route = turn
+
+    if "thread_into" in route:
+        threads = routes[route["thread_into"]]["json"]["value"]
+        written = {
+            "status": "active",
+            "threadContext": None,
+            **sent,
+            "id": 500 + len(threads),
+            "isDeleted": False,
+            "comments": [
+                {"id": 1, "content": c["content"], "commentType": "text", "author": {"displayName": "Robin"}}
+                for c in sent["comments"]
+            ],
+        }
+        threads.append(written)
+        route["json"] = written
+        (here / "routes.json").write_text(json.dumps(routes), encoding="utf-8")
 
     time.sleep(route.get("sleep", 0))
     if "stderr" in route:
@@ -595,6 +620,7 @@ class AzStub:
 
     A route is the URL plus its sorted `--url-parameters` (without `api-version`),
     written `url?a=1&b=2`; the answer is written to `--output-file`, as `az` does.
+    A call takes the route `{METHOD} {url}` when one is registered.
     The JSON a call sends with `--body @file` is logged for `inputs`. A fake
     `curl` beside it answers uploads from the same routes and logs them for `uploads`.
     """
@@ -627,6 +653,20 @@ class AzStub:
     def respond_commenting(self, route: str, listing: str, payload: dict) -> None:
         """Answer a post of a comment with `payload`, and from then on list the comment sent under `listing`."""
         self.routes[route] = {"json": payload, "into": listing}
+        self.save()
+
+    def respond_threading(self, route: str, listing: str, *failures: int) -> None:
+        """
+        Answer each post of a pull request thread with the thread it makes, listed from then on under `listing`.
+
+        The posts at the positions in `failures`, counted from 0, are refused instead.
+        """
+        lands = {"thread_into": listing}
+        refused = {"stderr": "Bad Request (TF400898)", "code": 1}
+        last = max(failures, default=-1)
+        self.routes[route] = [
+            refused if position in failures else lands for position in range(last + 1)
+        ] + [lands]
         self.save()
 
     def respond_bytes(self, route: str, content: bytes) -> None:

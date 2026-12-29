@@ -31,6 +31,15 @@ The revision guard and link type names are verified against Microsoft's document
 - **Edit.** One JSON Patch per change, every field in it, opening with `test /rev`; it lands whole or not at all. `State` is `System.State`, one the type allows (others are refused). Never use `az boards work-item update` for an edit: it has no revision guard.
 - **Rejection.** A failed `test /rev` rejects the whole patch: report it as given and stop; never retry with the revision changed. Its exact status code and wording were not verified against a live organization.
 
+## Reviews (for `review post`)
+
+`sdlc.py review post --pr <url> --body-file <path> [--dry-run]` posts the findings of a review on a pull request, never by a recipe a skill runs. From Microsoft's REST documentation (7.1, 2026-12, <https://learn.microsoft.com/en-us/rest/api/azure/devops/git/pull-request-threads/create?view=azure-devops-rest-7.1>), exercised against a stubbed `az` only:
+
+- **One thread each.** `POST .../pullrequests/{id}/threads`, first for the summary, then one per finding, each an active thread with one text comment. No vote is ever set. An active thread holds up completion where a branch policy requires comments to be resolved, the summary's included.
+- **Where a thread sits.** `threadContext` holds the file, with a leading `/`, and its lines on the right side; `pullRequestThreadContext` the file's `changeTrackingId` and the iteration whose `sourceRefCommit` is the commit reviewed, as both ends of the comparison, which is the diff from the target branch. A thread takes any line of a file the pull request changes; a finding in a file it does not change, or deletes, goes in the summary. A commit that was never the head of a push has no iteration, and is refused.
+- **What is already there.** Every thread but the deleted ones and those Azure DevOps writes itself, read with `$iteration`, so each stands on its lines in the commit reviewed.
+- **Failure.** Threads go up one by one, so some can land and others fail: the run goes on past a finding that fails, stops when the summary does, exits 1 and names both. A rerun posts the rest.
+
 ## Pull requests (for `pr`)
 
 For a repository whose remote is on Azure Repos, whatever the ticket's source. The organization, project and repository come from the remote: `https://dev.azure.com/{organization}/{project}/_git/{repository}` (also with `{organization}@` before the host), `https://{organization}.visualstudio.com/{project}/_git/{repository}`, or `git@ssh.dev.azure.com:v3/{organization}/{project}/{repository}`. Percent-decode them from the URL, percent-encode them in a request. From Microsoft's REST and `az repos` documentation; not exercised against a live organization.

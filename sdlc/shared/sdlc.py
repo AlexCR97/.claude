@@ -36,6 +36,8 @@ Usage:
     python sdlc.py environment check
     python sdlc.py surface list
     python sdlc.py surface check
+    python sdlc.py review rules [--at <commit>] <path>...
+    python sdlc.py review post --pr <url> --body-file <path> [--dry-run]
 
 Exit codes:
     0  ok
@@ -71,6 +73,8 @@ from sdlclib import (
     importing,
     publish,
     resolve,
+    review_post,
+    review_rules,
     surfaces,
     sync,
 )
@@ -251,6 +255,17 @@ def verb_surface(args: argparse.Namespace) -> int:
         emit(report)
         return EXIT_OK if report["ok"] else EXIT_ERROR
     emit(surfaces.list_surfaces())
+    return EXIT_OK
+
+
+def verb_review(args: argparse.Namespace) -> int:
+    if args.action == "post":
+        report = review_post.post(args.pr, args.body_file, dry_run=args.dry_run)
+        emit(report)
+        if "refused" in report and not args.dry_run:
+            return EXIT_REFUSED
+        return EXIT_ERROR if report.get("not_posted") else EXIT_OK
+    emit(review_rules.rules(args.paths, Path.cwd(), revision=args.at))
     return EXIT_OK
 
 
@@ -612,6 +627,50 @@ def build_parser() -> argparse.ArgumentParser:
         "check", help="validate every surface and warn about one no connection names"
     )
     surfacing.set_defaults(handler=verb_surface)
+
+    reviewing = verbs.add_parser(
+        "review",
+        help="report which review rules apply to files, or post findings on a pull request",
+    )
+    review_actions = reviewing.add_subparsers(dest="action", required=True)
+    ruling = review_actions.add_parser(
+        "rules", help="list the rules that apply to each file, and why"
+    )
+    ruling.add_argument(
+        "paths",
+        nargs="+",
+        metavar="path",
+        help="a reviewed file, or a folder standing for the files in it",
+    )
+    ruling.add_argument(
+        "--at",
+        metavar="COMMIT",
+        help="read the directory's and modules' rules from this commit, "
+        "and list the rule files that differ from it; a path only it has is accepted",
+    )
+    posting = review_actions.add_parser(
+        "post", help="post the chosen findings of a review on a pull request"
+    )
+    posting.add_argument(
+        "--pr",
+        required=True,
+        metavar="URL",
+        help="a GitHub or Azure DevOps pull request",
+    )
+    posting.add_argument(
+        "--body-file",
+        required=True,
+        help="JSON: the full `commit` reviewed, a `summary` and the `findings`, each with "
+        "its `file`, `line`, `severity` and `text`, and optionally `end_line`, `code`, "
+        "`again`, which posts it although another's comment there already raises it, and "
+        "`skip`, which never posts it",
+    )
+    posting.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="send nothing: print what would be posted, and the comments already there",
+    )
+    reviewing.set_defaults(handler=verb_review)
     return parser
 
 
