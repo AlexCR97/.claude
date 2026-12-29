@@ -21,7 +21,7 @@ Instructions for a connection of kind `generic`, and the base for every other ki
 - **Read-only first.** Prefer the tool's read form: a `find`, a `SELECT`, `get`, `list`, `describe`, `--dry-run`. A command you cannot read as read-only is a write and asks first.
 - **Never print a variable.** No `echo "$TOKEN"`, no `env`, no `printenv`, no `set`, no debug or verbose flag that echoes a connection string or header; masking is a net, not a plan.
 - **Keep a secret out of the arguments.** Once a shell expands `$VAR`, the value is an argument of the tool, visible in this machine's process list while it runs, though never in your context. A script that reads the variable itself avoids this, and so does a tool that reads its credential from the environment (`PGPASSWORD`, or the variables it documents) or from stdin.
-- **Keep the secret out of files.** Do not write the command's output to a file unless the user asked for it, and never for a production connection.
+- **Keep the secret out of files.** Do not write the command's output to a file unless the user asked for it or a diagnosis rests on it ([the record](../diagnoses.md#the-record)), and never for a production connection.
 - **A tool that asks for a password** reads it from its own environment variable or a `--password-stdin`; never type one into a prompt or pass it as an argument you wrote.
 - **Bound the work.** Add a limit to a query (`--limit`, `LIMIT`, `head`) so a large collection does not flood the output; the envelope holds all of it.
 

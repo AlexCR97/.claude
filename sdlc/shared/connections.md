@@ -114,7 +114,7 @@ The connection carries full credentials, so the gate is the environment and whet
 
 ## Saving results
 
-Query results are printed. They are saved under a ticket's `artifacts/` only when the user asks, named and kept as [`artifacts.md`](artifacts.md) says (append-only, `{name}.output.{ext}`), and never for a production connection: `/sdlc:export` zips whole ticket directories, so a saved result would leave the machine with the export. Say so in one line when saving.
+Query results are printed. They are saved under a ticket's `artifacts/` only when the user asks, or as the captures `/sdlc:troubleshoot` keeps with a diagnosis ([the record](diagnoses.md#the-record)), named and kept as [`artifacts.md`](artifacts.md) says (append-only, `{name}.output.{ext}`), and never for a production connection: `/sdlc:export` zips whole ticket directories, so a saved result would leave the machine with the export. Say so in one line when saving.
 
 The one exception is what `/sdlc:troubleshoot` writes on a ticket, its diagnosis comment or the ticket it files, and the local mirror: they hold what it read from production as technical facts only, never a result itself ([`diagnoses.md`](diagnoses.md#production-evidence), [ADR 0025](../docs/adr/0025-troubleshooting-observes-before-it-reproduces.md)). `/sdlc:query` and `/sdlc:prove` keep none.
 

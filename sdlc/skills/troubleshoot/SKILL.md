@@ -20,7 +20,7 @@ Find what causes the issue `$ARGUMENTS` names, from what live systems show, and 
 
 ## Steps
 
-1. **Read the report.** Note the UTC time: it names this run. A ticket: `sync <reference>` (with `--context`), then its mirror under `raw/` or its `raw/ticket.md`, and the newest file in its `diagnoses/`, whose ruled-out hypotheses and missing checks are where this run starts. Then frame the issue in chat, in four lines: the **symptom** as someone observed it, the **expected** behaviour and what says so, **when** it happens and since when, and **who** is affected. Ask for whichever line neither the report nor live data can fill.
+1. **Read the report.** Note the UTC time: it names this run. A ticket: `sync <reference>` (with `--context`), then its mirror under `raw/` or its `raw/ticket.md`, and the newest file in its `diagnoses/`, whose ruled-out hypotheses and missing checks are where this run starts, and whose cause, a confirmed one too, is a hypothesis to test again. Then frame the issue in chat, in four lines: the **symptom** as someone observed it, the **expected** behaviour and what says so, **when** it happens and since when, and **who** is affected. Ask for whichever line neither the report nor live data can fill.
 2. **Choose the connections** as steps 1 and 2 of [`/sdlc:query`](../query/SKILL.md#steps) say: named ones as named, inferred ones confirmed in one question, production in a question of its own, and each one's instructions read in their three layers. Start from the members of the environment where the issue shows, and cover each system the symptom passes through. Every call in the steps below goes out as steps 3 and 4 there say, through `connection run`, under the gates of [What may run without asking](../../shared/connections.md#what-may-run-without-asking).
 
    A system the investigation needs that has no connection: name it, say that `/sdlc:connect` sets one up, and go on with the rest. What it would have shown is a missing check in the verdict. With no way to look at the symptom at all, skip step 3: the causes are ranked from the report and the code, and the verdict is at most probable.
@@ -54,7 +54,7 @@ Find what causes the issue `$ARGUMENTS` names, from what live systems show, and 
 
 ## Report
 
-The cause and the verdict first. Then the evidence for each check or what is missing, the impact, the next step, and the diagnosis comment's URL (or the file it was kept in, or the post's error). Then the ticket filed or found, any reproduction with its writes and cleanup, connections that were missing, and every decision made under `ship`. For a ticket whose cause is in code, name `/sdlc:plan` as what follows.
+The cause and the verdict first. Then the evidence for each check or what is missing, the impact, the next step, and the diagnosis comment's URL (or the file it was kept in, or the post's error). Then what the ticket states that the evidence contradicts, for the user to correct (`/sdlc:submit`, or the file of a local ticket), the ticket filed or found, any reproduction with its writes and cleanup, connections that were missing, and every decision made under `ship`. For a ticket whose cause is in code, name `/sdlc:plan` as what follows.
 
 ## Invariants
 
