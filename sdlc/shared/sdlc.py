@@ -36,6 +36,7 @@ Usage:
     python sdlc.py environment check
     python sdlc.py surface list
     python sdlc.py surface check
+    python sdlc.py review rules [--severity <lowest>] [--at <commit>] <path>...
 
 Exit codes:
     0  ok
@@ -71,6 +72,7 @@ from sdlclib import (
     importing,
     publish,
     resolve,
+    review_rules,
     surfaces,
     sync,
 )
@@ -251,6 +253,18 @@ def verb_surface(args: argparse.Namespace) -> int:
         emit(report)
         return EXIT_OK if report["ok"] else EXIT_ERROR
     emit(surfaces.list_surfaces())
+    return EXIT_OK
+
+
+def verb_review(args: argparse.Namespace) -> int:
+    emit(
+        review_rules.rules(
+            args.paths,
+            Path.cwd(),
+            lowest_severity=args.severity,
+            revision=args.at,
+        )
+    )
     return EXIT_OK
 
 
@@ -612,6 +626,33 @@ def build_parser() -> argparse.ArgumentParser:
         "check", help="validate every surface and warn about one no connection names"
     )
     surfacing.set_defaults(handler=verb_surface)
+
+    reviewing = verbs.add_parser(
+        "review", help="report which review rules apply to the files under review"
+    )
+    review_actions = reviewing.add_subparsers(dest="action", required=True)
+    ruling = review_actions.add_parser(
+        "rules", help="list the rules that apply to each file, and why"
+    )
+    ruling.add_argument(
+        "paths",
+        nargs="+",
+        metavar="path",
+        help="a reviewed file, or a folder standing for the files in it",
+    )
+    ruling.add_argument(
+        "--severity",
+        choices=review_rules.SEVERITIES,
+        default=review_rules.SEVERITIES[-1],
+        help="the lowest severity to list (default: %(default)s, every rule)",
+    )
+    ruling.add_argument(
+        "--at",
+        metavar="COMMIT",
+        help="read the directory's and modules' rules from this commit, "
+        "and list the rule files that differ from it",
+    )
+    reviewing.set_defaults(handler=verb_review)
     return parser
 
 
