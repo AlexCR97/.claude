@@ -369,6 +369,20 @@ _Avoid_: Test plan, script approval
 Work a system goes on doing after the call that starts it returns, such as a job, a workflow run, a sync or a build. A proof triggers it through its entry-point surface, waits for it in separate short calls, and reads its outcome on its consumer surface; a write that started one is read back, never made again, when its outcome is lost.
 _Avoid_: Job, background process (when they name this role)
 
+### Diagnosing an issue
+
+**Diagnosis**:
+What causes an issue, with a verdict on how sure that is and the live evidence it rests on. Its verdicts are its own: confirmed when all four checks hold (the mechanism seen in live data, two independent sources, a contrasting case, rivals ruled out), else probable or undetermined, never a proof's proved, disproved or inconclusive. Written by `/sdlc:troubleshoot`, which stops there and fixes nothing; its format is `shared/diagnoses.md`.
+_Avoid_: Root cause analysis, investigation (that names a bug plan's first phase), Proof (that settles a claim about a change)
+
+**Diagnosis comment**:
+One diagnosis posted on its ticket as one comment, never edited: the marker ``sdlc-diagnosis `{time}` `` on its first line, then the verdict and cause, the evidence, the impact, the next step and the commit and files that hold the cause, with the details last. Posted by `diagnosis post`; mirrored into the ticket's `diagnoses/`, and kept there as a file on a local ticket. The newest one counts.
+_Avoid_: Findings comment, triage note
+
+**Reproduction plan**:
+The writes a reproduction needs, shown before it runs in a non-production environment: the causes it separates and the result that would rule each out, with what a Proof plan holds for the writes. One yes covers exactly that plan.
+_Avoid_: Repro steps (that names a ticket's own field), Proof plan (that proves a claim)
+
 ### Reaching external systems
 
 **Surface**:
