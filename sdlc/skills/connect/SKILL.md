@@ -36,7 +36,7 @@ The caller passes `new <name>` and leaves the answers it settled in the conversa
 - **Handed answers count as what the request gave**, so the interview asks only what is still open.
 - **A hand-off never settles two things**: the yes to the full preview, and a new environment's production mark. A handed mark is a proposal: show it with its reason, for the developer to confirm or correct. A yes to the caller's own preview is not a yes to this one.
 - **Under `ship`, ask once.** Put a proposal for every open answer in the preview instead of asking one by one, and state the production mark plainly, so one yes confirms it all. A system no profile reaches is named in the report, not offered as a new connection.
-- **Finish by returning to the caller.** After verifying, report, and the caller carries on; it does not wait for the secrets to be filled in here. A no is reported to it as nothing written.
+- **Finish by returning to the caller.** After verifying, report, with the name the item was written under, which may differ from the one passed, and the caller carries on; it does not wait for the secrets to be filled in here. A no is reported to it as nothing written.
 
 ## Mode: new
 
@@ -98,7 +98,7 @@ The caller passes `new <name>` and leaves the answers it settled in the conversa
 ### New environment
 
 1. **Interview**, in chat, only what the request left out, and propose everything in one preview:
-   - **The name**: a lowercase slug in the profile-name rule (`billing-qa`), proposed from the request. It must not already exist: run `environment list`, and when it does, go on as [An existing environment](#an-existing-environment) says: only its name is added to the products that lack it. `local` is reserved and always listed: a request for this machine joins it, as step 3 of [New connection](#new-connection) says.
+   - **The name**: a lowercase slug in the profile-name rule (`billing-qa`), proposed from the request. It must not already exist: run `environment list`, and when it does, go on as [An existing environment](#an-existing-environment) says: only its name is added to the products that lack it. `local` is the exception, reserved and always listed: its name is never added to a product, and a request for this machine joins a connection to it, as step 3 of [New connection](#new-connection) says.
    - **Whether it is production**: required and stated, never left to the name. Apply the name rule of `connections.md` to propose it, and ask to confirm or correct it. It gates deploys, proofs and every member connection.
    - **Keywords, optional**: the words the developer uses for it in conversation (`staging`, `billing qa`).
    - **Its members**: run `connection list` and propose every profile whose name or keywords match the environment's.
@@ -115,16 +115,17 @@ The caller passes `new <name>` and leaves the answers it settled in the conversa
 
 An environment that exists is never overwritten: its own files stay as they are, and a change to them is made by hand. A product that deploys there and does not name it yet only needs the name.
 
-1. Settle the products, as [New environment](#new-environment) says. When each one names it already, say so and write nothing.
-2. Preview each product's `environments` with the name in its place in promotion order, beside the environment's production mark and members as `environment list` reports them. The mark stands, whatever a calling skill proposed.
-3. After the yes, write each product as step 2 of [New environment](#new-environment) says, and nothing else of the environment.
+1. Run `environment check`. When it reports a problem with this environment's `environment.json`, such as a missing or invalid file or no `production` mark, name the file for the developer to fix by hand and write nothing: a deployment there could reach production unasked. A problem with a member alone, such as one with no connection directory on this machine, leaves the mark known: show it in the preview and go on.
+2. Settle the products, as [New environment](#new-environment) says. When each one names it already, say so and write nothing.
+3. Preview each product's `environments` with the name in its place in promotion order, beside the environment's production mark and members as `environment list` reports them. The mark stands, whatever a calling skill proposed.
+4. After the yes, write each product as step 2 of [New environment](#new-environment) says, and nothing else of the environment.
 
 ## Mode: check
 
 1. Run `connection list` (with `--context` when the session has one) and `connection check`. Report one line per connection: name, surface and kind, production mark and its source, its environment or registered or neither, instructions or not, each problem and warning. A registered profile with no directory on this machine is a gap to name.
 2. A problem that names a directory with no `connection.json` is a connection that is not defined yet. Offer to write its descriptor (ask for its surface, creating it as [New surface](#new-surface) says when it is new, and for the production mark, keywords and public values the developer wants in it), show the text, and write it on one yes. A connection that names no surface, or one that does not exist, is reported with the fix: name its surface in its `connection.json` by hand, after creating a missing one with `new`.
 3. Run `surface list` and `surface check`. Report one line per surface: name, kind, the connections naming it, instructions or not, each problem and warning.
-4. Run `environment list` and `environment check`. Report one line per environment: name, production mark, members, the products that name it, instructions or not, and each problem. Report each product that names an environment that does not exist, and offer to set it up as [New environment](#new-environment) says. For an environment no product names, say that `new <environment>` adds its name to one.
+4. Run `environment list` and `environment check`. Report one line per environment: name, production mark, members, the products that name it, instructions or not, and each problem. Report each product that names an environment that does not exist, and offer to set it up as [New environment](#new-environment) says. For an environment no product names, `local` aside, say that `new <environment>` adds its name to one.
 5. Check the rule: `~/.claude/rules/connections.md` exists, holds the markers, equals the marked block of `connections.md` verbatim, and the `sdlc.py` that block names exists (`$HOME/.claude/plugins/marketplaces/alexcr97/sdlc/shared/sdlc.py`). Report each of these that fails. A stale rule is rewritten after one yes, as in step 5 of Mode: new.
 6. Report names and public values only. Never open a `.env`, never print a secret, and never run a command through a connection: that is `/sdlc:query`.
 
