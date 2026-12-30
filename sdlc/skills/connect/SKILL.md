@@ -98,7 +98,7 @@ The caller passes `new <name>` and leaves the answers it settled in the conversa
 ### New environment
 
 1. **Interview**, in chat, only what the request left out, and propose everything in one preview:
-   - **The name**: a lowercase slug in the profile-name rule (`billing-qa`), proposed from the request. It must not already exist: run `environment list`, and when it does, stop and say an environment is edited by hand, never overwritten. `local` is reserved and always listed: a request for this machine joins it, as step 3 of [New connection](#new-connection) says.
+   - **The name**: a lowercase slug in the profile-name rule (`billing-qa`), proposed from the request. It must not already exist: run `environment list`, and when it does, go on as [An existing environment](#an-existing-environment) says: only its name is added to the products that lack it. `local` is reserved and always listed: a request for this machine joins it, as step 3 of [New connection](#new-connection) says.
    - **Whether it is production**: required and stated, never left to the name. Apply the name rule of `connections.md` to propose it, and ask to confirm or correct it. It gates deploys, proofs and every member connection.
    - **Keywords, optional**: the words the developer uses for it in conversation (`staging`, `billing qa`).
    - **Its members**: run `connection list` and propose every profile whose name or keywords match the environment's.
@@ -109,14 +109,22 @@ The caller passes `new <name>` and leaves the answers it settled in the conversa
 2. **Write the environment**, after the yes:
    - Create `{environments home}/{name}/` and write `environment.json` in it: a JSON object of `production`, then `connections` and `keywords` when given, indented two spaces. The home is `~/.sdlc/.environments` (`environment list` reports it as `home`); create it if it is missing.
    - Write no `instructions.md` and no `proofs/`: `/sdlc:prove-setup` writes the instructions, and a proof makes its own directory.
-   - For each product, read its `product.json`, keep every other key, and add the name to `environments`. Then run `resolve --new --title check --context {namespace}/{product}`: a non-zero exit names the file at fault; fix it and run it again.
+   - For each product, read its `product.json`, keep every other key, and add the name to `environments` unless it is there already. Then run `resolve --new --title check --context {namespace}/{product}`: a non-zero exit names the file at fault; fix it and run it again.
+
+#### An existing environment
+
+An environment that exists is never overwritten: its own files stay as they are, and a change to them is made by hand. A product that deploys there and does not name it yet only needs the name.
+
+1. Settle the products, as [New environment](#new-environment) says. When each one names it already, say so and write nothing.
+2. Preview each product's `environments` with the name in its place in promotion order, beside the environment's production mark and members as `environment list` reports them. The mark stands, whatever a calling skill proposed.
+3. After the yes, write each product as step 2 of [New environment](#new-environment) says, and nothing else of the environment.
 
 ## Mode: check
 
 1. Run `connection list` (with `--context` when the session has one) and `connection check`. Report one line per connection: name, surface and kind, production mark and its source, its environment or registered or neither, instructions or not, each problem and warning. A registered profile with no directory on this machine is a gap to name.
 2. A problem that names a directory with no `connection.json` is a connection that is not defined yet. Offer to write its descriptor (ask for its surface, creating it as [New surface](#new-surface) says when it is new, and for the production mark, keywords and public values the developer wants in it), show the text, and write it on one yes. A connection that names no surface, or one that does not exist, is reported with the fix: name its surface in its `connection.json` by hand, after creating a missing one with `new`.
 3. Run `surface list` and `surface check`. Report one line per surface: name, kind, the connections naming it, instructions or not, each problem and warning.
-4. Run `environment list` and `environment check`. Report one line per environment: name, production mark, members, the products that name it, instructions or not, and each problem. Report each product that names an environment that does not exist, and offer to set it up as [New environment](#new-environment) says.
+4. Run `environment list` and `environment check`. Report one line per environment: name, production mark, members, the products that name it, instructions or not, and each problem. Report each product that names an environment that does not exist, and offer to set it up as [New environment](#new-environment) says. For an environment no product names, say that `new <environment>` adds its name to one.
 5. Check the rule: `~/.claude/rules/connections.md` exists, holds the markers, equals the marked block of `connections.md` verbatim, and the `sdlc.py` that block names exists (`$HOME/.claude/plugins/marketplaces/alexcr97/sdlc/shared/sdlc.py`). Report each of these that fails. A stale rule is rewritten after one yes, as in step 5 of Mode: new.
 6. Report names and public values only. Never open a `.env`, never print a secret, and never run a command through a connection: that is `/sdlc:query`.
 
@@ -134,7 +142,7 @@ What was written (each path), what the developer must do themselves (fill in the
   - a new surface directory with its descriptor;
   - a new environment directory with its descriptor, `local`'s holding only its members;
   - a new member appended to an environment's `connections`;
-  - a `connections` entry in a namespace or product config file, or a name in a product's `environments`;
+  - a `connections` entry in a namespace or product config file, or the name of a new or an existing environment in a product's `environments`;
   - the rule file.
 - Never writes any `instructions.md`: a surface's and a connection's are `/sdlc:query`'s and `/sdlc:prove-setup`'s, an environment's is `/sdlc:prove-setup`'s.
 - Never run a command through a connection, and never reach an external system.
