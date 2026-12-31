@@ -104,7 +104,8 @@ def replied_to(items: list[Item]) -> set[str]:
 
 def is_answered(item: Item, replied: set[str]) -> bool:
     """
-    Whether the item needs no further reply, as a reply itself needs none.
+    Whether the item needs no further reply, as a reply itself needs none,
+    whichever account wrote it.
 
     A thread waits again once someone writes after the reply. A review body or a
     conversation comment has no thread, so its reply is a comment that names it.
@@ -114,14 +115,21 @@ def is_answered(item: Item, replied: set[str]) -> bool:
     if item.id.startswith("thread:"):
         # A thread the user opened is not a reply to itself.
         return marked or (len(item.notes) > 1 and last.mine)
-    return item.id in replied or (last.mine and marked)
+    return item.id in replied or marked
 
 
-REPLY_KEYS = {"item", "text"}
+REPLY_KEYS = {"item", "text", "comments"}
 
 
-def read_replies(path: str) -> dict[str, str]:
-    """The text to answer each item with, by the item's id."""
+@dataclass(frozen=True)
+class Reply:
+    text: str
+    # How many comments the item had when the reply was written.
+    comments: int
+
+
+def read_replies(path: str) -> dict[str, Reply]:
+    """The reply to each item, by the item's id."""
     try:
         raw = json.loads(publish.read_body(path))
     except json.JSONDecodeError as error:
@@ -130,17 +138,23 @@ def read_replies(path: str) -> dict[str, str]:
         raise SdlcError(f"{path}: takes exactly `replies`")
     if not isinstance(raw["replies"], list) or not raw["replies"]:
         raise SdlcError(f"{path}: `replies` lists no reply")
-    replies: dict[str, str] = {}
+    replies: dict[str, Reply] = {}
     for position, reply in enumerate(raw["replies"]):
         where = f"{path}: reply {position}"
         if not isinstance(reply, dict) or reply.keys() != REPLY_KEYS:
             keys = ", ".join(sorted(reply)) if isinstance(reply, dict) else "none"
-            raise SdlcError(f"{where} takes exactly `item` and `text`, not {keys}")
+            raise SdlcError(
+                f"{where} takes exactly `item`, `text` and `comments`, not {keys}"
+            )
         if not is_text(reply["item"]) or not is_text(reply["text"]):
             raise SdlcError(f"{where}: `item` or `text` is empty")
+        # bool is an int, and True would pass for one comment.
+        if type(reply["comments"]) is not int or reply["comments"] < 1:
+            raise SdlcError(f"{where}: `comments` is not a count of one or more")
         if reply["item"] in replies:
             raise SdlcError(f"{where} answers {reply['item']} twice")
-        replies[reply["item"]] = reply["text"].replace("\r\n", "\n").strip()
+        text = reply["text"].replace("\r\n", "\n").strip()
+        replies[reply["item"]] = Reply(text, reply["comments"])
     return replies
 
 
@@ -183,10 +197,19 @@ def reply(pull_url: str, body_path: str) -> dict:
         raise SdlcError(f"the pull request has no item {', '.join(unknown)}")
     replied = replied_to(found.items)
     done = [name for name in replies if is_answered(items[name], replied)]
-    pending = [
-        (items[name], text) for name, text in replies.items() if name not in done
+    # The marker would hide what was written after the reply was drafted.
+    changed = [
+        name
+        for name, each in replies.items()
+        if name not in done and len(items[name].notes) > each.comments
     ]
-    return report | {"answered": done} | send_all(host, found, pending)
+    pending = [
+        (items[name], each.text)
+        for name, each in replies.items()
+        if name not in done and name not in changed
+    ]
+    report |= {"answered": done, "changed": changed}
+    return report | send_all(host, found, pending)
 
 
 def send_all(

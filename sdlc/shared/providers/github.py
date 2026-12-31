@@ -850,7 +850,7 @@ def review_threads(match: re.Match[str]) -> list[dict]:
 
 def thread_item(thread: dict, me: str) -> Item | None:
     """The thread as an item; None when all it holds is a review nobody else sees yet."""
-    if thread["comments"]["pageInfo"]["hasNextPage"]:
+    if thread["comments"]["pageInfo"]["hasNextPage"] and not thread["isResolved"]:
         url = thread["comments"]["nodes"][0]["url"]
         raise SdlcError(f"the thread at {url} has more than 100 comments")
     comments = [

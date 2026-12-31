@@ -971,8 +971,8 @@ def send_review(target: Target, body: dict) -> dict:
 
 # Feedback on a pull request, for `review feedback`.
 
-# Every other status closes the thread.
-OPEN_THREADS = ("active", "pending")
+# A thread with no status, as a bot may post one through REST, is not one of these.
+CLOSED_THREADS = ("fixed", "wontFix", "closed", "byDesign")
 
 
 def signed_in_user(organization: str) -> str:
@@ -996,7 +996,7 @@ def thread_item(thread: dict, pull_url: str, me: str) -> Item | None:
         file=path.lstrip("/") if path else None,
         start=(context.get("rightFileStart") or {}).get("line"),
         end=(context.get("rightFileEnd") or {}).get("line"),
-        resolved=thread.get("status") not in OPEN_THREADS,
+        resolved=thread.get("status") in CLOSED_THREADS,
         notes=[
             Note(
                 author=(comment.get("author") or {}).get("displayName"),

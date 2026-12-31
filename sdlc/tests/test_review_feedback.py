@@ -160,6 +160,17 @@ def test_a_thread_too_long_to_read_whole_fails(github_pull, feedback):
     assert result.out == ""
 
 
+def test_a_resolved_thread_too_long_to_read_whole_is_left_out(github_pull, feedback):
+    github_pull(
+        threads=[
+            thread(comment(31), more=True, isResolved=True),
+            thread(comment(40)),
+        ]
+    )
+
+    assert listed(feedback().json) == ["thread:40"]
+
+
 def review(number, text, state="COMMENTED", author="robin"):
     return {
         "id": number,
@@ -246,7 +257,8 @@ def test_an_answered_item_is_skipped_and_a_thread_written_in_again_is_not(
             said(71, "And a changelog?"),
             said(72, marked("review:900"), author=ME),
             said(73, marked("comment:70", "No flag needed."), author=ME),
-            # Another account's marker answers no review body or comment.
+            # Another account's marker answers no review body or comment,
+            # though the comment carrying it is a reply and not feedback.
             said(74, marked("comment:71", "Me too."), author="robin"),
             said(75, "I will look tomorrow.", author=ME),
         ],
@@ -260,7 +272,6 @@ def test_an_answered_item_is_skipped_and_a_thread_written_in_again_is_not(
         "thread:9",
         "review:901",
         "comment:71",
-        "comment:74",
         "comment:75",
     ]
 
@@ -406,6 +417,7 @@ def test_azure_devops_lists_its_open_threads(azure_pull, feedback):
                 wrote("Still broken.", number=3),
                 wrote("Oops.", number=4, isDeleted=True),
             ),
+            azure_thread(83, wrote("Posted by a bot."), status=None),
         ]
     )
 
@@ -422,7 +434,13 @@ def test_azure_devops_lists_its_open_threads(azure_pull, feedback):
         "head_repository": "https://dev.azure.com/acme/Billing%20App/_git/ledger",
         "base_branch": "main",
     }
-    assert listed(report) == ["thread:70", "thread:72", "thread:80", "thread:82"]
+    assert listed(report) == [
+        "thread:70",
+        "thread:72",
+        "thread:80",
+        "thread:82",
+        "thread:83",
+    ]
     assert report["items"][0] == {
         "id": "thread:70",
         "url": f"{AZURE_URL}?discussionId=70",
@@ -457,7 +475,9 @@ def test_an_azure_devops_pull_request_that_is_over_is_refused(azure_pull, feedba
 def reply(run_cli, tmp_path):
     def run(*replies, url=PULL_URL, code=0, body=None):
         path = tmp_path / "replies.json"
-        content = {"replies": [{"item": i, "text": t} for i, t in replies]}
+        content = {
+            "replies": [{"item": i, "text": t, "comments": c} for i, t, c in replies]
+        }
         path.write_text(json.dumps(body or content), encoding="utf-8")
         result = run_cli("review", "reply", "--pr", url, "--body-file", str(path))
         assert result.code == code, result.err
@@ -484,9 +504,9 @@ def test_each_reply_goes_where_its_item_is_and_nothing_is_resolved(
     )
 
     report = reply(
-        ("thread:31", "Guarded in abc123.\r\n"),
-        ("review:900", "Added in abc123."),
-        ("comment:70", "No, it is always on: naïve callers included."),
+        ("thread:31", "Guarded in abc123.\r\n", 2),
+        ("review:900", "Added in abc123.", 1),
+        ("comment:70", "No, it is always on: naïve callers included.", 1),
     ).json
 
     assert [(sent["args"][1], sent["input"]) for sent in gh_stub.inputs] == [
@@ -522,17 +542,21 @@ def test_each_reply_goes_where_its_item_is_and_nothing_is_resolved(
     assert not gh_stub.asked_for("resolveReviewThread")
 
 
-GOOD = {"item": "thread:31", "text": "Guarded."}
+GOOD = {"item": "thread:31", "text": "Guarded.", "comments": 2}
 
 
 @pytest.mark.parametrize(
     ("body", "complaint"),
     [
-        ({"replies": [GOOD, {"item": "thread:32", "text": "A."}]}, "thread:32"),
+        ({"replies": [GOOD, {**GOOD, "item": "thread:32"}]}, "thread:32"),
         ({"replies": [GOOD, {**GOOD, "resolve": True}]}, "resolve"),
         ({"replies": [GOOD, GOOD]}, "twice"),
-        ({"replies": [GOOD, {"item": "review:900", "text": " "}]}, "text"),
-        ({"replies": [GOOD, {"text": "A."}]}, "item"),
+        ({"replies": [GOOD, {**GOOD, "item": "review:900", "text": " "}]}, "text"),
+        ({"replies": [GOOD, {"text": "A.", "comments": 1}]}, "item"),
+        ({"replies": [{"item": "thread:31", "text": "A."}]}, "comments"),
+        ({"replies": [{**GOOD, "comments": 0}]}, "comments"),
+        ({"replies": [{**GOOD, "comments": "2"}]}, "comments"),
+        ({"replies": [{**GOOD, "comments": True}]}, "comments"),
         ({"replies": [GOOD], "resolve": True}, "replies"),
         ({"replies": []}, "replies"),
     ],
@@ -549,10 +573,26 @@ def test_a_wrong_reply_file_sends_nothing(github_pull, gh_stub, reply, body, com
 def test_no_reply_goes_on_a_pull_request_that_is_over(github_pull, gh_stub, reply):
     github_pull(state="closed", merged=True, **ANSWERABLE)
 
-    report = reply(("thread:31", "Guarded."), code=4).json
+    report = reply(("thread:31", "Guarded.", 2), code=4).json
 
     assert "merged" in report["refused"]
     assert gh_stub.inputs == []
+
+
+def test_a_thread_written_in_since_it_was_listed_gets_no_reply(
+    github_pull, gh_stub, reply
+):
+    github_pull(**ANSWERABLE)
+    gh_stub.respond(
+        f"POST {ISSUE_COMMENTS}", {"html_url": f"{PULL_URL}#issuecomment-99"}
+    )
+
+    report = reply(("thread:31", "Guarded.", 1), ("review:900", "Added.", 1)).json
+
+    assert report["changed"] == ["thread:31"]
+    assert [item["item"] for item in report["posted"]] == ["review:900"]
+    assert report["not_posted"] == []
+    assert len(gh_stub.inputs) == 1
 
 
 def test_one_failed_reply_stops_no_other_and_a_rerun_posts_only_it(
@@ -564,9 +604,9 @@ def test_one_failed_reply_stops_no_other_and_a_rerun_posts_only_it(
         f"POST {ISSUE_COMMENTS}", {"html_url": f"{PULL_URL}#issuecomment-99"}
     )
     replies = [
-        ("thread:31", "Guarded."),
-        ("review:900", "Added."),
-        ("comment:70", "No."),
+        ("thread:31", "Guarded.", 2),
+        ("review:900", "Added.", 1),
+        ("comment:70", "No.", 1),
     ]
 
     failed = reply(*replies, code=1).json
@@ -610,9 +650,9 @@ def test_azure_devops_replies_in_the_thread_and_leaves_its_status(
     az_stub.respond(f"POST {AZURE}/threads/72/comments", {"id": 2})
 
     report = reply(
-        ("thread:70", "Guarded in abc123."),
-        ("thread:72", "On every write."),
-        ("thread:79", "Fixed."),
+        ("thread:70", "Guarded in abc123.", 1),
+        ("thread:72", "On every write.", 1),
+        ("thread:79", "Fixed.", 2),
         url=AZURE_URL,
     ).json
 

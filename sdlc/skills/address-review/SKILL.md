@@ -48,25 +48,27 @@ A URL, `owner/repo#n`, or a number in the current repository; absent, the open p
 
    Then ask for one approval of the edits, the commits, the push and the replies. The user may override any verdict, change any reply or drop a row, which then gets no change and no reply. Rows an override rewrites are shown again and need the yes. Until the yes, nothing is edited, pushed or replied.
 
-5. **Apply** the approved changes; with none, go to step 7. Work where the head branch can be written without touching uncommitted work (`git worktree list`, then `git status --porcelain` there):
+5. **Apply** the approved changes; with none, go to step 7. Work where the head branch can be written without touching uncommitted work (`git worktree list`, then `git status --porcelain` there). Take the first that holds:
 
+   - **A temporary clone**: a detached worktree at `head` in the scratch directory, whatever `worktree_root` says, so that it goes with the clone.
+   - **A local branch of that name that does not track the head branch** (a fork's `dev` beside the user's own): leave it, and work in a detached worktree at `head`, named `pr-{n}`, placed as below.
    - **Checked out in a clean worktree**: there.
    - **Checked out nowhere**: a worktree of the branch, placed and named as [Ticket branches and worktrees](../../shared/guard.md#ticket-branches-and-worktrees) says, creating the local branch at `head` with `--no-track` when there is none.
    - **Checked out in a dirty worktree**: git allows no second worktree on the branch, so a detached one at `head`, named `pr-{n}`, under the same parent.
 
-   A local branch behind `head` is fast-forwarded (`git merge --ff-only <head>`); one ahead of it or diverged stops the run.
+   A local branch tracks the head branch when `git config --get 'branch.<head_branch>.remote'` names the head remote and `git config --get 'branch.<head_branch>.merge'` is `refs/heads/<head_branch>`; give one created here both with `git config`. A tracking branch behind `head` is fast-forwarded (`git merge --ff-only <head>`); one ahead of it or diverged stops the run.
 
    Then one commit per row, in the table's order, rows asking the same change sharing one: make the edits, `git add --all` (the worktree started clean, so this is exactly that change), and `git commit -F <message file>`, the message written in the repository's own convention and saved in the scratch directory. The approval covers these commits. A change that turns out to need more than its row says goes back to the user first. A hook that fails stops the run: report it.
 
    Nothing is built, installed or tested: the pull request's checks do that.
 
-6. **Push** once: `git push <head remote> HEAD:refs/heads/<head_branch>`, never forced. Rejected: report it, say where the commits are, and stop with nothing replied. Pushed from a detached worktree: remove it, and say the local branch is now behind.
+6. **Push** once. First run `review feedback --pr <url>` and step 2's fetch again, since a push would put back commits dropped from a rewound branch, or recreate a deleted one: unless the pull request is still open, its `head` unchanged and `FETCH_HEAD` still that commit, say where the commits are and stop with nothing pushed or replied. Then `git push <head remote> HEAD:refs/heads/<head_branch>`, never forced. Rejected: report it, say where the commits are, and stop with nothing replied. Pushed from a detached worktree: remove it, and say when a local branch of the user's is now behind.
 
-7. **Reply.** Write the approved replies to a JSON file in the scratch directory with a JSON encoder, exactly `{"replies": [{"item": "<id>", "text": "..."}]}`, and run `review reply --pr <url> --body-file <file>`.
+7. **Reply.** Write the approved replies to a JSON file in the scratch directory with a JSON encoder, exactly `{"replies": [{"item": "<id>", "text": "...", "comments": <count>}]}`, `comments` being how many comments step 1 listed for that item, and run `review reply --pr <url> --body-file <file>`.
 
    - An `apply` reply links its commit: `head_repository`, without any `user@` or trailing `.git`, then `/commit/<full SHA>`.
    - A reply says what changed or what the code shows, and claims no build or test. It names no path of this machine and quotes no secret.
-   - The command reports `posted` (`item`, `url`), `not_posted` (`item`, `error`) and `answered` (ids that already had a reply, and got none). Exit 1: say what failed and why, and offer to run the same command again, which posts only the rest. Exit 4: the pull request closed meanwhile.
+   - The command reports `posted` (`item`, `url`), `not_posted` (`item`, `error`), `answered` (ids that already had a reply, and got none) and `changed` (ids written in since step 1, and got none). For a `changed` item, read it again with `review feedback`, judge what is new, and show its row again for a yes. Exit 1: say what failed and why, and offer to run the same command again, which posts only the rest. Exit 4: the pull request closed meanwhile.
 
    Threads stay unresolved: resolving one is the reviewer's call.
 

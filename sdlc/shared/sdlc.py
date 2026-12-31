@@ -705,8 +705,8 @@ def build_parser() -> argparse.ArgumentParser:
     replying.add_argument(
         "--body-file",
         required=True,
-        help="JSON: `replies`, each with the `item` id `review feedback` listed "
-        "and the `text` to answer it with",
+        help="JSON: `replies`, each with the `item` id `review feedback` listed, "
+        "the `text` to answer it with and the number of `comments` it listed",
     )
     reviewing.set_defaults(handler=verb_review)
     return parser
