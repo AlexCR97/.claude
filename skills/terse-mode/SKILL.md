@@ -10,7 +10,7 @@ A standing writing-style directive, not a one-off instruction. Once activated, a
 
 It changes *how* things are said, never *what* is true. Never cut a caveat, warning, or detail that changes correctness, safety, or the user's ability to act on the output.
 
-Session scope depends on the host retaining these instructions. Never change persistent settings.
+Session scope depends on the client retaining these instructions. Never change persistent settings.
 
 ## Activation
 

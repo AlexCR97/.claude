@@ -30,11 +30,15 @@ manual placement. Restart each client after installation.
 The installer copies files by default. With `--mode link`, unchanged source
 files use file symlinks. Generated instructions and translated skill headers
 are still written as files. Windows needs symlink permission for link mode.
-Rerun the installer after updates, including in link mode.
+Rerun the installer after updates, including in link mode. It backs up
+and removes obsolete managed files if unchanged. Rerunning also recovers
+interrupted updates and records matching connection policy refreshes.
+Verification and dry runs leave the ownership record untouched.
 
 Review conflicts before proceeding. An existing different file blocks that
-agent's installation. Back up and reconcile it manually. Identical existing
-files remain unmanaged. The installer skips Claude entirely when the source
+agent's installation. With `--all`, other agents still run and any failure
+returns a nonzero exit code. Back up conflicting files and reconcile them
+manually. Identical existing files remain unmanaged. The installer skips Claude entirely when the source
 is the live Claude home. It never copies user settings, hooks, credentials or
 SDLC tickets. State and previous managed versions live under
 `~/.local/state/alexcr97-agents/<agent>/`.
@@ -45,7 +49,7 @@ until reconciled. Other files and marketplace plugins remain in place.
 
 ## Install SDLC separately
 
-From the repository root, register one marketplace per host. Use the local
+From the repository root, register one marketplace per client. Use the local
 source below for a development checkout. For a published release substitute
 the GitHub owner and repository for the local directory.
 
@@ -60,7 +64,7 @@ codex plugin add sdlc@alexcr97
 Do not also copy SDLC skills into personal discovery directories.
 Check that each client lists 23 SDLC skills and that setup and import require
 explicit invocation. Plugin-only users should run the connect skill in check
-mode to verify the global connection policy in each host. Review its preview
+mode to verify the global connection policy in each client. Review its preview
 before approving a change. Restart the client after any policy update.
 
 Use the same SDLC home in both clients. Finish the first session's writes,

@@ -35,20 +35,27 @@
    directory now points to the replacement. Check every branch, HEAD and
    status against the inventory. Fast-forward main with `git merge --ff-only
    origin/main` only after confirming a clean tracked tree. Stop on divergence.
-4. Compare the old checkout's tracked-file inventory to the backup. Move
-   only verified, unchanged old source files that conflict with personal
-   installation into private backup storage. Keep user-created files,
-   settings, credentials, sessions and linked worktrees intact. Preserve the
-   old rule and skill files for rollback. Never move the entire Claude home.
+4. Compare the original tracked-file inventory against the backup. Before
+   installation, archive **every unchanged old tracked file at an installer
+   destination**, even when its contents match the new source. Include
+   `CLAUDE.md`, rules, skill examples, `skills/relay/copy-to-clipboard.ps1`
+   and `skills/open-with/apps/*.md`. A dry run omits identical files because
+   the installer leaves them unmanaged. Record the archived paths and exclude
+   them from later cleanup. Stop on modified files and reconcile them first.
+   Keep user-created files, settings, credentials, sessions and linked
+   worktrees intact. Never move the entire Claude home.
 5. From the replacement run `python scripts/install.py --all --dry-run`,
    resolve conflicts, install and verify as in the README. Re-register local
    marketplaces against the replacement path. Run the client checks.
 6. Once verified, retire the original main Git metadata into the private
-   backup and archive remaining unchanged tracked source files individually.
-   Verify all linked worktrees again. Keep the root CLAUDE.md in the new
-   source checkout repository-scoped by replacing its transitional personal
+   backup and archive remaining unchanged tracked source files individually,
+   excluding all installer destinations. Verify all linked worktrees again.
+   Keep the root CLAUDE.md in the new checkout repository-scoped by replacing its transitional personal
    imports with `@AGENTS.md` in the post-move follow-up. Remove the redundant
    nested import at that time. The installed global file stays independent.
+   Finish by running `python scripts/install.py --all` and then
+   `python scripts/verify.py` from the replacement. Confirm the relay script
+   and open-with app definitions are still present.
 
 ## Rollback
 

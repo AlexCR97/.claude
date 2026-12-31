@@ -4,7 +4,7 @@ The plugins whose skills sdlc runs at named points, and what it does without the
 
 ## mattpocock-skills
 
-The optional companion. Install once per host. For Claude Code use
+The optional companion. Install once per client. For Claude Code use
 
 ```bash
 claude plugin install mattpocock-skills@claude-plugins-official
@@ -35,6 +35,6 @@ The README's cycle names these as steps the developer takes; no sdlc skill runs 
 
 ## Using a companion skill
 
-- **Installed** means the skill is in the session's list of available skills. Match the plugin and skill in the table against host metadata. Use the advertised name through the runtime. For an ambiguous or inaccessible match follow the missing path.
+- **Installed** means the skill is in the session's list of available skills. Match the plugin and skill in the table against client metadata. Use the advertised name through the runtime. For an ambiguous or inaccessible match follow the missing path.
 - **sdlc keeps its state**: the plan's statuses, the journal and the plan's pull requests stay the sdlc skill's to write. The companion skill supplies the method, and its result is reported the way the sdlc skill reports its own work.
-- **Missing**: do what the table's last column says. The first time in a session an sdlc skill needs a companion skill that is not installed, its report says once which one is missing, what it would have done, and the installation instructions for this host. It never blocks and never asks.
+- **Missing**: do what the table's last column says. The first time in a session an sdlc skill needs a companion skill that is not installed, its report says once which one is missing, what it would have done, and the installation instructions for this client. It never blocks and never asks.

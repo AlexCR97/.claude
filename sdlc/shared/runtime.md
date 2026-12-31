@@ -10,10 +10,10 @@ If unavailable, stop before any effect that needs an unsupported capability.
   directory. Use python3 if needed. Never guess a cache version.
 - The invocation includes the user's arguments or the input handed off by
   the caller. Treat `/sdlc:name` and `sdlc:name` as workflow names. Use the
-  host's advertised skill or follow the installed sibling SKILL.md with
+  client's advertised skill or follow the installed sibling SKILL.md with
   the same inputs, gates and return values. Setup and import always require
   explicit user invocation. Never trigger either from another workflow.
-- Resolve companion names via [companions](companions.md). Respect host
+- Resolve companion names via [companions](companions.md). Respect client
   permissions even under ship. A missing confirmation interface means
   asking in chat and waiting. Never infer approval from silence.
 - Use native task tracking or a short checklist. Delegate only when

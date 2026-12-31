@@ -8,7 +8,7 @@ Re-checks what earlier work took as true, for a user who comes back to it after 
 
 End state: one report in the chat that gives a verdict and the evidence for every claim checked, and lists the conclusions that rest on a claim that no longer holds. Nothing is written, edited or changed.
 
-Use the host's available read-only sources. Mark inaccessible claims unverified and identify missing evidence.
+Use the client's available read-only sources. Mark inaccessible claims unverified and identify missing evidence.
 
 ## Parameters
 

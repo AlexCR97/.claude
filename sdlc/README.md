@@ -101,10 +101,10 @@ codex plugin add sdlc@alexcr97
 
 Slash commands below use Claude notation. In Codex select the corresponding
 `sdlc:name` skill from its catalog. Use the same SDLC home across sessions.
-For both hosts, check the [connection policy](shared/connections.md#the-always-loaded-rule)
+For both clients, check the [connection policy](shared/connections.md#the-always-loaded-rule)
 via the connect skill in check mode after installation or updates.
 
-The marketplace is `alexcr97` ([.claude-plugin/marketplace.json](../.claude-plugin/marketplace.json)) and the plugin is `sdlc`. See [companion installation](shared/companions.md) for the optional companion on either host. The scripts need Python 3.11 or newer, as `python` or `python3`, plus `git`, and `gh` or `az` for the sources you use; both CLIs hold the credentials.
+The marketplace is `alexcr97` ([.claude-plugin/marketplace.json](../.claude-plugin/marketplace.json)) and the plugin is `sdlc`. See [companion installation](shared/companions.md) for the optional companion on either client. The scripts need Python 3.11 or newer, as `python` or `python3`, plus `git`, and `gh` or `az` for the sources you use; both CLIs hold the credentials.
 
 ## Companion: mattpocock-skills
 

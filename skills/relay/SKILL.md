@@ -74,7 +74,7 @@ Mark status with this fixed set only, never as decoration:
 
 ### Step 4 — Write the summary
 
-Use the local clock for the footer. If PowerShell is unavailable, use the host clock or `date '+%b %d, %I:%M %p %Z'`. With PowerShell run
+Use the local clock for the footer. If PowerShell is unavailable, use the local clock or `date '+%b %d, %I:%M %p %Z'`. With PowerShell run
 
 ```powershell
 $tz = [TimeZoneInfo]::Local; $name = if ($tz.IsDaylightSavingTime((Get-Date))) { $tz.DaylightName } else { $tz.StandardName }; (Get-Date -Format 'MMM d, h:mm tt') + ' ' + -join ($name -split ' ' | Where-Object { $_ -match '^[A-Za-z]' } | ForEach-Object { $_[0] })

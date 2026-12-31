@@ -24,7 +24,7 @@ Workers serve three ends, in this order: keeping file dumps, diffs and build log
 - **Write outside the machine**: no commit, push, pull request, journal entry, upstream ticket edit or write through a connection.
 - **Decide a hard stop or a wait** ([Ship runs](conventions.md#ship-runs)). It returns what it reached; the dispatching skill decides.
 - **Write a `plan.md` status.** Statuses are the dispatching skill's, written from the report after its own checks.
-- **Dispatch a subagent**, or run a skill that does, such as `/sdlc:code-review`. The main session is the only dispatcher, even if the host allows nesting.
+- **Dispatch a subagent**, or run a skill that does, such as `/sdlc:code-review`. The main session is the only dispatcher, even if the client allows nesting.
 
 The guard, the ship flag's rules and every honesty rule of the skill it works for hold inside a worker unchanged: a guard refusal stops it, and it never calls its own work done without the evidence.
 

@@ -9,10 +9,10 @@ own the self-contained SDLC plugin. Never distribute a runtime home.
 
 Use [Matt Pocock's](https://github.com/mattpocock/skills) single installation
 route per component, [Superpowers'](https://github.com/obra/superpowers)
-shared skills and host references, and [pstack's](https://github.com/cursor/plugins/tree/main/pstack)
+shared skills and client references, and [pstack's](https://github.com/cursor/plugins/tree/main/pstack)
 explicit fallback guidance. Keep one workflow tree and resolve resources
 relative to the installed skill. Check derived policy text in CI.
 
 Keep ticket resolution and storage unchanged. A handoff closes one session
-before another updates the same ticket. A missing host capability can defer
+before another updates the same ticket. A missing client capability can defer
 optional work, but cannot weaken a required approval.
