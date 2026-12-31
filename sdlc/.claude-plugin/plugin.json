@@ -1,6 +1,5 @@
 {
   "name": "sdlc",
-  "version": "1.0.0",
   "description": "Agentic software development life cycle: intake, plan, implement and document, with credential-safe connections to external systems.",
   "author": {
     "name": "AlexCR97"

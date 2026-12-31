@@ -36,7 +36,16 @@ def test_claude_distribution():
 def test_policy_matches_authoritative_block():
     policy = read(SDLC / "shared/connections.md")
     rule = ROOT / "instructions/rules/connections.md"
-    assert read(rule).strip() in policy
+    block = policy[policy.index("<!-- connections-rule:start -->") :]
+    assert read(rule) == block
+    assert "claude plugin list --json" in block and "installPath" in block
+    assert "sdlc:query" in block and "client catalog" in block
+
+
+def test_live_checkout_import_is_a_supported_connection_destination():
+    directive = "@instructions/rules/connections.md"
+    assert directive in read(ROOT / "CLAUDE.md").splitlines()
+    assert directive in read(SDLC / "shared/adapters/claude-code.md")
 
 
 def test_runtime_and_native_catalog():
@@ -47,10 +56,9 @@ def test_runtime_and_native_catalog():
     manifest = json.loads(read(SDLC / "plugin.json"))
     assert manifest["name"] == plugin["name"] == "sdlc"
     assert manifest["$schema"].endswith("/1.0.0/plugin.schema.json")
-    assert (
-        manifest["version"]
-        == json.loads(read(SDLC / ".claude-plugin/plugin.json"))["version"]
-    )
+    assert manifest["version"]
+    # The Claude marketplace follows the Git revision on each update.
+    assert "version" not in json.loads(read(SDLC / ".claude-plugin/plugin.json"))
     for path in SDLC.glob("skills/*/SKILL.md"):
         body = read(path)
         assert "../../shared/runtime.md" in body

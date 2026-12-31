@@ -1,7 +1,11 @@
 <!-- connections-rule:start -->
 # Connections
 
-Resolve `{sdlc}` from the active SDLC plugin's installed `skills/query/SKILL.md` (two directories up). Use the host's skill listing to find it and substitute its absolute root before running commands. If the plugin or `shared/sdlc.py` cannot be verified, stop and report the missing dependency.
+Locate the active SDLC plugin before running commands. Skip this lookup when the current SDLC skill has already resolved its root.
+
+- **Claude Code** — load `sdlc:query` and use its skill base directory, `skills/query`. Go up two directories to the plugin root. If the directory is unavailable, use the enabled `sdlc@alexcr97` entry's `installPath` from `claude plugin list --json` in this project.
+- **Codex** — use the path of the active `sdlc:query` skill in the client catalog. From the directory containing `skills/query/SKILL.md`, go up two directories.
+- Verify both `skills/query/SKILL.md` and `shared/sdlc.py` under that root and substitute its absolute path for `{sdlc}`. If no unique active installation can be verified, stop and report the missing or ambiguous dependency. Never guess a cache version.
 
 Reach an external database, API or queue only through a connection, or by running a script with its profile as below, never with a credential of your own. Connections live outside any project, one directory each in the SDLC home's `.connections` folder: `<name>/connection.json` defines the connection and names the surface it reaches (in `.surfaces/<surface>/`, which holds its kind and specs), `<name>/instructions.md` holds what is critical to using it there, and `<name>/.env` holds its secrets.
 

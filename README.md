@@ -73,7 +73,9 @@ handoffs. [Companions](sdlc/shared/companions.md) are optional.
 Edit [personal defaults](instructions/global.md), [rules](instructions/rules)
 and [skills](skills) at their source. The marked policy in
 [sdlc/shared/connections.md](sdlc/shared/connections.md) must match the
-dedicated connections rule. Bump both plugin versions together on release.
+dedicated connections rule. Bump the portable manifest version in
+`sdlc/plugin.json` for Codex releases. Leave the Claude manifest unversioned
+so the Git marketplace uses the commit revision for updates.
 See [the architecture decision](docs/adr/0001-portable-agents.md).
 
 ```powershell
