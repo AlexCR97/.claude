@@ -5,6 +5,8 @@ argument-hint: "[focus]"
 allowed-tools: Write PowerShell(powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File:*)
 ---
 
+If Windows PowerShell or clipboard access is unavailable, skip temporary files and clipboard commands. Return the Markdown summary and say it was not copied.
+
 Compiles what matters from the current session into a summary a non-technical reader takes in at a glance, then copies it so the user can paste it into a chat app such as Teams, Slack or Discord, or screenshot it from the terminal.
 
 End state: the summary printed in the terminal, the same summary on the clipboard as rich HTML and plain text, and a one-line note that says whether the copy succeeded.
@@ -96,7 +98,7 @@ Write the summary three times, with the same content in each:
 
 Write the HTML rendering to `{html-file}` and the plain text rendering to `{text-file}`, both UTF-8, named `relay-summary.html` and `relay-summary.txt`. Put them in the session's scratchpad directory when the system prompt names one, otherwise in `$env:TEMP`. Overwrite earlier copies.
 
-Run the script:
+Resolve `{path-to-skill}` as the folder containing this SKILL.md. Run the script:
 
 ```powershell
 powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File "{path-to-skill}/copy-to-clipboard.ps1" -HtmlPath "{html-file}" -TextPath "{text-file}"

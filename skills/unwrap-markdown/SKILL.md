@@ -23,14 +23,14 @@ This skill deletes line breaks. It never adds, removes, rewrites or reorders a w
 
 ## Supported Scopes
 
-`$ARGUMENTS` determines what to unwrap:
+The invocation determines what to unwrap:
 
 - `file <path>` — one Markdown file.
 - `dir <path>` — every `*.md` / `*.mdx` file under a directory, recursively.
 - `changes` — Markdown files in the current git diff (staged + unstaged).
 - `all` — every Markdown file under the working directory.
 
-If `$ARGUMENTS` is empty, null, or unrecognized, ask which file or directory to unwrap. Do not guess.
+If the argument is empty, null, or unrecognized, ask which file or directory to unwrap. Do not guess.
 
 For `changes`, unwrap the whole file, not only the changed hunks — a half-unwrapped file is worse than either state.
 

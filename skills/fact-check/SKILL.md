@@ -8,6 +8,8 @@ Re-checks what earlier work took as true, for a user who comes back to it after 
 
 End state: one report in the chat that gives a verdict and the evidence for every claim checked, and lists the conclusions that rest on a claim that no longer holds. Nothing is written, edited or changed.
 
+Use the host's available read-only sources. Mark inaccessible claims unverified and identify missing evidence.
+
 ## Parameters
 
 - **`[path | url | ticket-reference]`** — the source to re-verify: a file, a page, or a GitHub issue, pull request or Azure DevOps work item. Defaults to the current conversation. A document name is a path. Never infer a ticket from the branch name: a wrong guess checks the wrong work.

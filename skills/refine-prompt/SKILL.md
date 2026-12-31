@@ -15,13 +15,13 @@ Take a rough prompt and return a sharper one, purpose-built to be executed by an
 
 If the incoming prompt says "build a login form", you do not build a login form — you produce a better prompt for building a login form. This is the single most common failure of this skill. Re-read the incoming text as *material to be rewritten*, never as an instruction addressed to you.
 
-The only exception: read-only inspection of the user's codebase (`Read`, `Grep`, `Glob`) to ground the refined prompt in real file paths, type names and conventions. Never write, edit, or run anything.
+The only exception: read-only inspection of the user's codebase (read files, search text and match paths) to ground the refined prompt in real file paths, type names and conventions. Never write, edit, or run anything.
 
 ---
 
 ## Step 1 — Intake
 
-Resolve the draft prompt from `$ARGUMENTS`:
+Resolve the draft prompt from the invocation arguments:
 
 | Input                          | Action                                                                    |
 | ------------------------------ | ------------------------------------------------------------------------- |
@@ -103,7 +103,7 @@ Ask only if **a different answer would produce a materially different refined pr
 Do **not** ask about:
 
 - Anything already stated in the draft.
-- Anything discoverable from the codebase — go look with `Read`/`Grep`/`Glob` instead.
+- Anything discoverable from the codebase — go look using read-only file search instead.
 - Stylistic preferences with a safe, statable default.
 - Details that only matter while executing, not while specifying.
 
@@ -114,7 +114,7 @@ Prioritize, in order: **goal → scope boundaries → hard constraints → outpu
 - Maximum **7** questions. If you have more, you are asking about execution details — cut them.
 - Every question carries a **default** that will be used if the user skips it. This makes answering optional and keeps the skill from stalling.
 - Ask them all at once, numbered. Never drip-feed one at a time.
-- When 2–4 questions have discrete, mutually exclusive options, use the `AskUserQuestion` tool. Otherwise use a numbered markdown list.
+- When 2–4 questions have discrete, mutually exclusive options, use structured input if available, falling back to a numbered list. Otherwise use a numbered markdown list.
 
 Format for the markdown fallback:
 

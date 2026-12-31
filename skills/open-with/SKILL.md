@@ -26,7 +26,7 @@ Each file in [`apps/`](./apps/) describes one app. Its front matter holds `name`
 
 ### Step 1 — Resolve the app
 
-Take `[app]`, or `code` when it is absent, as `{app}`. `Glob` `{path-to-skill}/apps/*.md` and read the front matter of each file. Find the file whose `name` is `{app}`:
+Take `[app]`, or `code` when it is absent, as `{app}`. Find `apps/*.md` beside this SKILL.md and read the front matter of each file. Find the file whose `name` is `{app}`:
 
 - **No match:** stop. Refuse, and list every `name` found.
 - **Match, with a `## Locate` section:** take it as `{app-file}`. Run that section instead of the check below, and follow its outcomes.
@@ -50,7 +50,7 @@ List the paths that task worked on:
 - files and directories it read or searched to do the work;
 - paths the user named as the subject of the work.
 
-Drop every path ground rule 3 covers: `~/.claude/skills/`, `~/.claude/plugins/`, `~/.claude/rules/`, `~/.claude/projects/`, `~/.claude/CLAUDE.md`, `~/.claude/settings*.json`, any `CLAUDE.md` or `AGENTS.md` loaded as instructions, and the scratchpad and temp directories. Keep such a path only when the task's goal is to change it — the user asked to edit a skill, a rule or a `CLAUDE.md`.
+Exclude runtime resources under `~/.codex/`, `~/.agents/`, `~/.gemini/` and custom agent homes. Drop every path ground rule 3 covers: `~/.claude/skills/`, `~/.claude/plugins/`, `~/.claude/rules/`, `~/.claude/projects/`, `~/.claude/CLAUDE.md`, `~/.claude/settings*.json`, any `CLAUDE.md` or `AGENTS.md` loaded as instructions, and the scratchpad and temp directories. Keep such a path only when the task's goal is to change it — the user asked to edit a skill, a rule or a `CLAUDE.md`.
 
 List every branch the task checked out, created, rebased, or otherwise named in a git command, together with the repository it belongs to.
 
@@ -72,7 +72,7 @@ git -C {directory} rev-parse --show-toplevel
 
 Remove duplicate roots. Two worktrees of one repository are two roots — keep both, even when one sits inside the other. Drop a plain root that sits inside another root; the outer root already shows it.
 
-When it is unclear whether a root belongs to the task in progress or to an earlier one, ask with `AskUserQuestion` — one option per root, `multiSelect` on — rather than guess. Keep the roots selected, and record the rest for Step 5 as roots of an earlier task. When none is selected, stop and report.
+When it is unclear whether a root belongs to the task in progress or to an earlier one, offer one choice per root using multi-select if available or a numbered list in chat. Keep the roots selected, and record the rest for Step 5 as roots of an earlier task. When none is selected, stop and report.
 
 Check each branch from Step 2 against its repository's worktrees:
 
