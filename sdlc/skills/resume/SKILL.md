@@ -6,13 +6,15 @@ argument-hint: "[<ticket reference>]"
 
 # Resume
 
-Brief a fresh session on the ticket `$ARGUMENTS` names. Everything needed is on disk, but two things no file holds have usually moved: the code and the ticket. Sync the ticket, read it all back and print one briefing. Run scripts as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). The journal is `${CLAUDE_PLUGIN_ROOT}/shared/journal.md`, the plan `${CLAUDE_PLUGIN_ROOT}/shared/plan.md`, the artifacts `${CLAUDE_PLUGIN_ROOT}/shared/artifacts.md`, sync `${CLAUDE_PLUGIN_ROOT}/shared/sync.md`; terms mean what `${CLAUDE_PLUGIN_ROOT}/GLOSSARY.md` says.
+Read the [runtime](../../shared/runtime.md) first. Resolve `{sdlc}` from this skill before using paths.
+
+Brief a fresh session on the ticket the invocation names. Everything needed is on disk, but two things no file holds have usually moved: the code and the ticket. Sync the ticket, read it all back and print one briefing. Run scripts as `python "{sdlc}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). The journal is `{sdlc}/shared/journal.md`, the plan `{sdlc}/shared/plan.md`, the artifacts `{sdlc}/shared/artifacts.md`, sync `{sdlc}/shared/sync.md`; terms mean what `{sdlc}/GLOSSARY.md` says.
 
 ## Inputs
 
 - A ticket reference. Run `resolve <reference>`, adding `--context {namespace}[/{product}]` when the session has a context.
 - No reference: the ticket this session has been working on. Failing that, list the tickets in the SDLC home (`{namespace}/{product}/{source}/{id}`), the session context's product first, each with its title and the date of its latest journal entry, and ask which. Never infer the ticket from the branch name: a wrong guess briefs the session on the wrong work.
-- A non-ticket input (a file, text or an idea) has nothing to resume. Say so and offer adoption by `${CLAUDE_PLUGIN_ROOT}/shared/adoption.md`, which asks once; the briefing then covers the new ticket, whose plan and journal do not exist yet.
+- A non-ticket input (a file, text or an idea) has nothing to resume. Say so and offer adoption by `{sdlc}/shared/adoption.md`, which asks once; the briefing then covers the new ticket, whose plan and journal do not exist yet.
 
 ## Reads
 

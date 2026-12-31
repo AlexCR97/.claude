@@ -6,7 +6,9 @@ argument-hint: "[<namespace> | <namespace>/<product> | <ticket reference>]"
 
 # Evict tickets
 
-Evict the delivered remote tickets in what `$ARGUMENTS` names: delete each one's ticket directory, a cache `fetch` rebuilds, and, on a separate yes, the worktrees and branches its work no longer needs. Run scripts as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). Terms mean what `${CLAUDE_PLUGIN_ROOT}/GLOSSARY.md` says; the decision is [ADR 0023](../../docs/adr/0023-delivered-remote-tickets-are-evicted.md).
+Read the [runtime](../../shared/runtime.md) first. Resolve `{sdlc}` from this skill before using paths.
+
+Evict the delivered remote tickets in what the invocation names: delete each one's ticket directory, a cache `fetch` rebuilds, and, on a separate yes, the worktrees and branches its work no longer needs. Run scripts as `python "{sdlc}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). Terms mean what `{sdlc}/GLOSSARY.md` says; the decision is [ADR 0023](../../docs/adr/0023-delivered-remote-tickets-are-evicted.md).
 
 ## Inputs
 

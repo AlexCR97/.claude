@@ -383,8 +383,14 @@ def is_rule_source(file: PurePosixPath) -> bool:
 
 
 def is_personal(file: Path) -> bool:
-    """Whether a file is the developer's own `CLAUDE.md`, which holds for them and not for the code."""
-    return file.resolve() == (Path.home() / ".claude" / "CLAUDE.md").resolve()
+    """Global agent preferences do not define project review standards."""
+    home = Path.home()
+    codex = Path(os.environ.get("CODEX_HOME") or home / ".codex")
+    return file.resolve() in {
+        (home / ".claude/CLAUDE.md").resolve(),
+        (codex / "AGENTS.md").resolve(),
+        (home / ".gemini/config/AGENTS.md").resolve(),
+    }
 
 
 def reading_order(path: PurePosixPath) -> tuple[str, int, str]:

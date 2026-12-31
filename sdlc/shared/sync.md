@@ -4,7 +4,7 @@ How a skill keeps a ticket's mirror current and reads the status of the pull req
 
 ## The verb
 
-`python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" sync <reference> [--pull <url> ...]`, adding `--context {namespace}[/{product}]` when the session has one. It asks nothing, under the ship flag or not: it writes the local mirror, and the plan's `## Pull requests` section when it finds a pull request the section lacks.
+`python "{sdlc}/shared/sdlc.py" sync <reference> [--pull <url> ...]`, adding `--context {namespace}[/{product}]` when the session has one. It asks nothing, under the ship flag or not: it writes the local mirror, and the plan's `## Pull requests` section when it finds a pull request the section lacks.
 
 1. Before upstream is asked, a remote ticket's `plan.md` is written anew from the plan comment the mirror holds, so a mirror from before the warning gains it and a deleted one comes back, offline too ([`plan.md`](plan.md) "Upstream"). A `plan.md` edited by hand is kept, never overwritten; after a refresh it is judged again.
 2. `fetch --check`; when anything besides this machine's own journal posts changed (any `status` but `unchanged`, `journal_only` and `local`), the mirror is refreshed as `fetch` refreshes it, journal entries and `plan.md` included.

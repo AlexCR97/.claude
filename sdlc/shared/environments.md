@@ -60,7 +60,7 @@ A proof made with no ticket, such as `/sdlc:prove-setup`'s check or a claim prov
 
 ## The verb
 
-Run as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" environment <action>`:
+Run as `python "{sdlc}/shared/sdlc.py" environment <action>`:
 
 - `list`: every environment, `local` always among them, with its `name`, `production`, `connections`, `keywords`, `instructions` (it has an `instructions.md`), `directory`, and the `products` that name it.
 - `check`: validates every environment directory and exits 1 when any has a problem: a name that is not a profile name, a missing or invalid `environment.json` (`local`'s may be missing), an unknown key, `production` missing or not a boolean (`local` may leave it out, and is never `true`), `connections` or `keywords` of the wrong shape, a member with no connection directory, or a member that another environment also lists. Its `products` section reports each product that names an environment that does not exist.

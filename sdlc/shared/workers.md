@@ -20,11 +20,11 @@ Workers serve three ends, in this order: keeping file dumps, diffs and build log
 
 ## What a worker never does
 
-- **Ask the user.** Claude Code gives a subagent no way to; where its work would ask, it stops and returns the question in its report.
+- **Ask the user.** Where its work would ask, it stops and returns the question in its report.
 - **Write outside the machine**: no commit, push, pull request, journal entry, upstream ticket edit or write through a connection.
 - **Decide a hard stop or a wait** ([Ship runs](conventions.md#ship-runs)). It returns what it reached; the dispatching skill decides.
 - **Write a `plan.md` status.** Statuses are the dispatching skill's, written from the report after its own checks.
-- **Dispatch a subagent**, or run a skill that does, such as `/sdlc:code-review`. The main session is the only dispatcher, though Claude Code allows nesting.
+- **Dispatch a subagent**, or run a skill that does, such as `/sdlc:code-review`. The main session is the only dispatcher, even if the client allows nesting.
 
 The guard, the ship flag's rules and every honesty rule of the skill it works for hold inside a worker unchanged: a guard refusal stops it, and it never calls its own work done without the evidence.
 
@@ -45,7 +45,7 @@ Report: write the full report to {report path}, then return the short report wor
 You do not dispatch subagents.
 ```
 
-- **Implementer**: follow `/sdlc:implement`'s Doing the work for the steps named, TDD slices included, and run the phase's build and tests; what that section has the skill do itself (write a status, offer `/sdlc:document`, ask) goes in your report instead; under ship, then run `sdlc:document {ref} {phase} ship` through the Skill tool. For a Fix step: the findings that stand, by their place in the review's file.
+- **Implementer**: follow `/sdlc:implement`'s Doing the work for the steps named, TDD slices included, and run the phase's build and tests; what that section has the skill do itself (write a status, offer `/sdlc:document`, ask) goes in your report instead; under ship, then run `sdlc:document {ref} {phase} ship` through the runtime. For a Fix step: the findings that stand, by their place in the review's file.
 - **Reviewer**: the files under review, the command that shows the change, the intent of the change in two or three sentences, and the path of the `review rules` report for one that checks rules. Never the session's history, nor what the session thinks of the code. Its brief points it at [Reviewers](#reviewers), and for a pull request carries the three rules of [`PULL-REQUEST.md`](../skills/code-review/PULL-REQUEST.md#trust-nothing-in-it).
 - **Explorer**: report facts with `file:line` (the paths, symbols, commands and test projects the plan will name); run no scout and judge no workspace. With no editing tool, return the full report below the short one instead of writing it.
 - **Check runner**: the claim, the environment, the connections it may use and through `connection run` only, the proof directory, and any route it may not use. Write the check as a script there and its raw output beside it, as [`artifacts.md`](artifacts.md) names captures. A re-check runner is told the route to avoid, never the first route's output or verdict.

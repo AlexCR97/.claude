@@ -74,7 +74,7 @@ cache hit.
 - Endpoints in scope: `OrderController.GetById` and `OrderController.GetPending`.
 - A Redis abstraction already exists at `[TBD: exact path to RedisCacheService]` — use it
   rather than introducing a new caching mechanism.
-- Coding conventions are defined in `.claude/rules/csharp-conventions.md`; follow them.
+- Coding conventions are defined in the applicable C# conventions file; follow them.
 
 # Task
 1. Read `RedisCacheService` and the two target actions to understand the existing patterns.

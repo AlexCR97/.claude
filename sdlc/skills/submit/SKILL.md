@@ -6,11 +6,13 @@ argument-hint: "[<ticket reference>] [what to create or change]"
 
 # Submit
 
-Write one ticket to its source, from `$ARGUMENTS` and the conversation. Run scripts as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name); `gh` and `az` write upstream, and the source's gotchas are in `${CLAUDE_PLUGIN_ROOT}/shared/providers/{github,ado}.md`, read the one you need. Terms mean what `${CLAUDE_PLUGIN_ROOT}/GLOSSARY.md` says.
+Read the [runtime](../../shared/runtime.md) first. Resolve `{sdlc}` from this skill before using paths.
+
+Write one ticket to its source, from the invocation and the conversation. Run scripts as `python "{sdlc}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name); `gh` and `az` write upstream, and the source's gotchas are in `{sdlc}/shared/providers/{github,ado}.md`, read the one you need. Terms mean what `{sdlc}/GLOSSARY.md` says.
 
 ## Inputs
 
-- A ticket reference (a number, `owner/repo#n`, an Azure DevOps id or a URL; turn it into `fetch` arguments as `${CLAUDE_PLUGIN_ROOT}/skills/intake/SKILL.md` does) and what to change: an **edit**.
+- A ticket reference (a number, `owner/repo#n`, an Azure DevOps id or a URL; turn it into `fetch` arguments as `{sdlc}/skills/intake/SKILL.md` does) and what to change: an **edit**.
 - No reference: a **create**. The content is the user's words, a to-spec or to-tickets body in the conversation, or a file they name. Its title is the user's, else the file's first `#` heading; ask when there is none.
 - Exactly one ticket. A to-tickets set, or any request for several, is not offered: say so and ask which one to write now.
 

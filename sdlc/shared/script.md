@@ -2,7 +2,7 @@
 
 The contract every script `/sdlc:script` writes shares, whatever its kind. Each kind adds its own contract in [`script/<kind>.md`](script/), and the files a script folder starts from are in [`script/templates/`](script/templates/). Terms mean what [`GLOSSARY.md`](../GLOSSARY.md) says; [ADR 0019](../docs/adr/0019-scripts-are-standalone-and-gated-by-apply.md) says why scripts work this way.
 
-A script is **standalone**: a teammate runs it with `uv run` and a profile, without the sdlc plugin, and Claude runs it the same way. Nothing in a script folder imports from the plugin, reads the SDLC home or goes through a connection.
+A script is **standalone**: a teammate runs it with `uv run` and a profile, without the sdlc plugin, and the agent runs it the same way. Nothing in a script folder imports from the plugin, reads the SDLC home or goes through a connection.
 
 ## Kinds
 
@@ -124,7 +124,7 @@ When the repository's scripts folder has a README index, add the new folder to i
 
 ## Running a script
 
-Claude runs a script with its profile, `uv run <command>.py --profile <environment>[/<scope>] [flags]`, and never opens a profile's `.env`; the script masks its own secrets. Before a script's first run, read it to confirm it honours `--apply`. The connections rule's exception for script profiles is in [`connections.md`](connections.md).
+The agent runs a script with its profile, `uv run <command>.py --profile <environment>[/<scope>] [flags]`, and never opens a profile's `.env`; the script masks its own secrets. Before a script's first run, read it to confirm it honours `--apply`. The connections rule's exception for script profiles is in [`connections.md`](connections.md).
 
 | Run                                       | Gate                                                                                        |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -132,7 +132,7 @@ Claude runs a script with its profile, `uv run <command>.py --profile <environme
 | `--apply`                                 | The user's yes to that exact command, every time                                            |
 | A production profile                      | A read approval first; `--apply` there also needs the user's own message asking for the write, and `--confirm-production` |
 
-A `wizard` runs in the user's terminal, and Claude never answers its prompts. A long `migrate`, `reconcile` or `provision` runs in the background, under the same gate. Under a [ship run](conventions.md#ship-runs), `--apply` outside `local` is a hard stop.
+A `wizard` runs in the user's terminal, and the agent never answers its prompts. A long `migrate`, `reconcile` or `provision` runs in the background, under the same gate. Under a [ship run](conventions.md#ship-runs), `--apply` outside `local` is a hard stop.
 
 ## Verifying before hand-off
 

@@ -21,7 +21,7 @@ Default to no comment. A comment must earn its place against the bar below. Bein
 
 ## Supported Scopes
 
-`$ARGUMENTS` determines what to analyze:
+The invocation determines what to analyze:
 
 - `file <path>` — one file.
 - `dir <path>` — all source files under a directory.
@@ -29,7 +29,7 @@ Default to no comment. A comment must earn its place against the bar below. Bein
 - `branch [<base>]` — files changed between the current branch and `<base>` (defaults to `main`).
 - `all` — the entire codebase under the working directory.
 
-If `$ARGUMENTS` is empty, null, or unrecognized, use `changes`.
+If the argument is empty, null, or unrecognized, use `changes`.
 
 For `changes` and `branch`, evaluate only the comments inside changed hunks and their immediate surroundings. Do not expand into untouched regions.
 

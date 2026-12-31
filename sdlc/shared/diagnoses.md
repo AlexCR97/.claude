@@ -92,6 +92,6 @@ A `bug` ticket's newest diagnosis, the greatest name in `diagnoses/`, decides wh
 
 ## The record
 
-- **On the ticket**: `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" diagnosis post <ref> --body-file <path>` (adding `--context` when the session has one) posts the comment and mirrors it into the ticket's `diagnoses/`, where only `fetch` writes a remote ticket's. On a local ticket it writes the same body, without the marker line, to `diagnoses/{YYYY-MM-DDTHH-MM-SSZ}.md`. The body file goes in the system temp directory and is deleted once posted; a failed post leaves it, to post again with the same command.
+- **On the ticket**: `python "{sdlc}/shared/sdlc.py" diagnosis post <ref> --body-file <path>` (adding `--context` when the session has one) posts the comment and mirrors it into the ticket's `diagnoses/`, where only `fetch` writes a remote ticket's. On a local ticket it writes the same body, without the marker line, to `diagnoses/{YYYY-MM-DDTHH-MM-SSZ}.md`. The body file goes in the system temp directory and is deleted once posted; a failed post leaves it, to post again with the same command.
 - **Under `artifacts/diagnoses/{YYYY-MM-DDTHH-MM-SSZ}/`**, once the run has a ticket: its scripts and the output captured from non-production environments, as [`artifacts.md`](artifacts.md) says. Until then they stay in the session's scratchpad.
 - **A production result** is kept nowhere: only the technical facts above stay, in the comment, the ticket a run files and their mirrors.

@@ -6,7 +6,9 @@ argument-hint: "[<commit, range or branch> | <files or folders> | <pull request>
 
 # Code review
 
-Review what `$ARGUMENTS` names, for two things: does the code follow the rules that apply to it, and does it have bugs no rule covers. Comparing the change with its ticket, building it and running its test suite are other skills' work. Run scripts as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). Terms mean what `${CLAUDE_PLUGIN_ROOT}/GLOSSARY.md` says; the decisions are in [ADR 0027](../../docs/adr/0027-code-review-applies-layered-rules.md).
+Read the [runtime](../../shared/runtime.md) first. Resolve `{sdlc}` from this skill before using paths.
+
+Review what the invocation names, for two things: does the code follow the rules that apply to it, and does it have bugs no rule covers. Comparing the change with its ticket, building it and running its test suite are other skills' work. Run scripts as `python "{sdlc}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). Terms mean what `{sdlc}/GLOSSARY.md` says; the decisions are in [ADR 0027](../../docs/adr/0027-code-review-applies-layered-rules.md).
 
 A request that only adds a review rule or turns one off goes straight to [Changing a rule](#changing-a-rule).
 

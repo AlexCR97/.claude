@@ -48,7 +48,7 @@ Any other key is a problem, and so is a file that is not a JSON object.
 | `library`  | A code library, used from a script or a test                | `generic.md`                                         |
 | `queue`    | A message queue or event stream                             | `generic.md`                                         |
 
-A kind of your own is read with `generic.md` too, and the developer's notes for any kind in `~/.claude/docs/connections/{kind}.md` when that file exists.
+A kind of your own is read with `generic.md` too, and the developer's notes for any kind in `{agent-home}/docs/connections/{kind}.md` when that file exists.
 
 ## Roles
 
@@ -68,7 +68,7 @@ Read them in that order before using a connection. A later layer narrows an earl
 
 ## The verb
 
-Run as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" surface <action>`:
+Run as `python "{sdlc}/shared/sdlc.py" surface <action>`:
 
 - `list`: every surface with its `name`, `kind`, `specs`, `keywords`, `instructions` (it has an `instructions.md`), `directory`, and the `connections` that name it.
 - `check`: validates every surface directory and exits 1 when any has a problem: a name that is not a profile name, a missing or invalid `surface.json`, `kind` missing or empty, an unknown key, `specs` or `keywords` that are not lists of non-empty strings, a spec URL that is not `https://`, or an `instructions.md` over 200 lines. It warns about a local spec that does not exist here, and about a surface no connection names.

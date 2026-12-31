@@ -6,7 +6,9 @@ argument-hint: "[<ticket reference>] [<phase>] [push] [ship]"
 
 # Commit
 
-Commit the changes of the phase or session `$ARGUMENTS` points to, with or without a ticket: one commit per repository the changes span. Run scripts as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). The protected-branch policy is `${CLAUDE_PLUGIN_ROOT}/shared/guard.md`; terms mean what `${CLAUDE_PLUGIN_ROOT}/GLOSSARY.md` says.
+Read the [runtime](../../shared/runtime.md) first. Resolve `{sdlc}` from this skill before using paths.
+
+Commit the changes of the phase or session the invocation points to, with or without a ticket: one commit per repository the changes span. Run scripts as `python "{sdlc}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). The protected-branch policy is `{sdlc}/shared/guard.md`; terms mean what `{sdlc}/GLOSSARY.md` says.
 
 ## Inputs
 
@@ -49,7 +51,7 @@ A conventional commit, `{type}({scope}): {subject}`, with an optional body, endi
 
 Only under `push` or `ship`, and only once `guard check --op push` allowed it: `git push`, or `git push -u origin <branch>` when the branch has no upstream. A branch with no remote has nowhere to go: say so.
 
-After pushing, with a ticket, run `sync <reference>` once (with `--context`) and report it as `${CLAUDE_PLUGIN_ROOT}/shared/sync.md` says, so the plan lists the branch's pull request and the report shows the new commits' checks. Without a ticket there is nothing to sync.
+After pushing, with a ticket, run `sync <reference>` once (with `--context`) and report it as `{sdlc}/shared/sync.md` says, so the plan lists the branch's pull request and the report shows the new commits' checks. Without a ticket there is nothing to sync.
 
 ## Report
 

@@ -5,7 +5,7 @@ Guides a human through a manual procedure, one stage at a time: steps only they 
 | Axis             | Contract                                                                 |
 | ---------------- | ------------------------------------------------------------------------ |
 | Writes           | Any, through its helpers: the profile's `.env`, GitHub secrets and variables |
-| Interactive      | Yes: it runs in the user's terminal, never answered by Claude            |
+| Interactive      | Yes: it runs in the user's terminal, never answered by the agent            |
 | Resumable        | By re-running: every value already saved is offered again                |
 | Environment gate | The human drives every step                                              |
 | Exit `OK`        | Every stage is done                                                      |

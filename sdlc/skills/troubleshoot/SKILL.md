@@ -6,7 +6,9 @@ argument-hint: "[<ticket reference> | \"<symptom>\"] [--env <environment>] [ship
 
 # Troubleshoot
 
-Find what causes the issue `$ARGUMENTS` names, from what live systems show, and leave a diagnosis on a ticket. Run scripts as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). The verdicts, the production evidence rule and the comment are `${CLAUDE_PLUGIN_ROOT}/shared/diagnoses.md`; read it first. Terms mean what `${CLAUDE_PLUGIN_ROOT}/GLOSSARY.md` says.
+Read the [runtime](../../shared/runtime.md) first. Resolve `{sdlc}` from this skill before using paths.
+
+Find what causes the issue the invocation names, from what live systems show, and leave a diagnosis on a ticket. Run scripts as `python "{sdlc}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). The verdicts, the production evidence rule and the comment are `{sdlc}/shared/diagnoses.md`; read it first. Terms mean what `{sdlc}/GLOSSARY.md` says.
 
 ## Inputs
 

@@ -41,7 +41,7 @@ A query with no tenant filter returns other customers' rows, and nothing fails w
 
 - **The nearest level wins** on a match of topic and code, its severity included: module, then outer module, then directory, then plugin. The same code in another severity file of a nearer level therefore grades the rule again there.
 - **`off.md` turns rules off** for the files its level covers, one `- {Code}: {reason}` item each. An entry with no reason is not applied. A nearer level turns the rule on again by defining it.
-- **Documented standards count too**: what `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, `CODING_STANDARDS.md` and `.editorconfig` say about code applies from the folder each sits in, and `.claude/CLAUDE.md` and `.github/CONTRIBUTING.md` from the folder that holds the `.claude` or `.github`. At one level the rule files come first and the standards next, and both come before every farther level: a directory's `CLAUDE.md` beats a plugin rule, and loses to the directory's own rule files. A developer's personal files, `~/.claude/CLAUDE.md` and the rules beside it, are no level.
+- **Documented standards count too**: what `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, `CODING_STANDARDS.md` and `.editorconfig` say about code applies from the folder each sits in, and `.claude/CLAUDE.md` and `.github/CONTRIBUTING.md` from the folder that holds the `.claude` or `.github`. At one level the rule files come first and the standards next, and both come before every farther level: a directory's `CLAUDE.md` beats a plugin rule, and loses to the directory's own rule files. A developer's personal files, including global agent instructions, are no level.
 
 ## What `review rules` reports
 

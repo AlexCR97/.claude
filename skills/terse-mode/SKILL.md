@@ -10,17 +10,19 @@ A standing writing-style directive, not a one-off instruction. Once activated, a
 
 It changes *how* things are said, never *what* is true. Never cut a caveat, warning, or detail that changes correctness, safety, or the user's ability to act on the output.
 
+Session scope depends on the client retaining these instructions. Never change persistent settings.
+
 ## Activation
 
-Parse `$ARGUMENTS` (case-insensitive, trim whitespace):
+Parse the invocation arguments (case-insensitive, trim whitespace):
 
 | Value                               | Context   | Meaning                                                                    |
 | ----------------------------------- | --------- | -------------------------------------------------------------------------- |
 | *(empty)*                           | `all`     | Default — applies everywhere                                               |
 | `all`                               | `all`     | Applies everywhere                                                         |
 | `session` / `conversation`          | `session` | Conversational replies to the user only                                    |
-| `skills` / `skill`                  | `skills`  | Prose Claude writes when authoring/editing skill files                     |
-| `docs` / `documentation`            | `docs`    | Markdown/documentation files Claude writes (README, docs/*.md, ADRs, etc.) |
+| `skills` / `skill`                  | `skills`  | Prose you write when authoring/editing skill files                     |
+| `docs` / `documentation`            | `docs`    | Markdown/documentation files you write (README, docs/*.md, ADRs, etc.) |
 | `commits` / `commit` / `pr`         | `commits` | Commit messages and PR descriptions/bodies                                 |
 | `off` / `stop` / `exit` / `disable` | —         | Deactivate Terse Mode entirely, regardless of prior scope                  |
 | anything else                       | `all`     | Unrecognized value — default to `all` and say so in the confirmation       |

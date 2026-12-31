@@ -4,6 +4,14 @@ Agentic software development life cycle: intake, plan, implement and document. A
 
 ## Language
 
+### Running skills
+
+**Client**:
+The application running the SDLC skills, such as Claude Code or Codex. The client supplies the tools, permissions and skill catalog for a session.
+
+**Repository host**:
+The service hosting a Git repository and its pull requests, such as GitHub or Azure Repos. Pull request instructions shorten this to **host**.
+
 ### Where tickets are kept
 
 **SDLC home**:

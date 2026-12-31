@@ -6,7 +6,9 @@ argument-hint: "[<ticket reference>] [new requirements]"
 
 # Re-scope
 
-Re-scope the ticket `$ARGUMENTS` names: settle its new scope, write it to the ticket, then revise the plan around the work already delivered. Run scripts as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). The plan's format and statuses are `${CLAUDE_PLUGIN_ROOT}/shared/plan.md`, the types `${CLAUDE_PLUGIN_ROOT}/shared/types.md`, the branch rules `${CLAUDE_PLUGIN_ROOT}/shared/guard.md`, the sync `${CLAUDE_PLUGIN_ROOT}/shared/sync.md`, the grilling companion `${CLAUDE_PLUGIN_ROOT}/shared/companions.md`, and each host's pull request commands `${CLAUDE_PLUGIN_ROOT}/shared/providers/{github,ado}.md`. Terms mean what `${CLAUDE_PLUGIN_ROOT}/GLOSSARY.md` says, and why delivered work is kept is [ADR 0024](../../docs/adr/0024-a-re-scope-keeps-delivered-work.md).
+Read the [runtime](../../shared/runtime.md) first. Resolve `{sdlc}` from this skill before using paths.
+
+Re-scope the ticket the invocation names: settle its new scope, write it to the ticket, then revise the plan around the work already delivered. Run scripts as `python "{sdlc}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). The plan's format and statuses are `{sdlc}/shared/plan.md`, the types `{sdlc}/shared/types.md`, the branch rules `{sdlc}/shared/guard.md`, the sync `{sdlc}/shared/sync.md`, the grilling companion `{sdlc}/shared/companions.md`, and each host's pull request commands `{sdlc}/shared/providers/{github,ado}.md`. Terms mean what `{sdlc}/GLOSSARY.md` says, and why delivered work is kept is [ADR 0024](../../docs/adr/0024-a-re-scope-keeps-delivered-work.md).
 
 ## Inputs
 
@@ -33,7 +35,7 @@ Re-scope the ticket `$ARGUMENTS` names: settle its new scope, write it to the ti
    - A `Done` step or phase is kept as written, its status and number included, even inside a phase in progress. Rework of delivered code is a new step whose body names the `Done` step it revises.
    - A `Pending` step the new scope no longer needs is removed; one it needs differently is reshaped. An `In Progress` step keeps its status, its body rewritten and its note saying what is done and what remains under the new scope.
    - `Done` and `In Progress` phases keep their numbers. Pending and new phases are numbered after the highest kept number, in the order `plan.md` sets (Code Review, Deployment and Proof last), and the table maps each renumbered phase old to new.
-   - A `user-story` or `bug` gets a Proof step for each new or changed criterion, as `plan.md` says: a `Done` Proof phase stays where it is, and the new steps go in a Proof phase after every other. New behaviour with a seam is offered test-first as `${CLAUDE_PLUGIN_ROOT}/shared/tdd.md` says, in this same confirmation.
+   - A `user-story` or `bug` gets a Proof step for each new or changed criterion, as `plan.md` says: a `Done` Proof phase stays where it is, and the new steps go in a Proof phase after every other. New behaviour with a seam is offered test-first as `{sdlc}/shared/tdd.md` says, in this same confirmation.
    - Per repository in the Workspace: an open pull request keeps its branch, and new steps commit to it. A merged one gets the next ticket branch: set its Worktrees row to the repository's default branch, and on a local ticket its Path to the repository's main worktree, with a one-line note naming the merged branch, so `implement`'s guard refuses it and `implement` offers the `r{N}` branch `guard.md` names.
    A correction gets a new table and a new yes. A no stops here: the ticket already holds the new scope, so say that a later `/sdlc:rescope` picks it up as scope on the ticket.
 10. **Write the plan.** Apply the confirmed delta, derive the Progress rows again, and keep the statuses honest, as `plan.md` defines; the plan never restates the ticket. A local ticket's `plan.md` is edited in place. A remote ticket's is written to a scratch copy in the system temp directory and published with `plan publish <reference> --body-file <scratch copy>` (with `--context`); a refused or failed publish is reported with its error and what would clear it, and leaves the plan as it was.
@@ -43,7 +45,7 @@ Re-scope the ticket `$ARGUMENTS` names: settle its new scope, write it to the ti
 ## Follow-up
 
 1. The new scope is what step 4 or step 5 settled. The original ticket keeps its content, plan, pull requests and state.
-2. File it: a remote ticket through `/sdlc:submit` create, under the original's binding, its body the new description and criteria and a line naming the original (`Follow-up to #{n}`, or the work item's id); a local ticket by adoption, as `${CLAUDE_PLUGIN_ROOT}/shared/adoption.md` says, its description naming the original's reference. A no stops here.
+2. File it: a remote ticket through `/sdlc:submit` create, under the original's binding, its body the new description and criteria and a line naming the original (`Follow-up to #{n}`, or the work item's id); a local ticket by adoption, as `{sdlc}/shared/adoption.md` says, its description naming the original's reference. A no stops here.
 3. Plan it: `/sdlc:plan <new reference>`, under its own confirmations.
 4. Record it on the original: `/sdlc:checkpoint <reference>`, with a note naming the follow-up's reference and why it was split off.
 

@@ -9,7 +9,7 @@ Instructions for a connection of kind `generic`, and the base for every other ki
 3. **Compose the command.** The runner starts it without a shell, and the variables exist only in its environment. The way that needs no quoting and puts no credential in the process list is a short script that reads them, written under the session's scratchpad or temp directory and deleted when you are done:
 
    ```
-   python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" connection run <profile> -- python "<scratch>/query.py"
+   python "{sdlc}/shared/sdlc.py" connection run <profile> -- python "<scratch>/query.py"
    ```
 
    The script reads `os.environ["..."]`, prints only what the question needs, and never prints a variable. For a one-liner, wrap the command in a shell instead (`sh -c '...'`, or `pwsh -NoProfile -Command`) and quote it so your own shell does not expand `$VAR` first, where it would be empty.
