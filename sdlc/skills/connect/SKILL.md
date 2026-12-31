@@ -1,8 +1,7 @@
 ---
 name: connect
-description: Sets up a connection to an external database or API (a directory holding a descriptor the model reads and a secrets file it never opens), the surface it reaches (what a system exposes, in any environment) or an environment (a deployment target naming its member connections and the products that deploy there), or checks the existing ones, and keeps the always-loaded rule that carries the policy. Use when asked to connect a new data source or API, add a connection, a surface or an environment, or check them.
-disable-model-invocation: true
-argument-hint: "new [<system, surface or environment>] | check"
+description: Sets up a connection to an external database or API (a directory holding a descriptor the model reads and a secrets file it never opens), the surface it reaches (what a system exposes, in any environment) or an environment (a deployment target naming its member connections and the products that deploy there), or checks the existing ones, and keeps the always-loaded rule that carries the policy. Use when asked to set up or check a connection, a surface or an environment, or when the user agrees to an offer to set one up, or when another sdlc skill hands one over. Using a connection is /sdlc:query, and a mention of a database or API alone is not a request to set one up.
+argument-hint: "new [<system, surface or environment>] [ship] | check"
 ---
 
 # Connect
@@ -21,13 +20,23 @@ Run scripts as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>` (`python3`
 
 Terms mean what `${CLAUDE_PLUGIN_ROOT}/GLOSSARY.md` says.
 
-This skill is explicit-only (`disable-model-invocation`): it writes connection, surface and environment files and a global rule, so it runs only when the developer types it. It is the only writer of `connection.json`, `surface.json` and `environment.json`; `/sdlc:deploy` and `/sdlc:prove-setup` hand their creation to it.
+Whoever invoked this skill, nothing is written before the developer's explicit yes to the full preview ([ADR 0028](../../docs/adr/0028-connect-is-model-invokable.md)). It is the only writer of `connection.json`, `surface.json` and `environment.json`; `/sdlc:deploy` and `/sdlc:prove-setup` hand their creation to it.
 
 ## Inputs
 
 - **`new [<system, surface or environment>]`**: set up one connection, one surface or one environment. The words, if any, name what it reaches (`billing qa database`, `Stripe API`), what a system exposes (`the billing web app`) or the environment (`billing qa`, `staging`).
 - **`check`**: report on every connection, every surface, every environment and the rule.
+- **`ship`**: the [ship flag](../../shared/conventions.md#ship-runs). It waives neither the yes to the preview nor the developer's confirmation of a new environment's production mark; asking for them is a wait.
 - No argument: ask which of the two, with `new` first.
+
+### Invoked by another skill
+
+The caller passes `new <name>` and leaves the answers it settled in the conversation.
+
+- **Handed answers count as what the request gave**, so the interview asks only what is still open.
+- **A hand-off never settles two things**: the yes to the full preview, and a new environment's production mark. A handed mark is a proposal: show it with its reason, for the developer to confirm or correct. A yes to the caller's own preview is not a yes to this one.
+- **Under `ship`, ask once.** Put a proposal for every open answer in the preview instead of asking one by one, and state the production mark plainly, so one yes confirms it all. A system no profile reaches is named in the report, not offered as a new connection.
+- **Finish by returning to the caller.** After verifying, report, with the name the item was written under, which may differ from the one passed, and the caller carries on; it does not wait for the secrets to be filled in here. A no is reported to it as nothing written.
 
 ## Mode: new
 
@@ -36,7 +45,7 @@ This skill is explicit-only (`disable-model-invocation`): it writes connection, 
    - a surface when it names what a system exposes wherever it runs (`the billing API`, `the admin web app`), with nothing yet to reach it through;
    - an environment when it names a place work is deployed and runs (`qa`, `staging`, `dev cluster`) or several systems together.
 
-   Say the suggestion and why in one line, and confirm it before the interview. A request that fits neither, or both, is asked outright.
+   Say the suggestion and why in one line, and confirm it before the interview, unless the calling skill stated the kind. A request that fits neither, or both, is asked outright.
 2. **Interview** for the kind, as [New connection](#new-connection), [New surface](#new-surface) or [New environment](#new-environment) says.
 3. **Preview, then one yes per write set.** Show exactly what will be written: each directory, each descriptor's full text, each secrets file's lines (placeholders only), each config-file change and the file it joins, and the rule file when it is missing or stale. Wait for an explicit yes to the whole preview; anything else writes nothing. A change to the preview needs a new showing.
 4. **Write**, as the kind's section says, then the rule (step 5 below).
@@ -89,7 +98,7 @@ This skill is explicit-only (`disable-model-invocation`): it writes connection, 
 ### New environment
 
 1. **Interview**, in chat, only what the request left out, and propose everything in one preview:
-   - **The name**: a lowercase slug in the profile-name rule (`billing-qa`), proposed from the request. It must not already exist: run `environment list`, and when it does, stop and say an environment is edited by hand, never overwritten. `local` is reserved and always listed: a request for this machine joins it, as step 3 of [New connection](#new-connection) says.
+   - **The name**: a lowercase slug in the profile-name rule (`billing-qa`), proposed from the request. It must not already exist: run `environment list`, and when it does, go on as [An existing environment](#an-existing-environment) says: only its name is added to the products that lack it. `local` is the exception, reserved and always listed: its name is never added to a product, and a request for this machine joins a connection to it, as step 3 of [New connection](#new-connection) says.
    - **Whether it is production**: required and stated, never left to the name. Apply the name rule of `connections.md` to propose it, and ask to confirm or correct it. It gates deploys, proofs and every member connection.
    - **Keywords, optional**: the words the developer uses for it in conversation (`staging`, `billing qa`).
    - **Its members**: run `connection list` and propose every profile whose name or keywords match the environment's.
@@ -100,14 +109,23 @@ This skill is explicit-only (`disable-model-invocation`): it writes connection, 
 2. **Write the environment**, after the yes:
    - Create `{environments home}/{name}/` and write `environment.json` in it: a JSON object of `production`, then `connections` and `keywords` when given, indented two spaces. The home is `~/.sdlc/.environments` (`environment list` reports it as `home`); create it if it is missing.
    - Write no `instructions.md` and no `proofs/`: `/sdlc:prove-setup` writes the instructions, and a proof makes its own directory.
-   - For each product, read its `product.json`, keep every other key, and add the name to `environments`. Then run `resolve --new --title check --context {namespace}/{product}`: a non-zero exit names the file at fault; fix it and run it again.
+   - For each product, read its `product.json`, keep every other key, and add the name to `environments` unless it is there already. Then run `resolve --new --title check --context {namespace}/{product}`: a non-zero exit names the file at fault; fix it and run it again.
+
+#### An existing environment
+
+An environment that exists is never overwritten: its own files stay as they are, and a change to them is made by hand. A product that deploys there and does not name it yet only needs the name.
+
+1. Run `environment check`. When it reports a problem with this environment's `environment.json`, such as a missing or invalid file or no `production` mark, name the file for the developer to fix by hand and write nothing: a deployment there could reach production unasked. A problem with a member alone, such as one with no connection directory on this machine, leaves the mark known: show it in the preview and go on.
+2. Settle the products, as [New environment](#new-environment) says. When each one names it already, say so and write nothing.
+3. Preview each product's `environments` with the name in its place in promotion order, beside the environment's production mark and members as `environment list` reports them. The mark stands, whatever a calling skill proposed.
+4. After the yes, write each product as step 2 of [New environment](#new-environment) says, and nothing else of the environment.
 
 ## Mode: check
 
 1. Run `connection list` (with `--context` when the session has one) and `connection check`. Report one line per connection: name, surface and kind, production mark and its source, its environment or registered or neither, instructions or not, each problem and warning. A registered profile with no directory on this machine is a gap to name.
 2. A problem that names a directory with no `connection.json` is a connection that is not defined yet. Offer to write its descriptor (ask for its surface, creating it as [New surface](#new-surface) says when it is new, and for the production mark, keywords and public values the developer wants in it), show the text, and write it on one yes. A connection that names no surface, or one that does not exist, is reported with the fix: name its surface in its `connection.json` by hand, after creating a missing one with `new`.
 3. Run `surface list` and `surface check`. Report one line per surface: name, kind, the connections naming it, instructions or not, each problem and warning.
-4. Run `environment list` and `environment check`. Report one line per environment: name, production mark, members, the products that name it, instructions or not, and each problem. Report each product that names an environment that does not exist, and offer to set it up as [New environment](#new-environment) says.
+4. Run `environment list` and `environment check`. Report one line per environment: name, production mark, members, the products that name it, instructions or not, and each problem. Report each product that names an environment that does not exist, and offer to set it up as [New environment](#new-environment) says. For an environment no product names, `local` aside, say that `new <environment>` adds its name to one.
 5. Check the rule: `~/.claude/rules/connections.md` exists, holds the markers, equals the marked block of `connections.md` verbatim, and the `sdlc.py` that block names exists (`$HOME/.claude/plugins/marketplaces/alexcr97/sdlc/shared/sdlc.py`). Report each of these that fails. A stale rule is rewritten after one yes, as in step 5 of Mode: new.
 6. Report names and public values only. Never open a `.env`, never print a secret, and never run a command through a connection: that is `/sdlc:query`.
 
@@ -120,12 +138,12 @@ What was written (each path), what the developer must do themselves (fill in the
 - Never ask for, read, print or store a secret. A secrets file is written with empty placeholders, and only key names and public values are ever read.
 - Never open a `.env` file, whether a connection's `.env` or the file `env_file` names, with a file tool or a shell command; `connection check` and `connection list` are the only way.
 - Never overwrite an existing connection, surface or environment. Never edit `settings.json` or any permission file.
-- Writes only, each after the yes to its preview:
+- Writes only, each after the developer's yes to its preview, which no calling skill and no ship flag gives in their place:
   - a new connection directory with its descriptor and secrets file, or a missing descriptor in an existing directory;
   - a new surface directory with its descriptor;
   - a new environment directory with its descriptor, `local`'s holding only its members;
   - a new member appended to an environment's `connections`;
-  - a `connections` entry in a namespace or product config file, or a name in a product's `environments`;
+  - a `connections` entry in a namespace or product config file, or the name of a new or an existing environment in a product's `environments`;
   - the rule file.
 - Never writes any `instructions.md`: a surface's and a connection's are `/sdlc:query`'s and `/sdlc:prove-setup`'s, an environment's is `/sdlc:prove-setup`'s.
 - Never run a command through a connection, and never reach an external system.
