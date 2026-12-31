@@ -14,6 +14,7 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 from sdlclib import journal, layout, plan, process, proof
 from sdlclib.errors import EXIT_NOT_FOUND, SdlcError
 from sdlclib.pulls import Line
+from sdlclib.review_feedback import Feedback, Item, Note, Pull
 from sdlclib.review_post import Comment, Finding, Outgoing, Target, Write
 
 AZ_HINT = "Install the Azure CLI and run `az login`, then try again."
@@ -841,6 +842,11 @@ def changed_files(pull_api: str, iteration: int) -> dict[str, int]:
             return changes
 
 
+def is_written(comment: dict) -> bool:
+    """Whether a person or a bot wrote it and it is still there: not Azure DevOps's own message."""
+    return not comment.get("isDeleted") and comment.get("commentType") != "system"
+
+
 def thread_comments(thread: dict) -> list[Comment]:
     """What people wrote in a thread; the messages Azure DevOps writes itself are left out."""
     context = thread.get("threadContext") or {}
@@ -859,7 +865,7 @@ def thread_comments(thread: dict) -> list[Comment]:
             reply=position > 0,
         )
         for position, comment in enumerate(thread["comments"])
-        if not comment.get("isDeleted") and comment.get("commentType") != "system"
+        if is_written(comment)
     ]
 
 
@@ -961,3 +967,95 @@ def send_review(target: Target, body: dict) -> dict:
         payload=body,
     )
     return {"id": sent["id"], "url": None}
+
+
+# Feedback on a pull request, for `review feedback`.
+
+# Every other status closes the thread.
+OPEN_THREADS = ("active", "pending")
+
+
+def signed_in_user(organization: str) -> str:
+    url = f"https://dev.azure.com/{quote(organization, safe='')}/_apis/connectionData"
+    # The resource has no released version.
+    return get_json(url, api_version=f"{API_VERSION}-preview")["authenticatedUser"][
+        "id"
+    ]
+
+
+def thread_item(thread: dict, pull_url: str, me: str) -> Item | None:
+    """The thread as an item; None when nobody's words are left in it."""
+    comments = [comment for comment in thread["comments"] if is_written(comment)]
+    if thread.get("isDeleted") or not comments:
+        return None
+    context = thread.get("threadContext") or {}
+    path = context.get("filePath")
+    return Item(
+        id=f"thread:{thread['id']}",
+        url=f"{pull_url}?discussionId={thread['id']}",
+        file=path.lstrip("/") if path else None,
+        start=(context.get("rightFileStart") or {}).get("line"),
+        end=(context.get("rightFileEnd") or {}).get("line"),
+        resolved=thread.get("status") not in OPEN_THREADS,
+        notes=[
+            Note(
+                author=(comment.get("author") or {}).get("displayName"),
+                url=None,
+                text=comment.get("content") or "",
+                mine=(comment.get("author") or {}).get("id") == me,
+            )
+            for comment in comments
+        ],
+    )
+
+
+def read_feedback(url: str) -> Feedback:
+    found = pull_place(url)
+    if not found:
+        raise SdlcError(f"'{url}' is not the URL of a pull request on Azure Repos")
+    place, number = found
+    pull_api = f"{pulls_url(place)}/{number}"
+    me = signed_in_user(place["organization"])
+    pull = get_json(pull_api)
+    latest = max(
+        get_json(f"{pull_api}/iterations")["value"], key=lambda each: each["id"]
+    )
+    # Asked for an iteration, Azure DevOps answers each thread on its lines there.
+    threads = get_json(f"{pull_api}/threads", [f"$iteration={latest['id']}"])["value"]
+    state = PULL_STATES.get(pull["status"], pull["status"])
+    author = pull.get("createdBy") or {}
+    fork = (pull.get("forkSource") or {}).get("repository")
+    repository = quote(place["repository"], safe="")
+    return Feedback(
+        pull=Pull(
+            url=url.strip(),
+            title=pull["title"],
+            state="draft" if state == "open" and pull.get("isDraft") else state,
+            author=author.get("displayName"),
+            mine=author.get("id") == me,
+            head=latest["sourceRefCommit"]["commitId"],
+            head_branch=pull["sourceRefName"].removeprefix("refs/heads/"),
+            head_repository=fork.get("remoteUrl")
+            if fork
+            else f"{project_url(place)}/_git/{repository}",
+            base_branch=pull["targetRefName"].removeprefix("refs/heads/"),
+        ),
+        items=[
+            item for thread in threads if (item := thread_item(thread, url.strip(), me))
+        ],
+        place=pull_api,
+    )
+
+
+def send_reply(found: Feedback, item: Item, text: str) -> str:
+    """The URL of the thread replied in. The thread's status is never sent, so it stays as it is."""
+    thread = item.id.partition(":")[2]
+    send(
+        f"{found.place}/threads/{thread}/comments",
+        method="post",
+        params=[],
+        api_version=API_VERSION,
+        # 1 is the thread's first comment, and then a text comment.
+        payload={"parentCommentId": 1, "content": text, "commentType": 1},
+    )
+    return f"{found.pull.url}?discussionId={thread}"

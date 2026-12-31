@@ -70,7 +70,9 @@ def load_fetcher(source: str) -> ModuleType:
     `pulls_headed_by(place, branch)`, `pull_at(url)` and `PULL_URL`. For
     `review post` the host also exposes `review_target(url, commit)`,
     `lands_inline(target, finding)`, `review_writes(target, outgoing)` and
-    `send_review(target, body)`, over the types of `review_post.py`.
+    `send_review(target, body)`, over the types of `review_post.py`, and for
+    `review feedback` and `review reply` `read_feedback(url)` and
+    `send_reply(feedback, item, text)`, over those of `review_feedback.py`.
     """
     path = PROVIDERS_DIR / f"{source}.py"
     if not path.is_file():

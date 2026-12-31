@@ -38,6 +38,8 @@ Usage:
     python sdlc.py surface check
     python sdlc.py review rules [--at <commit>] <path>...
     python sdlc.py review post --pr <url> --body-file <path> [--dry-run]
+    python sdlc.py review feedback --pr <url>
+    python sdlc.py review reply --pr <url> --body-file <path>
 
 Exit codes:
     0  ok
@@ -73,6 +75,7 @@ from sdlclib import (
     importing,
     publish,
     resolve,
+    review_feedback,
     review_post,
     review_rules,
     surfaces,
@@ -265,6 +268,16 @@ def verb_review(args: argparse.Namespace) -> int:
         if "refused" in report and not args.dry_run:
             return EXIT_REFUSED
         return EXIT_ERROR if report.get("not_posted") else EXIT_OK
+    if args.action == "feedback":
+        report = review_feedback.feedback(args.pr)
+        emit(report)
+        return EXIT_REFUSED if "refused" in report else EXIT_OK
+    if args.action == "reply":
+        report = review_feedback.reply(args.pr, args.body_file)
+        emit(report)
+        if "refused" in report:
+            return EXIT_REFUSED
+        return EXIT_ERROR if report["not_posted"] else EXIT_OK
     emit(review_rules.rules(args.paths, Path.cwd(), revision=args.at))
     return EXIT_OK
 
@@ -630,7 +643,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     reviewing = verbs.add_parser(
         "review",
-        help="report which review rules apply to files, or post findings on a pull request",
+        help="report which review rules apply to files, post findings on a pull request, "
+        "or list and answer the feedback on one",
     )
     review_actions = reviewing.add_subparsers(dest="action", required=True)
     ruling = review_actions.add_parser(
@@ -669,6 +683,30 @@ def build_parser() -> argparse.ArgumentParser:
         "--dry-run",
         action="store_true",
         help="send nothing: print what would be posted, and the comments already there",
+    )
+    listing_feedback = review_actions.add_parser(
+        "feedback", help="list the unanswered feedback on a pull request"
+    )
+    listing_feedback.add_argument(
+        "--pr",
+        required=True,
+        metavar="URL",
+        help="a GitHub or Azure DevOps pull request",
+    )
+    replying = review_actions.add_parser(
+        "reply", help="answer feedback on a pull request, resolving nothing"
+    )
+    replying.add_argument(
+        "--pr",
+        required=True,
+        metavar="URL",
+        help="a GitHub or Azure DevOps pull request",
+    )
+    replying.add_argument(
+        "--body-file",
+        required=True,
+        help="JSON: `replies`, each with the `item` id `review feedback` listed "
+        "and the `text` to answer it with",
     )
     reviewing.set_defaults(handler=verb_review)
     return parser
