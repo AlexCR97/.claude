@@ -6,7 +6,7 @@ argument-hint: "[<pull request>]"
 
 # Address review
 
-Work through the unanswered feedback on the pull request `$ARGUMENTS` names. Run scripts as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). Terms mean what `${CLAUDE_PLUGIN_ROOT}/GLOSSARY.md` says.
+Work through the unanswered feedback on the pull request `$ARGUMENTS` names. Run scripts as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). Terms mean what `${CLAUDE_PLUGIN_ROOT}/GLOSSARY.md` says; the decisions are in [ADR 0029](../../docs/adr/0029-address-review-acts-on-one-approved-table.md).
 
 This skill runs in the main session, which holds the user's approval, and hands nothing to a subagent: in a subagent, stop and say so.
 
