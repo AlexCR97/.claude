@@ -6,9 +6,11 @@ argument-hint: "<ticket reference | spec file | \"text or idea\"> [pr | <environ
 
 # Ship
 
-Run the work `$ARGUMENTS` names through the whole cycle in one go: intake, a diagnosis for a bug, plan, then per phase implement, document, commit and checkpoint, a pull request, and a deployment and its proof when the end point is an environment. Ship is a sequencer: each step is another sdlc skill doing its own work by its own rules, and ship decides only the order, when to stop, and when to wait. Invoking it is the developer's approval for what [ADR 0008](../../docs/adr/0008-a-ship-run-may-commit-push-and-open-pull-requests.md) allows: one commit per phase on the ticket's own branch, pushing that branch, opening its pull request and marking it ready, and deploying to the end point when that environment is not production; and, by [ADR 0014](../../docs/adr/0014-a-ship-run-proves-after-deploying.md), proving it there read-only afterwards. Nothing else.
+Read the [runtime](../../shared/runtime.md) first. Resolve `{sdlc}` from this skill before using paths.
 
-Run scripts as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). The flag, what it waives, decisions, the hard stops, the waits and the questions that stop a skill are [Ship runs](../../shared/conventions.md#ship-runs); branch rules are `${CLAUDE_PLUGIN_ROOT}/shared/guard.md`; terms mean what `${CLAUDE_PLUGIN_ROOT}/GLOSSARY.md` says.
+Run the work the invocation names through the whole cycle in one go: intake, a diagnosis for a bug, plan, then per phase implement, document, commit and checkpoint, a pull request, and a deployment and its proof when the end point is an environment. Ship is a sequencer: each step is another sdlc skill doing its own work by its own rules, and ship decides only the order, when to stop, and when to wait. Invoking it is the developer's approval for what [ADR 0008](../../docs/adr/0008-a-ship-run-may-commit-push-and-open-pull-requests.md) allows: one commit per phase on the ticket's own branch, pushing that branch, opening its pull request and marking it ready, and deploying to the end point when that environment is not production; and, by [ADR 0014](../../docs/adr/0014-a-ship-run-proves-after-deploying.md), proving it there read-only afterwards. Nothing else.
+
+Run scripts as `python "{sdlc}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). The flag, what it waives, decisions, the hard stops, the waits and the questions that stop a skill are [Ship runs](../../shared/conventions.md#ship-runs); branch rules are `{sdlc}/shared/guard.md`; terms mean what `{sdlc}/GLOSSARY.md` says.
 
 ## Inputs
 
@@ -18,7 +20,7 @@ Run scripts as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>` (`python3`
 
 ## Running the other skills
 
-Invoke each sdlc skill with the Skill tool (`sdlc:intake`, `sdlc:plan` and so on), with the ticket's `ref` and `ship` among its arguments, and follow it to its end before the next step. Read its report: what it produced, every decision, and whether it stopped. A skill that stopped, on a refusal or a question the run cannot settle, ends the run through Failure.
+Invoke each sdlc skill through the runtime (`sdlc:intake`, `sdlc:plan` and so on), with the ticket's `ref` and `ship` among its arguments, and follow it to its end before the next step. Read its report: what it produced, every decision, and whether it stopped. A skill that stopped, on a refusal or a question the run cannot settle, ends the run through Failure.
 
 - **Decisions.** Ship's own choices, such as the end point it read, are decisions as Ship runs says, like every skill's. `checkpoint` records them one line each, in entries of about 250 words (`journal.md`).
 - **Waiting.** The run waits only where Ship runs says a skill still waits under the flag: a hard stop, or a step only the user can take. At every wait, each one and not only the first, and inside whichever skill reaches it, before asking: run `/sdlc:checkpoint <ref> ship`, so a run left waiting is on record, then send a push notification with the `PushNotification` tool (load it with ToolSearch, `select:PushNotification`, when it is deferred) naming the ticket and what waits. Where the tool is unavailable, say so in chat and wait all the same. A no at a hard stop ends the run there, with what it reached so far, except inside step 3: a no to a diagnosis's production read or reproduction plan only leaves its check missing.

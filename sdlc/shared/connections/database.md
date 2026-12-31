@@ -23,13 +23,13 @@ Wrap the client as [`generic.md`](generic.md) says, so the child expands the var
 
 ```
 # a connection string, passed as an argument
-python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" connection run <profile> -- sh -c 'psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At -c "select count(*) from orders"'
+python "{sdlc}/shared/sdlc.py" connection run <profile> -- sh -c 'psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -At -c "select count(*) from orders"'
 
 # the tool's own variables: no shell, and no argument carries the credential
-python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" connection run <profile> -- psql -v ON_ERROR_STOP=1 -At -c "select count(*) from orders"
+python "{sdlc}/shared/sdlc.py" connection run <profile> -- psql -v ON_ERROR_STOP=1 -At -c "select count(*) from orders"
 
 # MongoDB
-python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" connection run <profile> -- sh -c 'mongosh "$MONGODB_URI" --quiet --eval "db.getCollectionNames()"'
+python "{sdlc}/shared/sdlc.py" connection run <profile> -- sh -c 'mongosh "$MONGODB_URI" --quiet --eval "db.getCollectionNames()"'
 ```
 
 - **Read-only first.** `SELECT`, `find`, `count`, `aggregate` without `$out` or `$merge`, `SHOW`, `DESCRIBE`, `EXPLAIN`. Anything that inserts, updates, deletes, creates, alters, drops, truncates, restores or imports is a write and asks first, with the exact command shown. A statement you cannot read as read-only is a write.

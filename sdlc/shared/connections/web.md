@@ -18,7 +18,7 @@ The names avoid `USER` and `USERNAME`, which are already environment variables. 
 The default: a Playwright script run through the verb, so the credential reaches only the script and never the model. Use the project's own Playwright when it has one (its version and browsers are already installed); otherwise Python Playwright on demand, with no install into the project:
 
 ```
-python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" connection run <profile> -- uv run --with playwright python "<scratch>/prove_login.py"
+python "{sdlc}/shared/sdlc.py" connection run <profile> -- uv run --with playwright python "<scratch>/prove_login.py"
 ```
 
 The first run on a machine needs the browser itself: `uv run --with playwright playwright install chromium`, which downloads a browser and so is the user's to approve.

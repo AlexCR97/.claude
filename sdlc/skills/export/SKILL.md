@@ -6,7 +6,9 @@ argument-hint: "[<namespace> | <namespace>/<product> | <ticket reference>] [wher
 
 # Export
 
-Write an archive of what `$ARGUMENTS` names. Run scripts as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). The archive's format is `${CLAUDE_PLUGIN_ROOT}/shared/archive.md`; terms mean what `${CLAUDE_PLUGIN_ROOT}/GLOSSARY.md` says.
+Read the [runtime](../../shared/runtime.md) first. Resolve `{sdlc}` from this skill before using paths.
+
+Write an archive of what the invocation names. Run scripts as `python "{sdlc}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). The archive's format is `{sdlc}/shared/archive.md`; terms mean what `{sdlc}/GLOSSARY.md` says.
 
 ## Inputs
 

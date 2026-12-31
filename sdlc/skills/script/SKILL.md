@@ -6,7 +6,9 @@ argument-hint: "[create | update | adopt] [<kind>] [<ticket reference> | <what t
 
 # Script
 
-Write a script folder that a teammate can run with `uv run` and a profile, without the plugin, and that Claude can run under the same gate. The contract every kind shares is `${CLAUDE_PLUGIN_ROOT}/shared/script.md`; each kind's own contract is `${CLAUDE_PLUGIN_ROOT}/shared/script/<kind>.md`; the files a folder starts from are in `${CLAUDE_PLUGIN_ROOT}/shared/script/templates/`. Terms mean what `${CLAUDE_PLUGIN_ROOT}/GLOSSARY.md` says. Run sdlc scripts as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name).
+Read the [runtime](../../shared/runtime.md) first. Resolve `{sdlc}` from this skill before using paths.
+
+Write a script folder that a teammate can run with `uv run` and a profile, without the plugin, and the agent can run under the same gate. The contract every kind shares is `{sdlc}/shared/script.md`; each kind's own contract is `{sdlc}/shared/script/<kind>.md`; the files a folder starts from are in `{sdlc}/shared/script/templates/`. Terms mean what `{sdlc}/GLOSSARY.md` says. Run sdlc scripts as `python "{sdlc}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name).
 
 ## Inputs
 

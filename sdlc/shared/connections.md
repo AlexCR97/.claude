@@ -63,7 +63,7 @@ Leave out what the descriptor, `connection list`, a kind doc or a spec already s
 
 ## The verb
 
-Run as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" connection <action>`:
+Run as `python "{sdlc}/shared/sdlc.py" connection <action>`:
 
 - `list [--context ns[/product]]`: every connection with its `surface`, the `kind` taken from it (`null` when the surface is missing), `production`, `production_source` (`environment`, `registry`, `descriptor`, `name` or `default`), `environment`, `registered`, `defined` (it has a descriptor here), `directory`, `instructions` (it has an `instructions.md`), the surface's `specs`, `keywords` (its own, its surface's and its environment's, in that order, each once) and `public` values. `environment` is the environment it is a member of, in any context. It reads descriptors only, never a secrets file. With `--context` it applies that context's registry, adds the members of the environments its product names, and lists a registered profile that has no directory here.
 - `check`: validates every connection directory and prints the secret key names and the public values, never a secret. It exits 1 when any has a problem: a directory with no `connection.json` or whose name is not a profile name, invalid JSON, a missing `surface` or one that does not exist, an unknown key (`kind` and `specs` among them), a `keywords` that is not a list of non-empty strings, a credential-looking public key, a key in both layers, an `instructions.md` over 200 lines, an `env_file` that is missing, or an undefined `${VAR}`. It warns about a value shorter than 4 characters, which is not masked. `surface check` validates the surfaces ([`surfaces.md`](surfaces.md#the-verb)).

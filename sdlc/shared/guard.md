@@ -22,8 +22,8 @@ A ship run is the one exception ([ADR 0008](../docs/adr/0008-a-ship-run-may-comm
 ## Asking the guard
 
 ```
-python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" guard check --op <operation> [--repo <directory>] [--branch <name>] [--context <namespace>[/<product>]]
-python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" guard protected [--repo <directory>] [--branch <name>] [--context <namespace>[/<product>]]
+python "{sdlc}/shared/sdlc.py" guard check --op <operation> [--repo <directory>] [--branch <name>] [--context <namespace>[/<product>]]
+python "{sdlc}/shared/sdlc.py" guard protected [--repo <directory>] [--branch <name>] [--context <namespace>[/<product>]]
 ```
 
 - `check` exits `0` when the operation is allowed and `4` when refused; `reason` says why. Report a refusal and stop: never look for another way to do the same thing.

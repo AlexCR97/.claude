@@ -6,19 +6,21 @@ argument-hint: "new [<system, surface or environment>] [ship] | check"
 
 # Connect
 
-Set up or check a connection, a surface or an environment as `$ARGUMENTS` asks.
+Read the [runtime](../../shared/runtime.md) first. Resolve `{sdlc}` from this skill before using paths.
+
+Set up or check a connection, a surface or an environment as the invocation asks.
 
 - **A surface** is a directory, `{surfaces home}/{name}/`. Its `surface.json` says what a system exposes (its `kind`, `specs` and `keywords`), the same in every environment.
 - **A connection** is a directory, `{connections home}/{profile}/`: one surface reached in one environment as one identity. It holds a descriptor (`connection.json`) naming its surface and optional instructions (`instructions.md`), which the model reads, and an optional secrets file (`.env`), which it never opens. `/sdlc:query` and the `connection` verb use both without the model ever seeing a secret.
 - **An environment** is a directory, `{environments home}/{name}/`. Its `environment.json` states whether it is production and names its member connections. The products that deploy there name it in their `product.json`.
 
-Run scripts as `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). Read these before anything else:
+Run scripts as `python "{sdlc}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). Read these before anything else:
 
-- `${CLAUDE_PLUGIN_ROOT}/shared/connections.md`: the policy, the connection format and the `connection` verb;
-- `${CLAUDE_PLUGIN_ROOT}/shared/surfaces.md`: the surface format, its kinds and the `surface` verb;
-- `${CLAUDE_PLUGIN_ROOT}/shared/environments.md`: the environment format and the `environment` verb.
+- `{sdlc}/shared/connections.md`: the policy, the connection format and the `connection` verb;
+- `{sdlc}/shared/surfaces.md`: the surface format, its kinds and the `surface` verb;
+- `{sdlc}/shared/environments.md`: the environment format and the `environment` verb.
 
-Terms mean what `${CLAUDE_PLUGIN_ROOT}/GLOSSARY.md` says.
+Terms mean what `{sdlc}/GLOSSARY.md` says.
 
 Whoever invoked this skill, nothing is written before the developer's explicit yes to the full preview ([ADR 0028](../../docs/adr/0028-connect-is-model-invokable.md)). It is the only writer of `connection.json`, `surface.json` and `environment.json`; `/sdlc:deploy` and `/sdlc:prove-setup` hand their creation to it.
 
@@ -58,7 +60,7 @@ The caller passes `new <name>` and leaves the answers it settled in the conversa
 ### New connection
 
 1. **Interview**, in chat, one question at a time and only what the request left out:
-   - **Its surface**: what it reaches. Run `surface list` and propose the surface whose name, kind or keywords match. When none does, the surface is new: interview it as [New surface](#new-surface) says, and it joins this connection's preview. Read `${CLAUDE_PLUGIN_ROOT}/shared/connections/{kind}.md` for the surface's kind when the plugin ships one.
+   - **Its surface**: what it reaches. Run `surface list` and propose the surface whose name, kind or keywords match. When none does, the surface is new: interview it as [New surface](#new-surface) says, and it joins this connection's preview. Read `{sdlc}/shared/connections/{kind}.md` for the surface's kind when the plugin ships one.
    - **The profile name**: a lowercase slug that says the surface and the environment (`billing-qa-api` for `billing-api` in `billing-qa`), proposed from the answers. It must not already exist: run `connection list`, and when it does, stop and say the connection is edited by hand, never overwritten.
    - **Its environment, if any.** Run `environment list` and propose the environment whose name or keywords match the profile, if one does; `local`, this machine, is always listed and is never production. Joining one stays optional. A member takes its environment's production mark, so the next question is skipped.
    - **Whether it is production**, for a connection outside any environment. Apply the name rule of `connections.md` to the proposed name, show what it decides, and ask only to confirm or correct it. An unrecognised name is production. Write `"production"` only when the developer overrides the name's reading.

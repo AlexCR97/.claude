@@ -63,7 +63,7 @@ print(
 ```
 
 ```
-python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" connection run <profile> -- python "<scratch>/query.py"
+python "{sdlc}/shared/sdlc.py" connection run <profile> -- python "<scratch>/query.py"
 ```
 
 A `curl` one-liner is the fallback for a quick call: `sh -c 'curl -sS --fail-with-body -H "Authorization: Bearer $ACCESS_TOKEN" "$BASE_URL/items?limit=20"'`. It leaves the token in the process list while it runs.

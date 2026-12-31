@@ -20,11 +20,11 @@ Workers serve three ends, in this order: keeping file dumps, diffs and build log
 
 ## What a worker never does
 
-- **Ask the user.** Claude Code gives a subagent no way to; where its work would ask, it stops and returns the question in its report.
+- **Ask the user.** Where its work would ask, it stops and returns the question in its report.
 - **Write outside the machine**: no commit, push, pull request, journal entry, upstream ticket edit or write through a connection.
 - **Decide a hard stop or a wait** ([Ship runs](conventions.md#ship-runs)). It returns what it reached; the dispatching skill decides.
 - **Write a `plan.md` status.** Statuses are the dispatching skill's, written from the report after its own checks.
-- **Dispatch a subagent**, or run a skill that does, such as `/sdlc:code-review`. The main session is the only dispatcher, though Claude Code allows nesting.
+- **Dispatch a subagent**, or run a skill that does, such as `/sdlc:code-review`. The main session is the only dispatcher, even if the host allows nesting.
 
 The guard, the ship flag's rules and every honesty rule of the skill it works for hold inside a worker unchanged: a guard refusal stops it, and it never calls its own work done without the evidence.
 
