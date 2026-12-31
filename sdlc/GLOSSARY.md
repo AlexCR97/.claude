@@ -300,6 +300,18 @@ _Avoid_: Save, snapshot
 
 ### Delivering the work
 
+**Feedback item**:
+One thing a pull request's reader said that `/sdlc:address-review` answers: an unresolved review thread, a review body or a conversation comment. Read by `review feedback`.
+_Avoid_: Finding (what a review reports before it is posted), comment (one message of a thread)
+
+**Verdict**:
+What `/sdlc:address-review` decides about a feedback item: apply, answer, push back or ask to clarify. A proof's verdict on a claim (proved, disproved or inconclusive) is another thing, said of the claim.
+_Avoid_: Resolution (a thread is never resolved), decision
+
+**Answered item**:
+A feedback item a reply already covers, told by the hidden marker the reply ends with, or in a thread by the user's own last reply. A later run skips it unless the reviewer wrote again.
+_Avoid_: Resolved (the host's state of a thread), handled
+
 **Delegate**:
 A skill outside sdlc, from another plugin or the repository's own, that `/sdlc:deploy` hands a deployment to, because it suits the situation better than deploy's own procedure. Chosen by judgement each time, never from config.
 _Avoid_: Provider (that names the files describing a source), backend

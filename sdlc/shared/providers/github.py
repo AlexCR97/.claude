@@ -15,6 +15,7 @@ from urllib.parse import unquote, urlparse
 from sdlclib import journal, layout, plan, process, proof
 from sdlclib.errors import EXIT_NOT_FOUND, SdlcError
 from sdlclib.pulls import Line
+from sdlclib.review_feedback import Feedback, Item, Note, Pull
 from sdlclib.review_post import Comment, Finding, Outgoing, Target, Write
 
 GH_HINT = "Install the GitHub CLI and run `gh auth login`, then try again."
@@ -806,3 +807,145 @@ def review_writes(target: Target, out: Outgoing) -> list[Write]:
 def send_review(target: Target, body: dict) -> dict:
     sent = send(f"{target.place['api']}/reviews", "POST", body)
     return {"id": sent["id"], "url": sent["html_url"]}
+
+
+# Feedback on a pull request, for `review feedback`.
+
+# REST does not say whether a thread is resolved.
+THREADS = (
+    "query ReviewThreads($owner:String!,$name:String!,$number:Int!,$after:String){"
+    "repository(owner:$owner,name:$name){pullRequest(number:$number){"
+    "reviewThreads(first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{"
+    "isResolved isOutdated path line startLine originalLine originalStartLine diffSide "
+    "comments(first:100){pageInfo{hasNextPage} "
+    "nodes{fullDatabaseId url body state author{login}}}}}}}}"
+)
+
+
+def review_threads(match: re.Match[str]) -> list[dict]:
+    threads: list[dict] = []
+    after: list[str] = []
+    while True:
+        answer = gh_json(
+            [
+                "api",
+                "graphql",
+                "-f",
+                f"query={THREADS}",
+                "-f",
+                f"owner={match['owner']}",
+                "-f",
+                f"name={match['repository']}",
+                "-F",
+                f"number={match['number']}",
+                *after,
+            ]
+        )
+        found = answer["data"]["repository"]["pullRequest"]["reviewThreads"]
+        threads += found["nodes"]
+        if not found["pageInfo"]["hasNextPage"]:
+            return threads
+        after = ["-f", f"after={found['pageInfo']['endCursor']}"]
+
+
+def thread_item(thread: dict, me: str) -> Item | None:
+    """The thread as an item; None when all it holds is a review nobody else sees yet."""
+    if thread["comments"]["pageInfo"]["hasNextPage"] and not thread["isResolved"]:
+        url = thread["comments"]["nodes"][0]["url"]
+        raise SdlcError(f"the thread at {url} has more than 100 comments")
+    comments = [
+        comment
+        for comment in thread["comments"]["nodes"]
+        if comment["state"] != "PENDING"
+    ]
+    if not comments:
+        return None
+    start, end = thread["startLine"], thread["line"]
+    if end is None:
+        start, end = thread["originalStartLine"], thread["originalLine"]
+    if thread["diffSide"] == "LEFT":
+        # A deleted line is numbered in the old file, which is not the one to edit.
+        start = end = None
+    return Item(
+        id=f"thread:{comments[0]['fullDatabaseId']}",
+        url=comments[0]["url"],
+        file=thread["path"],
+        start=start or end,
+        end=end,
+        outdated=thread["isOutdated"],
+        resolved=thread["isResolved"],
+        notes=[
+            Note(
+                author=(comment["author"] or {}).get("login"),
+                url=comment["url"],
+                text=comment["body"],
+                mine=(comment["author"] or {}).get("login") == me,
+            )
+            for comment in comments
+        ],
+    )
+
+
+def comment_item(kind: str, raw: dict, me: str) -> Item:
+    """A review body or a conversation comment, which REST returns in one shape."""
+    author = (raw["user"] or {}).get("login")
+    note = Note(
+        author=author,
+        url=raw["html_url"],
+        text=raw["body"] or "",
+        mine=author == me,
+    )
+    return Item(id=f"{kind}:{raw['id']}", url=note.url, notes=[note])
+
+
+def read_feedback(url: str) -> Feedback:
+    match = PULL_URL.fullmatch(url.strip())
+    if not match:
+        raise SdlcError(f"'{url}' is not the URL of a pull request on GitHub")
+    repository = f"repos/{match['owner']}/{match['repository']}"
+    base = f"{repository}/pulls/{match['number']}"
+    me = api("user")["login"]
+    pull = api(base)
+    threads = [
+        item for thread in review_threads(match) if (item := thread_item(thread, me))
+    ]
+    reviews = [
+        comment_item("review", review, me)
+        for review in api(f"{base}/reviews", paginate=True)
+        # A pending review is a draft only its author sees, and most hold no text of their own.
+        if (review["body"] or "").strip() and review["state"] != "PENDING"
+    ]
+    comments = [
+        comment_item("comment", comment, me)
+        for comment in api(
+            f"{repository}/issues/{match['number']}/comments", paginate=True
+        )
+    ]
+    author = (pull["user"] or {}).get("login")
+    return Feedback(
+        pull=Pull(
+            url=pull["html_url"],
+            title=pull["title"],
+            state=pull_state(pull),
+            author=author,
+            mine=author == me,
+            head=pull["head"]["sha"],
+            head_branch=pull["head"]["ref"],
+            head_repository=(pull["head"]["repo"] or {}).get("clone_url"),
+            base_branch=pull["base"]["ref"],
+        ),
+        items=threads + reviews + comments,
+        place=repository,
+    )
+
+
+def send_reply(found: Feedback, item: Item, text: str) -> str:
+    """The URL of the reply: in the item's thread, or else a comment that links back to it."""
+    number = found.pull.url.rsplit("/", 1)[-1]
+    kind, _, key = item.id.partition(":")
+    if kind == "thread":
+        path = f"{found.place}/pulls/{number}/comments/{key}/replies"
+    else:
+        path = f"{found.place}/issues/{number}/comments"
+        text = f"In reply to {item.url}\n\n{text}"
+    return send(path, "POST", {"body": text})["html_url"]
