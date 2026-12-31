@@ -22,7 +22,7 @@ End state: the summary printed in the terminal, the same summary on the clipboar
 3. **Leave out secrets and personal data.** Never include a secret, token, password, connection string, internal hostname, IP address or customer personal data. When the key fact is one of these, describe it in general terms and warn the user in the terminal only.
 4. **Stay inside the cap.** One screenshot, one glance. Cut content before you exceed a cap in Step 3.
 5. **Write content only.** No greeting, no sign-off, no "let me know". The user adds the framing in the chat app.
-6. **Copy on every run.** Overwriting the clipboard is the purpose of the skill.
+6. **Copy on every supported run.** Overwriting the clipboard is the purpose of the skill.
 
 ## Execution Steps
 
@@ -74,7 +74,7 @@ Mark status with this fixed set only, never as decoration:
 
 ### Step 4 — Write the summary
 
-Read the clock for the footer:
+Use the local clock for the footer. If PowerShell is unavailable, use the host clock or `date '+%b %d, %I:%M %p %Z'`. With PowerShell run
 
 ```powershell
 $tz = [TimeZoneInfo]::Local; $name = if ($tz.IsDaylightSavingTime((Get-Date))) { $tz.DaylightName } else { $tz.StandardName }; (Get-Date -Format 'MMM d, h:mm tt') + ' ' + -join ($name -split ' ' | Where-Object { $_ -match '^[A-Za-z]' } | ForEach-Object { $_[0] })
@@ -86,7 +86,7 @@ Write in the language from Step 1, for a reader who never saw the session: outco
 
 Name a pull request, issue or work item in its platform form with a short title: `#524 (promote enrollment-api to QA)`, `AB#19078 (invoice export)`. Link the form to its full URL in the HTML rendering when the session holds the URL.
 
-Write the summary three times, with the same content in each:
+In clipboard fallback mode only produce Markdown. Otherwise write the summary three times, with the same content in each:
 
 | Rendering  | Goes to                                          | Form                                                                                                                         |
 | ---------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |

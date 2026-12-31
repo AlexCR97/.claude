@@ -42,7 +42,7 @@ Answer the question the invocation asks of the connections it needs, by running 
 
 ## Policy under a ship run
 
-A ship run reaches a connection only when its invocation or the ticket names it, and never infers one. A read-only call on a non-production connection runs unattended. Any write, and any touch of a production connection, is a hard stop: run `/sdlc:checkpoint <ref> ship`, send a push notification with the `PushNotification` tool (load it with ToolSearch, `select:PushNotification`, when it is deferred) naming the ticket and what waits, and wait for an explicit yes. Say each decision as it is made, with its cost if wrong.
+A ship run reaches a connection only when its invocation or the ticket names it, and never infers one. A read-only call on a non-production connection runs unattended. Any write, and any touch of a production connection, is a hard stop: run `/sdlc:checkpoint <ref> ship`, notify the user through the runtime adapter, naming the ticket and what waits, and wait for an explicit yes. Say each decision as it is made, with its cost if wrong.
 
 ## Report
 

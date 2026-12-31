@@ -67,6 +67,8 @@ def test_runtime_and_native_catalog():
             "CLAUDE_PLUGIN_ROOT",
             "$ARGUMENTS",
             "AskUserQuestion",
+            "PushNotification",
+            "ToolSearch",
             "Skill tool",
             ".claude/skills/",
             "~/.claude/",
