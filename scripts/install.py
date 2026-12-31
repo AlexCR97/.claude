@@ -11,6 +11,7 @@ from time import time_ns
 ROOT = Path(__file__).resolve().parents[1]
 PRIMARY = ("claude", "codex")
 TARGETS = {
+    "antigravity": (".gemini/config/AGENTS.md", ".gemini/config/skills"),
     "claude": (".claude/CLAUDE.md", ".claude/skills"),
     "codex": (".codex/AGENTS.md", ".agents/skills"),
 }
