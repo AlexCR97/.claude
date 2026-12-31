@@ -15,6 +15,8 @@ def test_lifecycle(tmp_path, agent):
     assert len(list(skills.glob("*/SKILL.md"))) == 7
     assert (skills / "relay/copy-to-clipboard.ps1").exists()
     assert "pnpm" in entry.read_text(encoding="utf-8")
+    relay = (skills / "relay/SKILL.md").read_text(encoding="utf-8")
+    assert ("allowed-tools:" in relay) == (agent == "claude")
     before = entry.stat().st_mtime_ns
     assert manage(agent, home)
     assert manage(agent, home, verify=True)
@@ -47,6 +49,6 @@ def test_link_mode(tmp_path):
     except OSError:
         pytest.skip("No file symlink privilege")
     assert manage("codex", tmp_path, mode="link")
-    assert (tmp_path / ".agents/skills/relay/SKILL.md").is_symlink()
+    assert (tmp_path / ".agents/skills/relay/copy-to-clipboard.ps1").is_symlink()
     assert manage("codex", tmp_path, verify=True)
     assert manage("codex", tmp_path, uninstall=True)

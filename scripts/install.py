@@ -64,7 +64,13 @@ def outputs(agent, home):
                 raise ValueError(f"Unexpected skill link: {source}")
             target = skills / source.relative_to(ROOT / "skills")
             if source != home / target:
-                files[target] = source
+                if agent != "claude" and source.name == "SKILL.md":
+                    lines = source.read_bytes().splitlines(keepends=True)
+                    portable = b"".join(line for line in lines if not line.startswith(
+                        (b"allowed-tools:", b"argument-hint:")))
+                    files[target] = portable
+                else:
+                    files[target] = source
     return files
 
 
