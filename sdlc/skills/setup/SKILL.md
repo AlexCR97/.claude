@@ -7,6 +7,8 @@ argument-hint: "[what to set up]"
 
 # Setup
 
+Proceed only on explicit user invocation of this skill. Otherwise stop.
+
 Read the [runtime](../../shared/runtime.md) first. Resolve `{sdlc}` from this skill before using paths.
 
 Set up where tickets are filed and where they come from, as asked in the invocation or by the user. You write the config files; `resolve` validates them on every call. There is no provider connection setup here: `az` and `gh` hold the credentials.

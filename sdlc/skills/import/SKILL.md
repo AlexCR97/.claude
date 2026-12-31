@@ -7,6 +7,8 @@ argument-hint: "<the archive's path>"
 
 # Import
 
+Proceed only on explicit user invocation of this skill. Otherwise stop.
+
 Read the [runtime](../../shared/runtime.md) first. Resolve `{sdlc}` from this skill before using paths.
 
 Merge the archive the invocation names into the SDLC home. Run scripts as `python "{sdlc}/shared/sdlc.py" <verb>` (`python3` where that is the interpreter's name). The merge rules and the report's keys are in `{sdlc}/shared/archive.md`; terms mean what `{sdlc}/GLOSSARY.md` says.
