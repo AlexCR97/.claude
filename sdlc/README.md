@@ -1,6 +1,6 @@
 # sdlc
 
-Agentic software development life cycle: intake, plan, implement and document. A Claude Code plugin that mirrors a GitHub issue or an Azure DevOps work item (or adopts a spec, text or an idea) into a local store, then plans, implements, checkpoints and documents it, keeping what a later session needs on disk.
+Agentic software development life cycle: intake, plan, implement and document. A Claude Code and Codex plugin that mirrors a GitHub issue or an Azure DevOps work item (or adopts a spec, text or an idea) into a local store, then plans, implements, checkpoints and documents it, keeping what a later session needs on disk.
 
 Every skill but `/sdlc:setup` and `/sdlc:import` is model-invokable ([ADR 0007](docs/adr/0007-skills-are-model-invokable-and-gate-themselves.md)): the model may run one when its description fits the request, and one sdlc skill may run another. Each description says narrowly when its skill applies, and a skill that writes outside the machine asks before it does. `setup` and `import` rewrite the SDLC home, so they stay explicit-only (`disable-model-invocation: true`) and run only when you type them. `/sdlc:connect` writes connection, surface and environment files and a global rule, and whoever starts it, it writes nothing before your yes to its full preview ([ADR 0028](docs/adr/0028-connect-is-model-invokable.md)). `/sdlc:query` is model-invokable when your request names a connection, or when a question, research or a report needs live data from systems that have one; it confirms any connection it infers before using it ([ADR 0011](docs/adr/0011-queries-infer-connections-and-approve-reads-per-session.md)), and [shared/connections.md](shared/connections.md) is the policy. A ship run passes the `ship` flag, which waives every confirmation but the hard stops and the steps only you can take; [shared/conventions.md](shared/conventions.md#ship-runs) has the rules.
 
@@ -85,12 +85,26 @@ flowchart TD
 
 ## Install
 
+For Claude Code
+
 ```bash
 claude plugin marketplace add AlexCR97/.claude
 claude plugin install sdlc@alexcr97
 ```
 
-The marketplace is `alexcr97` ([.claude-plugin/marketplace.json](../.claude-plugin/marketplace.json)) and the plugin is `sdlc`. Install its companion too, as the next section says. The scripts need Python 3.11 or newer, as `python` or `python3`, plus `git`, and `gh` or `az` for the sources you use; both CLIs hold the credentials.
+For Codex
+
+```bash
+codex plugin marketplace add AlexCR97/.claude
+codex plugin add sdlc@alexcr97
+```
+
+Slash commands below use Claude notation. In Codex select the corresponding
+`sdlc:name` skill from its catalog. Use the same SDLC home across sessions.
+For both hosts, check the [connection policy](shared/connections.md#the-always-loaded-rule)
+via the connect skill in check mode after installation or updates.
+
+The marketplace is `alexcr97` ([.claude-plugin/marketplace.json](../.claude-plugin/marketplace.json)) and the plugin is `sdlc`. See [companion installation](shared/companions.md) for the optional companion on either host. The scripts need Python 3.11 or newer, as `python` or `python3`, plus `git`, and `gh` or `az` for the sources you use; both CLIs hold the credentials.
 
 ## Companion: mattpocock-skills
 
@@ -169,7 +183,7 @@ The inner level wins. [GLOSSARY.md](GLOSSARY.md) defines the terms, [shared/conv
 
 ## Scripts
 
-Skills call `python "${CLAUDE_PLUGIN_ROOT}/shared/sdlc.py" <verb>`. There are fifteen verbs, each for work that must come out identical every time:
+Skills resolve the installed root via the [runtime](shared/runtime.md) and call `python "{sdlc}/shared/sdlc.py" <verb>`. There are fifteen verbs, each for work that must come out identical every time:
 
 - `resolve`: report the ticket directory for a reference, or where a new ticket would be filed; read-only.
 - `fetch`: mirror an issue or work item into `raw/`, its journal entries into `journal/`, its proof comments into `proofs/` (their images recorded, not downloaded), its diagnosis comments into `diagnoses/`, and its `sdlc-plan` comment into `plan.md`, under a warning that the file is its mirror, not to edit (a ticket with no plan comment keeps its local `plan.md`, with no warning), keeping a mirror edited by hand and reporting it as `plan: edited_locally`; `--check` compares revisions without writing, and says when only journal entries, proof comments and diagnosis comments moved; `--journal` mirrors only the journal entries, as `checkpoint` does after posting.
