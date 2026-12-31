@@ -11,7 +11,7 @@ def read(path):
 
 def test_personal_defaults():
     source = ROOT / "instructions/global.md"
-    preferences = read(source if source.exists() else ROOT / "CLAUDE.md")
+    preferences = read(source)
     for phrase in ("pnpm", "PowerShell", "28 characters", "Co-Authored-By"):
         assert phrase in preferences
 
@@ -34,4 +34,57 @@ def test_claude_distribution():
 def test_policy_matches_authoritative_block():
     policy = read(SDLC / "shared/connections.md")
     rule = ROOT / "instructions/rules/connections.md"
-    assert read(rule if rule.exists() else ROOT / "rules/connections.md").strip() in policy
+    assert read(rule).strip() in policy
+
+
+def test_runtime_and_native_catalog():
+    catalog = json.loads(read(ROOT / ".agents/plugins/marketplace.json"))
+    assert catalog["name"] == "alexcr97"
+    plugin, = catalog["plugins"]
+    assert plugin["source"] == {"source": "local", "path": "./sdlc"}
+    manifest = json.loads(read(SDLC / "plugin.json"))
+    assert manifest["name"] == plugin["name"] == "sdlc"
+    assert manifest["$schema"].endswith("/1.0.0/plugin.schema.json")
+    assert manifest["version"]
+    for path in SDLC.glob("skills/*/SKILL.md"):
+        body = read(path)
+        assert "../../shared/runtime.md" in body
+        metadata = path.parent / "agents/openai.yaml"
+        if path.parent.name in ("setup", "import"):
+            assert "explicit user invocation" in body
+            assert read(metadata).strip() == "policy:\n  allow_implicit_invocation: false"
+    for path in [*SDLC.glob("skills/**/*.md"), *SDLC.glob("shared/**/*.md")]:
+        if "adapters" in path.parts:
+            continue
+        for token in ("CLAUDE_PLUGIN_ROOT", "$ARGUMENTS", "AskUserQuestion",
+                      "Skill tool", "~/.claude/", "plugins/marketplaces/"):
+            assert token not in read(path), (path, token)
+    companion = read(SDLC / "shared/companions.md")
+    assert "codex plugin add" in companion and "**Missing**" in companion
+
+
+def test_sequential_handoff(tmp_path):
+    import os
+    import shutil
+    import subprocess
+    import sys
+
+    def resolve(host, *args):
+        cli = tmp_path / host / "shared/sdlc.py"
+        return json.loads(subprocess.check_output(
+            [sys.executable, str(cli), "resolve", *args],
+            env={**os.environ, "SDLC_HOME": str(tmp_path / "shared tickets")},
+        ))
+
+    for host in ("claude", "codex"):
+        shutil.copytree(SDLC / "shared", tmp_path / host / "shared",
+                        ignore=shutil.ignore_patterns("__pycache__"))
+    created = resolve("claude", "--new", "--title", "Sample task")
+    folder = Path(created["paths"]["ticket_dir"])
+    folder.mkdir(parents=True)
+    resumed = resolve("codex", "local:sample-task")
+    assert resumed["exists"] and Path(resumed["paths"]["ticket_dir"]) == folder
+    (folder / "journal").mkdir()
+    (folder / "journal/entry.md").write_text("checkpoint")
+    back = resolve("claude", "local:sample-task")
+    assert (Path(back["paths"]["ticket_dir"]) / "journal/entry.md").read_text() == "checkpoint"

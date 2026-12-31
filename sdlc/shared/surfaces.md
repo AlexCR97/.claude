@@ -48,7 +48,7 @@ Any other key is a problem, and so is a file that is not a JSON object.
 | `library`  | A code library, used from a script or a test                | `generic.md`                                         |
 | `queue`    | A message queue or event stream                             | `generic.md`                                         |
 
-A kind of your own is read with `generic.md` too, and the developer's notes for any kind in `~/.claude/docs/connections/{kind}.md` when that file exists.
+A kind of your own is read with `generic.md` too, and the developer's notes for any kind in `{agent-home}/docs/connections/{kind}.md` when that file exists.
 
 ## Roles
 
